@@ -6,7 +6,9 @@ use Illuminate\Console\Command;
 use Carbon\Carbon;
 use App\Models\BusinessTrip;
 use App\Mail\SimpleMail;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class TripReportDeadlineReminder extends Command
 {
@@ -30,17 +32,27 @@ class TripReportDeadlineReminder extends Command
      * Execute the console command.
      */
     public function handle() {
-        $tripsAwaitingReport = BusinessTrip::awaitingReportEndedOn(Carbon::now()->subDays(self::DAYS_SINCE_RETURN))->get();
+        $tripsAwaitingReport = BusinessTrip::awaitingReportEndedOn(Carbon::now()->subDays(self::DAYS_SINCE_RETURN))->with('user')->get();
 
         foreach ($tripsAwaitingReport as $trip) {
-            $recipient = $trip->user->email;
-            $message = 'Upozorňujeme Vás, že o 3 dni uplynie termín na podanie správy z pracovnej cesty ukončenej '
-                . $trip->datetime_end . ' na mieste ' . $trip->place . ' .';
-            $viewTemplate = 'emails.trip_report_reminder_user';
-
-            $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - blížiaci sa termín na podanie správy');
-
-            Mail::to($recipient)->send($email);
+            try {
+                $this->remind($trip);
+            } catch (Throwable $e) {
+                // One trip that cannot be reminded must not cost everybody after it their reminder
+                Log::error('Sending a trip report deadline reminder failed', ['exception' => $e, 'trip_id' => $trip->id]);
+            }
         }
+    }
+
+    private function remind(BusinessTrip $trip): void
+    {
+        $recipient = $trip->user->email;
+        $message = 'Upozorňujeme Vás, že o 3 dni uplynie termín na podanie správy z pracovnej cesty ukončenej '
+            . $trip->datetime_end . ' na mieste ' . $trip->place . ' .';
+        $viewTemplate = 'emails.trip_report_reminder_user';
+
+        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - blížiaci sa termín na podanie správy');
+
+        Mail::to($recipient)->send($email);
     }
 }

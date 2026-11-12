@@ -7,6 +7,7 @@ use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use Database\Factories\BusinessTripFactory;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Tests\DatabaseTestCase;
 
@@ -21,6 +22,8 @@ class TripReportRemindersTest extends DatabaseTestCase
         parent::setUp();
 
         Mail::fake();
+        // The commands count in calendar days; a fixed midday keeps a run around midnight from shifting them.
+        $this->travelTo(Carbon::now()->setTime(12, 0));
     }
 
     public function test_traveller_whose_confirmed_trip_ended_yesterday_is_reminded_to_file_the_report(): void
@@ -54,12 +57,45 @@ class TripReportRemindersTest extends DatabaseTestCase
 
     public function test_new_and_cancelled_trips_that_ended_yesterday_are_not_reminded(): void
     {
-        $this->tripThatEnded(1)->inState(TripState::NEW)->create();
-        $this->tripThatEnded(1)->cancelled()->create();
+        $new = $this->tripThatEnded(1)->inState(TripState::NEW)->create();
+        $cancelled = $this->tripThatEnded(1)->cancelled()->create();
+        $confirmed = $this->tripThatEnded(1)->confirmed()->create();
 
         $this->artisan(self::REMINDER);
 
-        Mail::assertNothingSent();
+        $this->assertNotReminded($new);
+        $this->assertNotReminded($cancelled);
+        $this->assertReminded($confirmed);
+    }
+
+    public function test_a_trip_that_cannot_be_reminded_does_not_stop_the_reminders_for_others(): void
+    {
+        Log::spy();
+        $orphaned = $this->tripThatEnded(1)->confirmed()->create();
+        $orphaned->user->delete();
+        $trip = $this->tripThatEnded(1)->confirmed()->create();
+
+        $this->artisan(self::REMINDER)->assertSuccessful();
+
+        $this->assertReminded($trip);
+        Log::shouldHaveReceived('error')
+            ->withArgs(fn (string $message, array $context = []) => ($context['trip_id'] ?? null) === $orphaned->id)
+            ->once();
+    }
+
+    public function test_a_trip_that_cannot_be_reminded_does_not_stop_the_deadline_reminders_for_others(): void
+    {
+        Log::spy();
+        $orphaned = $this->tripThatEnded(4)->confirmed()->create();
+        $orphaned->user->delete();
+        $trip = $this->tripThatEnded(4)->confirmed()->create();
+
+        $this->artisan(self::DEADLINE_REMINDER)->assertSuccessful();
+
+        $this->assertReminded($trip);
+        Log::shouldHaveReceived('error')
+            ->withArgs(fn (string $message, array $context = []) => ($context['trip_id'] ?? null) === $orphaned->id)
+            ->once();
     }
 
     public function test_deadline_reminder_goes_to_the_traveller_whose_confirmed_trip_ended_four_days_ago(): void
