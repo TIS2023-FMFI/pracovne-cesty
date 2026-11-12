@@ -5,12 +5,13 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Carbon\Carbon;
 use App\Models\BusinessTrip;
-use App\Enums\TripState;
 use App\Mail\SimpleMail;
 use Illuminate\Support\Facades\Mail;
 
 class TripReportDeadlineReminder extends Command
 {
+    private const DAYS_SINCE_RETURN = 4;
+
     /**
      * The name and signature of the console command.
      *
@@ -29,11 +30,9 @@ class TripReportDeadlineReminder extends Command
      * Execute the console command.
      */
     public function handle() {
-        $completedTrips = BusinessTrip::whereDate('datetime_end', '=', Carbon::now()->subDays(4))
-            ->where('state', '=', TripState::COMPLETED)
-            ->get();
+        $tripsAwaitingReport = BusinessTrip::awaitingReportEndedOn(Carbon::now()->subDays(self::DAYS_SINCE_RETURN))->get();
 
-        foreach ($completedTrips as $trip) {
+        foreach ($tripsAwaitingReport as $trip) {
             $recipient = $trip->user->email;
             $message = 'Upozorňujeme Vás, že o 3 dni uplynie termín na podanie správy z pracovnej cesty ukončenej '
                 . $trip->datetime_end . ' na mieste ' . $trip->place . ' .';

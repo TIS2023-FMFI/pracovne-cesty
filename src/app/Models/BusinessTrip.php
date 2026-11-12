@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Builder;
+use Carbon\CarbonInterface;
 
 class BusinessTrip extends Model
 {
@@ -241,6 +242,19 @@ class BusinessTrip extends Model
     public static function unaccounted(array|string $columns = ['*']): Builder
     {
         return self::getByState(TripState::COMPLETED);
+    }
+
+    /**
+     * Get the confirmed business trips that ended on the given calendar day
+     * and still wait for the traveller's report
+     *
+     * @param CarbonInterface $day
+     * @return Builder
+     */
+    public static function awaitingReportEndedOn(CarbonInterface $day): Builder
+    {
+        return self::getByState(TripState::CONFIRMED)
+            ->whereDate('datetime_end', '=', $day);
     }
 
     /**

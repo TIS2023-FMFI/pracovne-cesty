@@ -5,7 +5,6 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Carbon\Carbon;
 use App\Models\BusinessTrip;
-use App\Enums\TripState;
 use App\Mail\SimpleMail;
 use Illuminate\Support\Facades\Mail;
 
@@ -29,11 +28,9 @@ class TripReportReminder extends Command
      * Execute the console command.
      */
     public function handle() {
-        $completedTrips = BusinessTrip::whereDate('datetime_end', '=', Carbon::yesterday())
-            ->where('state', '=', TripState::COMPLETED)
-            ->get();
+        $tripsAwaitingReport = BusinessTrip::awaitingReportEndedOn(Carbon::yesterday())->get();
 
-        foreach ($completedTrips as $trip) {
+        foreach ($tripsAwaitingReport as $trip) {
             $recipient = $trip->user->email;
             $message = 'Vaša pracovná cesta na miesto ' . $trip->place
                 . ' bola ukončená dňa ' . $trip->datetime_end
