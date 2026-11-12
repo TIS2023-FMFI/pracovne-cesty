@@ -241,7 +241,7 @@ class BusinessTripController extends Controller
         } catch (Exception $e) {
             // Rollback in case something went wrong
             DB::rollBack();
-	    Log::info("add trip exception: " . $e->getMessage());
+            Log::error('Creating a business trip failed', ['exception' => $e, 'user_id' => $targetUser->id]);
             return redirect()->route('homepage')
                 ->with('message', 'Pracovná cesta nebola kvôli chybe vytvorená. Zopakujte to neskôr, prosím.');
         }
@@ -418,6 +418,7 @@ class BusinessTripController extends Controller
 
             } catch (Exception $e) {
                 DB::rollBack();
+                Log::error('Updating a business trip failed', ['exception' => $e, 'trip_id' => $trip->id]);
                 return redirect()
                     ->route('trip.edit', ['trip' => $trip])
                     ->with('message', 'Údaje o ceste neboli kvôli chybe aktualizované. Skúste to neskôr, prosím.');
@@ -484,6 +485,7 @@ class BusinessTripController extends Controller
 
             } catch (Exception $e) {
                 DB::rollBack();
+                Log::error('Updating a business trip failed', ['exception' => $e, 'trip_id' => $trip->id]);
                 return redirect()
                     ->route('trip.edit', ['trip' => $trip])
                     ->with('message', 'Údaje o ceste neboli kvôli chybe aktualizované. Skúste to neskôr, prosím.');
