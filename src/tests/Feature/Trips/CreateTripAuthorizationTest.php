@@ -57,11 +57,35 @@ class CreateTripAuthorizationTest extends DatabaseTestCase
         $traveller = User::factory()->employee()->create();
         $colleague = User::factory()->employee()->create(['first_name' => 'Jana']);
 
-        $this->actingAs($traveller)->post(
+        $response = $this->actingAs($traveller)->post(
             route('trip.store'),
             TripForm::filledInOnBehalfOf($colleague, ['first_name' => 'Overwritten'])
         );
 
+        $response->assertForbidden();
         $this->assertSame('Jana', $colleague->fresh()->first_name);
+    }
+
+    public function test_malformed_traveller_reference_is_a_validation_error_not_a_crash(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $response = $this->actingAs($traveller)
+            ->post(route('trip.store'), TripForm::filledInFor($traveller, ['target_user' => ['1', '2']]));
+
+        $response->assertSessionHasErrors('target_user');
+        $this->assertSame(0, BusinessTrip::count());
+    }
+
+    public function test_traveller_can_save_the_iban_of_their_own_trip_to_their_profile(): void
+    {
+        $traveller = User::factory()->employee()->create(['iban' => 'SK0000000000000000000000']);
+
+        $this->actingAs($traveller)->post(
+            route('trip.store'),
+            TripForm::filledInFor($traveller, ['iban' => 'SK3112000000198742637541', 'storeIban' => 'on'])
+        );
+
+        $this->assertSame('SK3112000000198742637541', $traveller->fresh()->iban);
     }
 }

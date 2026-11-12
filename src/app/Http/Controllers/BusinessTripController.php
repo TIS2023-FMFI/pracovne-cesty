@@ -148,6 +148,7 @@ class BusinessTripController extends Controller
     {
         // Get the authenticated user's ID
         $authUser = Auth::user();
+        $request->validate(['target_user' => 'nullable|integer']);
         $targetUserId = $request->input('target_user');
         $targetUser = $targetUserId ? User::find($targetUserId) : $authUser;
 
@@ -200,7 +201,7 @@ class BusinessTripController extends Controller
         try {
             // Logic to store iban
             if(isset($request->storeIban)){
-                User::updateIbanOfUserWithId($targetUserId,$request->iban);
+                User::updateIbanOfUserWithId($targetUser->id, $request->iban);
             }
 
             // Logic to store the trip based on the validated data
