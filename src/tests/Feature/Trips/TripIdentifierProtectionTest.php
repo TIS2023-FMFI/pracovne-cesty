@@ -76,6 +76,22 @@ class TripIdentifierProtectionTest extends DatabaseTestCase
         $this->assertSame('2026-0042', $trip->fresh()->sofia_id);
     }
 
+    public function test_identifier_stays_when_the_secretariat_edits_a_trip_without_posting_one(): void
+    {
+        $secretariat = User::factory()->admin()->create();
+        $trip = BusinessTrip::factory()->confirmed()->create();
+        $assignedIdentifier = $trip->sofia_id;
+
+        $this->actingAs($secretariat)->put(
+            route('trip.update', $trip),
+            TripForm::reportFor($trip) + TripForm::filledInFor($trip->user, ['country_id' => $trip->country_id, 'place' => 'Changed place'])
+        );
+
+        $trip->refresh();
+        $this->assertSame('Changed place', $trip->place);
+        $this->assertSame($assignedIdentifier, $trip->sofia_id);
+    }
+
     public function test_secretariat_cannot_reuse_the_identifier_of_another_trip(): void
     {
         $secretariat = User::factory()->admin()->create();

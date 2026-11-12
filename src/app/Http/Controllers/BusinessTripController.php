@@ -362,9 +362,8 @@ class BusinessTripController extends Controller
                     ['conclusion' => 'required|max:5000']));
             }
 
-            // Only the secretariat assigns the identifier, so it is read here and not with the common trip data.
-            // Check if sofia_id is updated and check for duplicates
-            $sofiaId = $request->validate(['sofia_id' => 'string|max:40'])['sofia_id'] ?? $trip->sofia_id;
+            // Only the secretariat assigns the identifier, so it is read here and not with the common trip data
+            $sofiaId = self::identifierRequestedFor($trip, $request);
             if ($sofiaId !== $trip->sofia_id) {
                 if (BusinessTrip::isDuplicateSofiaId($sofiaId, $trip->id)) {
                     return redirect()
@@ -1160,6 +1159,20 @@ class BusinessTripController extends Controller
         ];
 
         return $request->validate($rules);
+    }
+
+    /**
+     * The identifier the trip should carry after this request: the posted one, or the current one when none was posted.
+     *
+     * @param BusinessTrip $trip
+     * @param Request $request
+     * @return string
+     */
+    private static function identifierRequestedFor(BusinessTrip $trip, Request $request): string
+    {
+        $validated = $request->validate(['sofia_id' => 'string|max:40']);
+
+        return $validated['sofia_id'] ?? $trip->sofia_id;
     }
 
     /**
