@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Models\BusinessTrip;
 use App\Models\User;
 use Tests\DatabaseTestCase;
+use Tests\Support\TripForm;
 
 class DeactivatedUserTest extends DatabaseTestCase
 {
@@ -32,10 +34,10 @@ class DeactivatedUserTest extends DatabaseTestCase
         $user = User::factory()->employee()->create();
         User::deactivateUserWithId($user->id);
 
-        $response = $this->actingAs($user->fresh())->post(route('trip.store'), []);
+        $response = $this->actingAs($user->fresh())->post(route('trip.store'), TripForm::filledInFor($user));
 
         $response->assertRedirect(route('homepage'));
-        $response->assertSessionHas('message');
+        $response->assertSessionHas('message', EnsureUserIsActive::DEACTIVATED_MESSAGE);
         $this->assertGuest();
         $this->assertSame(0, BusinessTrip::count());
     }
