@@ -26,11 +26,12 @@ class UserController extends Controller
      * Display the user registration form.
      *
      * @param string $email Email address of the user trying to register
+     * @param string $token Invitation token that authorises the registration
      * @return View
      */
-    public static function create(string $email): View
+    public static function create(string $email, string $token): View
     {
-        return view('users.register', ['email' => $email]);
+        return view('users.register', ['email' => $email, 'token' => $token]);
     }
 
     /**
@@ -42,12 +43,12 @@ class UserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        // Verify that submitted email is signed by a token
-        $request->validate(['email' => 'required|string|email|max:127|unique:users']);
-        $link = InvitationLink::where('email', $request->email)->first();
+        $link = $this->validInvitationFor($request);
 
-        if (!$link || !InvitationLink::isValid($link->token)) {
-            return redirect()->back();
+        if (User::where('email', $link->email)->exists()) {
+            return redirect()->back()
+                ->withErrors(['email' => 'Pole e-mail už bolo zaregistrované.'])
+                ->withInput($request->except(['password', 'password_confirmation']));
         }
         $customMessages = [
             'required' => 'Pole :attribute je povinné.',
@@ -73,7 +74,7 @@ class UserController extends Controller
                 'first_name' => 'required|string|max:50',
                 'last_name' => 'required|string|max:50',
                 'username' => 'required|string|max:255|unique:users,username|unique:\App\Models\PritomnostUser,username',
-                'password' => 'required|string|max:255',
+                'password' => 'required|string|min:8|max:255|confirmed',
                 'user_types' => 'required|in:' . $validUserTypes
             ],
             $customMessages,
@@ -83,7 +84,7 @@ class UserController extends Controller
         if ($validator->fails()) {
             return redirect()->back()
                 ->withErrors($validator)
-                ->withInput();
+                ->withInput($request->except(['password', 'password_confirmation']));
         }
 
         $user = User::create([
@@ -105,6 +106,23 @@ class UserController extends Controller
         $link->save();
 
         return redirect()->route('homepage')->with('message', 'Vaša registrácia prebehla úspešne.');
+    }
+
+    /**
+     * Find the invitation identified by the submitted token.
+     *
+     * @param Request $request
+     * @return InvitationLink
+     */
+    private function validInvitationFor(Request $request): InvitationLink
+    {
+        $token = $request->input('token');
+
+        if (!is_string($token) || !InvitationLink::isValid($token)) {
+            abort(403, 'Invalid token');
+        }
+
+        return InvitationLink::where('token', $token)->firstOrFail();
     }
 
     /**

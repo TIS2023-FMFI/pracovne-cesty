@@ -6,6 +6,7 @@ use App\Enums\UserType;
     <x-content-box title="Registrácia">
         <form action="{{ route('user.register-submit') }}" method="POST">
             @csrf
+            <input type="hidden" name="token" value="{{ $token }}">
             <x-content-section>
                 <div class="form-row">
                     <div class="col">
@@ -22,6 +23,11 @@ use App\Enums\UserType;
                     </div>
                     <div class="col">
                         <x-simple-input type="password" name="password" label="Heslo:"></x-simple-input>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="col">
+                        <x-simple-input type="password" name="password_confirmation" label="Zopakovať heslo:"></x-simple-input>
                     </div>
                 </div>
                 <div class="form-check form-check-inline">

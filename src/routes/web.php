@@ -158,7 +158,7 @@ Route::controller(UserController::class)
                             }
 
                             $link = InvitationLink::where('token', $token)->first();
-                            return UserController::create($link->email);
+                            return UserController::create($link->email, $link->token);
                         })
                             ->name('register');
 
