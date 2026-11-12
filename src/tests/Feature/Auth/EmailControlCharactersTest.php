@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Rules\EmailAddress;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
 
 class EmailControlCharactersTest extends DatabaseTestCase
@@ -21,9 +22,7 @@ class EmailControlCharactersTest extends DatabaseTestCase
         ];
     }
 
-    /**
-     * @dataProvider maliciousAddresses
-     */
+    #[DataProvider('maliciousAddresses')]
     public function test_invitation_ignores_an_address_with_control_characters(string $address): void
     {
         Mail::fake();
@@ -36,9 +35,7 @@ class EmailControlCharactersTest extends DatabaseTestCase
         Mail::assertNothingQueued();
     }
 
-    /**
-     * @dataProvider maliciousAddresses
-     */
+    #[DataProvider('maliciousAddresses')]
     public function test_invitation_still_invites_the_clean_address_next_to_a_malicious_one(string $address): void
     {
         Mail::fake();
@@ -49,9 +46,7 @@ class EmailControlCharactersTest extends DatabaseTestCase
         $this->assertSame(['clean@example.com'], InvitationLink::pluck('email')->all());
     }
 
-    /**
-     * @dataProvider maliciousAddresses
-     */
+    #[DataProvider('maliciousAddresses')]
     public function test_forgotten_password_rejects_an_address_with_control_characters(string $address): void
     {
         Mail::fake();
@@ -61,9 +56,7 @@ class EmailControlCharactersTest extends DatabaseTestCase
         $response->assertSessionHasErrors('email');
     }
 
-    /**
-     * @dataProvider maliciousAddresses
-     */
+    #[DataProvider('maliciousAddresses')]
     public function test_new_password_rejects_an_address_with_control_characters(string $address): void
     {
         User::factory()->extern()->create();
@@ -78,12 +71,23 @@ class EmailControlCharactersTest extends DatabaseTestCase
         $response->assertSessionHasErrors('email');
     }
 
-    /**
-     * @dataProvider maliciousAddresses
-     */
+    #[DataProvider('maliciousAddresses')]
     public function test_the_shared_rules_reject_an_address_with_control_characters(string $address): void
     {
         $this->assertTrue($this->validate($address)->fails());
+    }
+
+    /**
+     * The built-in email rule refuses these addresses too, so the outcome alone would not show
+     * that our own rule is in place.
+     */
+    #[DataProvider('maliciousAddresses')]
+    public function test_the_explicit_control_character_rule_is_among_those_that_fail(string $address): void
+    {
+        $validator = $this->validate($address);
+        $validator->fails();
+
+        $this->assertArrayHasKey('NotRegex', $validator->failed()['email']);
     }
 
     public function test_the_shared_rules_accept_ordinary_addresses(): void
