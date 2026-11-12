@@ -47,11 +47,11 @@ class UserFactory extends Factory
             'academic_degrees' => $titles,
             'personal_id' => (string) fake()->unique()->numberBetween(1000, self::HIGHEST_REAL_PERSONAL_ID),
             'department' => fake()->randomElement(['KAI', 'KDMFI', 'KI', 'KAMŠ', 'KAG', 'KMANM']),
-            'email' => $skFake->email(),
+            'email' => fake()->unique()->safeEmail(),
             'address' => $skFake->address(),
 
             'user_type' => fake()->randomElement(UserType::cases()),
-            'username' => fake()->userName(),
+            'username' => fake()->unique()->userName(),
             'password' => Hash::make('password'),
 
             'status' => fake()->randomElement(UserStatus::cases()),
