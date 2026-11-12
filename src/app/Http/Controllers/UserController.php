@@ -6,6 +6,7 @@ use App\Enums\UserType;
 use App\Mail\SimpleMail;
 use App\Models\InvitationLink;
 use App\Models\User;
+use App\Rules\EmailAddress;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Auth\Events\PasswordReset;
@@ -187,7 +188,7 @@ class UserController extends Controller
         foreach ($cleanedEmails as $email) {
             $validator = Validator::make(
                 ['email' => $email],
-                ['email' => 'required|string|email|max:127']
+                ['email' => EmailAddress::rules()]
             );
 
             if ($validator->fails()) {
@@ -252,7 +253,7 @@ class UserController extends Controller
      */
     public function forgotPassword(Request $request): RedirectResponse
     {
-        $request->validate(['email' => 'required|string|email|max:127']);
+        $request->validate(['email' => EmailAddress::rules()]);
 
         $user = User::where('email', $request->input('email'))->first();
         if ($user && !$user->user_type->isExternal()) {
@@ -279,7 +280,7 @@ class UserController extends Controller
     {
         $request->validate([
             'token' => 'required|string',
-            'email' => 'required|string|email|max:127',
+            'email' => EmailAddress::rules(),
             'password' => 'required|string|min:8|confirmed',
         ]);
 
