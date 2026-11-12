@@ -26,6 +26,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -155,11 +156,7 @@ class BusinessTripController extends Controller
             return redirect()->back()->withErrors("Používateľ nebol nájdený.");
         }
 
-        $isForDifferentUser = $targetUser->id !== $authUser->id && $authUser->hasRole('admin');
-
-        if ($isForDifferentUser && !$authUser->hasRole('admin')) {
-            return redirect()->back()->withErrors("Nemáte oprávnenie pridávať cesty za iných používateľov.");
-        }
+        Gate::authorize('createFor', [BusinessTrip::class, $targetUser]);
 
         // Validate all necessary data
         $validatedUserData = self::validateUserData($request);

@@ -37,6 +37,15 @@ class BusinessTripPolicy
     }
 
     /**
+     * Determine whether the user can create a trip that the given traveller will take.
+     * Everybody plans their own trips; only the secretariat may do it on behalf of somebody else.
+     */
+    public function createFor(User $user, User $traveller): bool
+    {
+        return $traveller->is($user) || $user->hasRole('admin');
+    }
+
+    /**
      * Determine whether the user can update the model.
      */
     public function update(User $user, BusinessTrip $businessTrip): bool
