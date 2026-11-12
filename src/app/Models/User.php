@@ -95,6 +95,11 @@ class User extends Authenticatable
         return $affectedRows > 0;
     }
 
+    public function isActive(): bool
+    {
+        return $this->status === UserStatus::ACTIVE;
+    }
+
     public static function deactivateUserWithId($id):bool
     {
         $affectedRows = self::where("id", $id)->update(["status" => UserStatus::INACTIVE]);
