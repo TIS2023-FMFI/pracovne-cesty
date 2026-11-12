@@ -155,6 +155,7 @@ Route::controller(UserController::class)
 
                         // Submit the registration form
                         Route::post('/register/store', 'store')
+                            ->middleware('throttle:public-forms')
                             ->name('register-submit');
                     });
             });
@@ -165,6 +166,7 @@ Route::controller(UserController::class)
             ->group(static function () {
                 // Submit a password reset request
                 Route::post('/forgot-password', 'forgotPassword')
+                    ->middleware('throttle:public-forms')
                     ->name('email');
 
                 // Show the password reset
@@ -175,6 +177,7 @@ Route::controller(UserController::class)
 
                 // Submit new password
                 Route::post('/reset-password', 'resetPassword')
+                    ->middleware('throttle:public-forms')
                     ->name('update');
             });
     });

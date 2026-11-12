@@ -22,6 +22,9 @@ class RouteServiceProvider extends ServiceProvider
 
     private const LOGIN_ATTEMPTS_PER_MINUTE = 5;
 
+    /** Registration and password reset forms, which anybody can submit without signing in. */
+    private const PUBLIC_FORM_SUBMISSIONS_PER_MINUTE = 10;
+
     /**
      * Define your route model bindings, pattern filters, and other route configuration.
      */
@@ -33,8 +36,12 @@ class RouteServiceProvider extends ServiceProvider
 
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(self::LOGIN_ATTEMPTS_PER_MINUTE)
-                ->by(Str::lower((string) $request->input('username')).'|'.$request->ip())
+                ->by(self::usernameIn($request).'|'.$request->ip())
                 ->response(fn () => back()->with('message', 'Príliš veľa pokusov o prihlásenie. Skúste to znova o minútu.'));
+        });
+
+        RateLimiter::for('public-forms', function (Request $request) {
+            return Limit::perMinute(self::PUBLIC_FORM_SUBMISSIONS_PER_MINUTE)->by($request->ip());
         });
 
         $this->routes(function () {
@@ -45,5 +52,15 @@ class RouteServiceProvider extends ServiceProvider
             Route::middleware('web')
                 ->group(base_path('routes/web.php'));
         });
+    }
+
+    /**
+     * The username a login attempt is made for, in one spelling; empty when the request carries none.
+     */
+    private static function usernameIn(Request $request): string
+    {
+        $username = $request->input('username');
+
+        return is_string($username) ? Str::lower($username) : '';
     }
 }

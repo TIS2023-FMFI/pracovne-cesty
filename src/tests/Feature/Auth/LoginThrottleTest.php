@@ -24,6 +24,14 @@ class LoginThrottleTest extends DatabaseTestCase
         }
     }
 
+    public function test_malformed_username_is_a_validation_error_not_a_crash(): void
+    {
+        $response = $this->post(route('user.login'), ['username' => ['a', 'b'], 'password' => 'whatever']);
+
+        $response->assertSessionHasErrors('username');
+        $this->assertGuest();
+    }
+
     public function test_correct_password_is_refused_once_the_limit_is_exceeded(): void
     {
         $user = $this->localUser();

@@ -145,7 +145,7 @@ class UserController extends Controller
      */
     public function authenticate(Request $request): RedirectResponse
     {
-        $credentials = $request->only('username', 'password');
+        $credentials = $request->validate(['username' => 'required|string', 'password' => 'required|string']);
         $synced = SynchronizationController::syncSingleUser($credentials['username']);
         $user = User::where('username', $credentials['username'])
                 ->where('status', 1)->first();
