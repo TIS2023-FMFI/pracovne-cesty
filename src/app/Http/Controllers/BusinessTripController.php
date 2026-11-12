@@ -1116,15 +1116,21 @@ class BusinessTripController extends Controller
             $rule = 'required';
         }
 
-        // Validate user data
-        $validatedUserData = $request->validate([
+        $rules = [
             'first_name' => 'required|string|max:50',
             'last_name' => 'required|string|max:50',
             'academic_degrees' => 'nullable|string|max:30',
-            'personal_id' => 'required|string|max:10',
             'department' => 'required|string|max:10',
             'address' => $rule . '|string|max:200',
-        ]);
+        ];
+
+        // Only the secretariat may change the personal number
+        if ($user->hasRole('admin')) {
+            $rules['personal_id'] = 'required|string|max:10';
+        }
+
+        // Validate user data
+        $validatedUserData = $request->validate($rules);
         return $validatedUserData;
     }
 
