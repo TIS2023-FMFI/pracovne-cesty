@@ -114,6 +114,53 @@ class RegistrationTest extends DatabaseTestCase
         $response->assertSee('name="password_confirmation"', false);
     }
 
+    public function test_registration_form_is_refused_without_a_token(): void
+    {
+        $this->get(route('user.register'))->assertForbidden();
+    }
+
+    public function test_registration_form_is_refused_for_a_malformed_token(): void
+    {
+        $this->get(route('user.register', ['token' => ['not', 'a', 'string']]))->assertForbidden();
+    }
+
+    public function test_unknown_token_is_rejected(): void
+    {
+        $link = InvitationLink::factory()->pending()->create();
+
+        $response = $this->post(
+            route('user.register-submit'),
+            $this->registrationForm($link, ['token' => 'no-such-token'])
+        );
+
+        $response->assertForbidden();
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_malformed_token_is_rejected(): void
+    {
+        $link = InvitationLink::factory()->pending()->create();
+
+        $response = $this->post(
+            route('user.register-submit'),
+            $this->registrationForm($link, ['token' => [$link->token]])
+        );
+
+        $response->assertForbidden();
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_invitation_for_an_already_registered_email_creates_no_second_account(): void
+    {
+        $link = InvitationLink::factory()->pending()->create();
+        User::factory()->extern()->create(['email' => $link->email]);
+
+        $response = $this->post(route('user.register-submit'), $this->registrationForm($link));
+
+        $response->assertSessionHasErrors('email');
+        $this->assertSame(1, User::count());
+    }
+
     private function registrationForm(InvitationLink $link, array $overrides = []): array
     {
         return array_merge([

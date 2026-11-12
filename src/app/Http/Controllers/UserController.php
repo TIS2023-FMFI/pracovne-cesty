@@ -22,16 +22,20 @@ use Str;
 
 class UserController extends Controller
 {
+    /** Fields that must not travel back to the form through the session. */
+    private const NEVER_FLASHED_BACK = ['password', 'password_confirmation'];
+
     /**
-     * Display the user registration form.
+     * Display the registration form to the holder of a valid invitation link.
      *
-     * @param string $email Email address of the user trying to register
-     * @param string $token Invitation token that authorises the registration
+     * @param Request $request
      * @return View
      */
-    public static function create(string $email, string $token): View
+    public function create(Request $request): View
     {
-        return view('users.register', ['email' => $email, 'token' => $token]);
+        $link = $this->validInvitationFor($request);
+
+        return view('users.register', ['email' => $link->email, 'token' => $link->token]);
     }
 
     /**
@@ -48,7 +52,7 @@ class UserController extends Controller
         if (User::where('email', $link->email)->exists()) {
             return redirect()->back()
                 ->withErrors(['email' => 'Pole e-mail už bolo zaregistrované.'])
-                ->withInput($request->except(['password', 'password_confirmation']));
+                ->withInput($request->except(self::NEVER_FLASHED_BACK));
         }
         $customMessages = [
             'required' => 'Pole :attribute je povinné.',
@@ -84,7 +88,7 @@ class UserController extends Controller
         if ($validator->fails()) {
             return redirect()->back()
                 ->withErrors($validator)
-                ->withInput($request->except(['password', 'password_confirmation']));
+                ->withInput($request->except(self::NEVER_FLASHED_BACK));
         }
 
         $user = User::create([
@@ -109,20 +113,14 @@ class UserController extends Controller
     }
 
     /**
-     * Find the invitation identified by the submitted token.
+     * Find the invitation identified by the token in the request; refuse the request without one.
      *
      * @param Request $request
      * @return InvitationLink
      */
     private function validInvitationFor(Request $request): InvitationLink
     {
-        $token = $request->input('token');
-
-        if (!is_string($token) || !InvitationLink::isValid($token)) {
-            abort(403, 'Invalid token');
-        }
-
-        return InvitationLink::where('token', $token)->firstOrFail();
+        return InvitationLink::findValid($request->input('token')) ?? abort(403, 'Invalid token');
     }
 
     /**
