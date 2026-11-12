@@ -126,11 +126,14 @@ class UserController extends Controller
     /**
      * Log the user out of the application.
      *
+     * @param Request $request
      * @return RedirectResponse
      */
-    public function logout(): RedirectResponse
+    public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
         return redirect()->route('homepage')->with('message', 'Boli ste úspešne odhlásená/ný.');
     }
 

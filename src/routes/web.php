@@ -146,6 +146,7 @@ Route::controller(UserController::class)
                         // Log user in
                         // Intended for the login button
                         Route::post('/', 'authenticate')
+                            ->middleware('throttle:login')
                             ->name('login');
 
                         // Show the registration form based on a given token
