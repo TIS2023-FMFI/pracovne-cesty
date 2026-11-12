@@ -362,8 +362,9 @@ class BusinessTripController extends Controller
                     ['conclusion' => 'required|max:5000']));
             }
 
+            // Only the secretariat assigns the identifier, so it is read here and not with the common trip data.
             // Check if sofia_id is updated and check for duplicates
-            $sofiaId = $request->input('sofia_id', $trip->sofia_id);
+            $sofiaId = $request->validate(['sofia_id' => 'string|max:40'])['sofia_id'] ?? $trip->sofia_id;
             if ($sofiaId !== $trip->sofia_id) {
                 if (BusinessTrip::isDuplicateSofiaId($sofiaId, $trip->id)) {
                     return redirect()
@@ -1156,7 +1157,6 @@ class BusinessTripController extends Controller
             'datetime_border_crossing_start' => 'sometimes|required|date',
             'datetime_border_crossing_end' => 'sometimes|required|date',
             'conclusion' => 'sometimes|required|string|max:5000',
-            'sofia_id' => 'string|max:40'
         ];
 
         return $request->validate($rules);

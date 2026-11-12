@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Models\BusinessTrip;
 use App\Models\Country;
 use App\Models\SppSymbol;
 use App\Models\Transport;
@@ -39,6 +40,22 @@ final class TripForm
             'country_id' => Country::getIdOf(self::HOME_COUNTRY),
             'trip_purpose_id' => TripPurpose::query()->value('id'),
             'spp_symbol_id' => SppSymbol::factory()->active()->create()->id,
+        ], $overrides);
+    }
+
+    /**
+     * What the traveller sends after returning from a confirmed trip: the report with no expenses claimed.
+     */
+    public static function reportFor(BusinessTrip $trip, array $overrides = []): array
+    {
+        return array_merge([
+            'transport_id' => $trip->transport_id,
+            'place_start' => $trip->place_start,
+            'place_end' => $trip->place_end,
+            'datetime_start' => $trip->datetime_start->format(self::DATETIME_LOCAL_FORMAT),
+            'datetime_end' => $trip->datetime_end->format(self::DATETIME_LOCAL_FORMAT),
+            'conclusion' => 'Cesta splnila svoj účel.',
+            'expense_estimation' => '',
         ], $overrides);
     }
 
