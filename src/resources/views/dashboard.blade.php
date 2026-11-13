@@ -1,5 +1,6 @@
 @php
     use App\Models\User;
+    use App\Support\SlovakDate;
     use App\Enums\UserStatus;
 
     $isAdmin = Auth::user()->hasRole('admin');
@@ -120,7 +121,7 @@
                         $user = $trip->user;
                         $fullName = $user->first_name.' '.$user->last_name;
                         $sofiaId = $trip->sofia_id == null ? '0000' : $trip->sofia_id;
-                        $dates = $trip->datetime_start->format('d.m.Y').' - '.$trip->datetime_end->format('d.m.Y');
+                        $dates = SlovakDate::date($trip->datetime_start).' - '.SlovakDate::date($trip->datetime_end);
                     @endphp
                     <x-trip-list-item :trip="$trip"/>
                     @empty

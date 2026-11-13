@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use Carbon\Carbon;
 use App\Models\BusinessTrip;
 use App\Mail\SimpleMail;
+use App\Support\SlovakDate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -46,7 +47,7 @@ class TripReportReminder extends Command
     {
         $recipient = $trip->user->email;
         $message = 'Vaša pracovná cesta na miesto ' . $trip->place
-            . ' bola ukončená dňa ' . $trip->datetime_end
+            . ' bola ukončená dňa ' . SlovakDate::dateTime($trip->datetime_end)
             . '. Prosíme Vás o podanie správy z pracovnej cesty.';
         $viewTemplate = 'emails.trip_report_reminder_user';
 

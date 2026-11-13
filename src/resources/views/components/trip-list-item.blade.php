@@ -1,4 +1,5 @@
 @use('App\Enums\TripState')
+@use('App\Support\SlovakDate')
 @props(['trip'])
 
 <a
@@ -25,11 +26,11 @@
             <div class="col-4">
                 <div class="row">
                     <div class="col-12">
-                        {{ $trip->datetime_start->format('d.m.Y').' - '.$trip->datetime_end->format('d.m.Y') }}
+                        {{ SlovakDate::date($trip->datetime_start).' - '.SlovakDate::date($trip->datetime_end) }}
                     </div>
                     @if($trip->state == TripState::CONFIRMED)
                         <div class="col-12 text-danger small">
-                            {{ "Správu podať do: " . $trip->datetime_end->copy()->addDays(7)->format('d.m.Y')}}
+                            {{ "Správu podať do: " . SlovakDate::date($trip->datetime_end->copy()->addDays(7))}}
                         </div>
                     @endif
                 </div>

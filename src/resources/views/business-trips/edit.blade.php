@@ -567,7 +567,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                             @endphp
                             @for ($i = 0; $i < $days; $i++)
                             <tr>
-                                <td>{{ $currentDate->format('d.m.') }}</td>
+                                <td>{{ \App\Support\SlovakDate::date($currentDate) }}</td>
 
                                 @php
                                 $isFirstDay = $i == 0;
