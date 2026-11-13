@@ -328,7 +328,7 @@ class BusinessTripController extends Controller
      */
     public static function update(Request $request, BusinessTrip $trip): RedirectResponse
     {
-        if ($trip->state === TripState::CANCELLED) {
+        if ($trip->state->isFinal()) {
             throw ValidationException::withMessages(['state' => 'Invalid state for updating.']);
         }
         // Check if the authenticated user is an admin

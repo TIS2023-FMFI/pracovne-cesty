@@ -194,14 +194,15 @@ class TripEditingTest extends DatabaseTestCase
         $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
     }
 
-    // Known defect (audit C4): a closed trip, already accounted for, can still be changed.
-    public function test_secretariat_can_still_change_a_closed_trip(): void
+    public function test_secretariat_cannot_change_a_closed_trip(): void
     {
         $trip = BusinessTrip::factory()->closed()->create();
+        $placeBefore = $trip->place_start;
 
-        $this->asSecretariatEdit($trip, ['place_start' => 'Zmenené po uzavretí', 'conclusion' => 'x']);
+        $this->asSecretariatEdit($trip, ['place_start' => 'Zmenené po uzavretí', 'conclusion' => 'x'])
+            ->assertSessionHasErrors('state');
 
-        $this->assertSame('Zmenené po uzavretí', $trip->fresh()->place_start);
+        $this->assertSame($placeBefore, $trip->fresh()->place_start);
         $this->assertSame(TripState::CLOSED, $trip->fresh()->state);
     }
 
