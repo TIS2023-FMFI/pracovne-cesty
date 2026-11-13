@@ -249,7 +249,7 @@ class TripCreationTest extends DatabaseTestCase
     public function test_the_secretariat_creates_a_trip_on_behalf_of_a_traveller_and_updates_their_profile(): void
     {
         $traveller = User::factory()->employee()->create();
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->admin()->create(['department' => 'KAI']);
 
         $this->actingAs($secretariat)->post(route('trip.store'), TripForm::filledInOnBehalfOf($traveller, ['department' => 'KAG']));
 
