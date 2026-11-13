@@ -97,7 +97,7 @@
                         title="Začiatok cesty"
                         class="col-md col-12">
                         <x-simple-input name="place_start" label="Miesto"/>
-                        <x-simple-input name="datetime_start" type="datetime-local" label="Dátum a čas"/>
+                        <x-date-time-input name="datetime_start" label="Dátum a čas" default-time="08:00"/>
                     </x-content-section>
 
                     <x-tooltip
@@ -113,7 +113,7 @@
                         title="Koniec cesty"
                         class="col-md col-12">
                         <x-simple-input name="place_end" label="Miesto"/>
-                        <x-simple-input name="datetime_end" type="datetime-local" label="Dátum a čas"/>
+                        <x-date-time-input name="datetime_end" label="Dátum a čas" default-time="18:00"/>
                     </x-content-section>
                 </div>
 
