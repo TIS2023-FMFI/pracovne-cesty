@@ -12,6 +12,7 @@ use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Rules\AllowedAttachment;
 use App\Support\PrintableText;
+use App\Support\SlovakDate;
 use App\ValueObjects\MealDeductions;
 use App\Models\ConferenceFee;
 use App\Models\Contribution;
@@ -801,10 +802,10 @@ class BusinessTripController extends Controller
             $message = 'Nová žiadosť na schválenie ' . PHP_EOL
             . 'Žiadateľ*ka: ' . $trip->user->pritomnostUser->name . ' ' . $trip->user->pritomnostUser->surname . PHP_EOL
             . 'Typ neprítomnosti: ' . $trip->type->inSlovak() . ' pracovná cesta' . PHP_EOL
-            . 'Dátum: ' . $trip->datetime_start->format('d.m.Y') . PHP_EOL
+            . 'Dátum: ' . SlovakDate::date($trip->datetime_start) . PHP_EOL
             . 'Pre schválenie žiadosti pokračujte do systému Prítomnosť na Pracovisku.';
             $viewTemplate = 'emails.synced_trip_request_admin';
-            $subjectLine = 'Žiadosť o schválenie neprítomnosti (' . $trip->datetime_start->format('d.m.Y') . ')';
+            $subjectLine = 'Žiadosť o schválenie neprítomnosti (' . SlovakDate::date($trip->datetime_start) . ')';
 
             foreach (PritomnostUser::getRequestValidators() as $requestValidator) {
                 $recipient = $requestValidator->email;
