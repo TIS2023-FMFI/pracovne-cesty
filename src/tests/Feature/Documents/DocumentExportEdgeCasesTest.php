@@ -7,6 +7,7 @@ use App\Models\BusinessTrip;
 use App\Models\ConferenceFee;
 use App\Models\User;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
@@ -19,6 +20,8 @@ use Tests\Support\PdfText;
 class DocumentExportEdgeCasesTest extends DatabaseTestCase
 {
     private const PDF_CONTENT_TYPE = 'application/pdf';
+
+    private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
 
     protected function setUp(): void
     {
@@ -134,19 +137,19 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->completed()->create(['conclusion' => "Text s neviditeľným\u{200B}znakom"]);
 
+        Log::spy();
+
         $this->assertExportFailedBecause($this->export($trip, DocumentType::DOMESTIC_REPORT), 'This is pdfTeX');
     }
 
-    // Known defect (C10, task 1.3.8): the identifier goes into the file name, so one with a slash cannot be
-    // printed at all; the raw exception text is shown to the user.
-    public function test_an_identifier_with_a_slash_breaks_printing(): void
+    public function test_an_identifier_with_a_slash_is_printed_with_a_dash_in_the_file_name(): void
     {
         $trip = BusinessTrip::factory()->foreign()->confirmed()->create(['sofia_id' => '2026/0457']);
 
         $response = $this->export($trip, DocumentType::FOREIGN_TRIP_AFFIDAVIT);
 
-        $response->assertStatus(500);
-        $this->assertStringContainsString('Failed to create PDF object', $response->json('error'));
+        $this->assertStringContainsString('2026-0457', $response->headers->get('content-disposition'));
+        $this->assertPdf($response);
     }
 
     public function test_a_one_day_trip_prints_the_meals_of_that_day(): void
@@ -163,6 +166,8 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->completed()->create();
         $trip->forceFill(['not_reimbursed_meals' => '000'])->save();
+
+        Log::spy();
 
         $this->assertExportFailedBecause($this->export($trip, DocumentType::DOMESTIC_REPORT), 'Uninitialized string offset');
     }
@@ -200,7 +205,11 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
     private function assertExportFailedBecause(TestResponse $response, string $cause): void
     {
         $response->assertStatus(500);
-        $this->assertStringContainsString($cause, (string) $response->json('error'));
+        $response->assertExactJson(['error' => self::PRINTING_FAILED_MESSAGE]);
+        Log::shouldHaveReceived('error')->withArgs(
+            fn ($message, $context = []) => isset($context['exception'])
+                && str_contains($context['exception']->getMessage(), $cause)
+        );
     }
 
     private function assertPdf(TestResponse $response): void

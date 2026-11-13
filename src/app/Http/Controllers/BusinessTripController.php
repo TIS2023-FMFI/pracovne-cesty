@@ -41,6 +41,10 @@ use App\Mail\MailMessageTexts;
 
 class BusinessTripController extends Controller
 {
+    private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
+    private const FILE_NAME_SEPARATORS = ['/', '\\'];
+    private const FILE_NAME_REPLACEMENT = '-';
+
     /**
      * Returning view with details from all trips
      * @throws Exception
@@ -1079,12 +1083,22 @@ class BusinessTripController extends Controller
 
             return (new LaraTeX($templatePath))
                 ->with($data)
-                ->download("{$trip->sofia_id}_{$trip->user->last_name}_{$templateName}.pdf");
+                ->download(self::downloadFileName($trip, $templateName));
 
         } catch (Exception $e) {
-            Log::error("Error creating PDF object: " . $e->getMessage());
-            return response()->json(['error' => 'Failed to create PDF object: ' . $e->getMessage()], 500);
+            Log::error('Printing a document failed', ['exception' => $e, 'trip_id' => $trip->id]);
+            return response()->json(['error' => self::PRINTING_FAILED_MESSAGE], 500);
         }
+    }
+
+    /**
+     * Characters that are not allowed in a file name (identifiers look like 2026/0457) become dashes.
+     */
+    private static function downloadFileName(BusinessTrip $trip, string $templateName): string
+    {
+        $name = "{$trip->sofia_id}_{$trip->user->last_name}_{$templateName}.pdf";
+
+        return str_replace(self::FILE_NAME_SEPARATORS, self::FILE_NAME_REPLACEMENT, $name);
     }
 
     /**
