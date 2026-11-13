@@ -261,6 +261,13 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                         </div>
                     </div>
                 </div>
+                @if($isAdmin || $tripState == TripState::NEW || $tripState == TripState::CONFIRMED)
+                <div class="form-row">
+                    <div class="col-md-6 col-12">
+                        <x-attachment-input label="{{ $hasFile ? 'Nahradiť súbor' : 'Pridať súbor' }}"/>
+                    </div>
+                </div>
+                @endif
             </x-content-section>
 
             @if($tripUserType->isExternal())

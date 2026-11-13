@@ -398,6 +398,7 @@ class BusinessTripController extends Controller
         // Admin updating the trip
         if ($isAdmin) {
             $validatedUserData = self::validateUserData($request);
+            self::validateAttachment($request);
 
             $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request);
             $validatedTripContributionsData = self::validateTripContributionsData($request);
@@ -520,6 +521,7 @@ class BusinessTripController extends Controller
                 default:
                     throw ValidationException::withMessages(['state' => 'Invalid state for updating.']);
             }
+            self::validateAttachment($request);
 
             // Start DB transaction before writing
             DB::beginTransaction();
@@ -555,6 +557,8 @@ class BusinessTripController extends Controller
             }
         }
 
+        self::replaceAttachment($request, $trip);
+
         // Sending mails
         $message = MailMessageTexts::getDefaultMessageTextAdmin($trip);
         foreach (User::getAdminEmails() as $recipient) {
@@ -585,6 +589,26 @@ class BusinessTripController extends Controller
         return redirect()
             ->route('trip.edit', ['trip' => $trip])
             ->with('message', 'Údaje o ceste boli úspešne aktualizované.');
+    }
+
+    private static function validateAttachment(Request $request): void
+    {
+        $request->validate(['upload_name' => self::attachmentRules()]);
+    }
+
+    /** Stores the uploaded attachment, if any, and deletes the file it replaces once the new one is safe. */
+    private static function replaceAttachment(Request $request, BusinessTrip $trip): void
+    {
+        if (!$request->hasFile('upload_name')) {
+            return;
+        }
+
+        $previous = $trip->upload_name;
+        $trip->update(['upload_name' => Storage::disk('uploads')->putFile('', $request->file('upload_name'))]);
+
+        if ($previous) {
+            Storage::disk('uploads')->delete($previous);
+        }
     }
 
     private static function isSyncRequired(array $oldTripData, array $tripData): bool {
