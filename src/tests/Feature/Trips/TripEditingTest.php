@@ -253,6 +253,27 @@ class TripEditingTest extends DatabaseTestCase
         $this->assertSame($state, $trip->fresh()->state);
     }
 
+    public function test_a_refused_state_change_is_explained_on_the_page(): void
+    {
+        $trip = BusinessTrip::factory()->completed()->create();
+
+        $this->from(route('trip.edit', $trip))->followingRedirects()
+            ->asSecretariatEdit($trip, [self::FILE_REPORT => '1', 'conclusion' => 'x'])
+            ->assertSee('Správu možno podať len pri potvrdenej ceste.');
+    }
+
+    public function test_pressing_enter_in_the_form_saves_without_filing_the_report(): void
+    {
+        $html = $this->actingAs(User::factory()->admin()->create())
+            ->get(route('trip.edit', BusinessTrip::factory()->confirmed()->create()))
+            ->getContent();
+
+        // Implicit submission (Enter in a text field) uses the first submit button of the form.
+        $form = substr($html, strpos($html, 'action="'.route('trip.update', BusinessTrip::first()).'"'));
+        preg_match('/<button\b[^>]*>/', $form, $firstButton);
+        $this->assertStringNotContainsString('name="'.self::FILE_REPORT.'"', $firstButton[0]);
+    }
+
     public function test_the_edit_form_offers_the_secretariat_to_file_the_report_of_a_confirmed_trip_only(): void
     {
         $secretariat = User::factory()->admin()->create();

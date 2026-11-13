@@ -91,6 +91,11 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         <form method="POST" action="{{ route('trip.update', ['trip' => $trip->id]) }}" enctype="multipart/form-data">
             @csrf
             @method('PUT')
+            {{-- Enter in a field submits with the first button of the form: make that a plain save --}}
+            <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
+            @error('state')
+                <div class="alert alert-danger">{{ $message }}</div>
+            @enderror
 
             @if($tripState!=TripState::NEW)
             <x-content-section
