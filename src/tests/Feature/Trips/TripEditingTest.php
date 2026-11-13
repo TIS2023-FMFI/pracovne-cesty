@@ -69,17 +69,16 @@ class TripEditingTest extends DatabaseTestCase
         $this->assertSame(['100', 'CZK 2500'], [$trip->advanceExpense->amount_eur, $trip->advanceExpense->amount_foreign]);
     }
 
-    // Known defect (C13): a foreign report without one of the foreign-currency fields is not a validation error but
-    // an exception, swallowed into a generic "could not be updated" message (BusinessTripController::createOrUpdateExpenses).
-    public function test_a_foreign_report_missing_a_foreign_currency_field_fails_with_a_generic_message(): void
+    public function test_a_foreign_report_may_leave_out_the_foreign_currency_fields(): void
     {
         $trip = BusinessTrip::factory()->foreign()->confirmed()->create();
 
         $response = $this->actingAs($trip->user)->put(route('trip.update', $trip), TripForm::reportFor($trip));
 
         $response->assertSessionHasNoErrors();
-        $response->assertSessionHas('message', 'Údaje o ceste neboli kvôli chybe aktualizované. Skúste to neskôr, prosím.');
-        $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
+        $this->assertSame(TripState::COMPLETED, $trip->fresh()->state);
+        $this->assertNull($trip->fresh()->travellingExpense->amount_foreign);
+        $this->assertNull($trip->fresh()->accommodationExpense->amount_foreign);
     }
 
     public function test_an_expense_marked_as_not_to_be_reimbursed_is_recorded_so(): void

@@ -1288,10 +1288,14 @@ class BusinessTripController extends Controller
             }
             $validatedExpenseData = $request->validate($rules);
 
-            $validatedExpensesData[$expenseName] = array_merge([
+            $defaults = [
                 $expenseName . '_expense_eur' => null,
                 $expenseName . '_expense_not_reimburse' => null,
-            ], $validatedExpenseData);
+            ];
+            if ($trip->type === TripType::FOREIGN) {
+                $defaults[$expenseName . '_expense_foreign'] = null;
+            }
+            $validatedExpensesData[$expenseName] = array_merge($defaults, $validatedExpenseData);
         }
         $validatedExpensesData = array_merge(
             $validatedExpensesData,
