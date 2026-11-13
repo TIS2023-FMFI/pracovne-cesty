@@ -81,15 +81,24 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
         $this->export(BusinessTrip::factory()->completed()->create(), DocumentType::FOREIGN_REPORT)->assertForbidden();
     }
 
-    // Known defect (C16): an unknown document type is not a validation error but a 500 (DocumentType::from).
-    public function test_an_unknown_document_type_fails(): void
+    public function test_an_unknown_document_type_is_not_found(): void
     {
         $trip = BusinessTrip::factory()->confirmed()->create();
 
-        $response = $this->actingAs($trip->user)->get(route('trip.export', ['trip' => $trip, 'fileType' => 99]));
+        $this->actingAs($trip->user)->get(route('trip.export', ['trip' => $trip, 'fileType' => 99]))->assertNotFound();
+    }
 
-        $response->assertStatus(500);
-        $this->assertInstanceOf(\ValueError::class, $response->exception);
+    public static function unusableDocumentTypes(): array
+    {
+        return ['missing' => [[]], 'not a number' => [['fileType' => 'abc']]];
+    }
+
+    #[DataProvider('unusableDocumentTypes')]
+    public function test_a_missing_or_non_numeric_document_type_is_not_found(array $query): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create();
+
+        $this->actingAs($trip->user)->get(route('trip.export', ['trip' => $trip] + $query))->assertNotFound();
     }
 
     public function test_the_secretariat_prints_documents_of_any_trip(): void

@@ -34,6 +34,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Ismaelw\LaraTeX\LaraTeX;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Enums\PritomnostAbsenceConfirmedStatus;
 use App\Models\PritomnostUser;
@@ -71,7 +72,6 @@ class BusinessTripController extends Controller
                 [
                     'filter' => 'string|nullable',
                     'user' => 'integer|nullable',
-                    'sort' => 'string|nullable|in:sofia_id,place,date_created,date_start'
                 ]
             );
 
@@ -105,11 +105,10 @@ class BusinessTripController extends Controller
 
         // Apply sorting based on the 'sort' parameter
         $trips = match ($sort) {
-            'date_created' => $trips->orderBy('created_at', 'desc'),
             'date_start' => $trips->orderBy('datetime_start', 'asc'),
             'place' => $trips->orderBy('place', 'asc'),
             'sofia_id' => $trips->orderByRaw('CAST(sofia_id AS UNSIGNED) DESC'),
-            default => $trips,
+            default => $trips->orderBy('created_at', 'desc'), // 'date_created' and any unknown value
         };
 
         // Paginate the results
@@ -804,7 +803,10 @@ class BusinessTripController extends Controller
             return response()->json(['error' => 'Business trip not found'], 404);
         }
 
-        $docType = DocumentType::from($documentType);
+        $docType = DocumentType::tryFrom($documentType);
+        if ($docType === null) {
+            abort(Response::HTTP_NOT_FOUND);
+        }
 
         $templateName = $docType->fileName();
         $templatePath = "latex.$templateName";

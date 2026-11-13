@@ -231,21 +231,19 @@ class TripListTest extends DatabaseTestCase
         $this->assertSame([$hundred->id, $ten->id, $nine->id], $this->listedIds($response));
     }
 
-    public function test_an_unknown_sort_value_still_lists_the_trips(): void
+    public function test_an_unknown_sort_value_gives_the_default_order_newest_created_first(): void
     {
-        $first = $this->tripCreatedAt('2026-03-01 10:00:00');
-        $second = $this->tripCreatedAt('2026-01-01 10:00:00');
+        $oldest = $this->tripCreatedAt('2026-01-01 10:00:00');
+        $newest = $this->tripCreatedAt('2026-03-01 10:00:00');
+        $middle = $this->tripCreatedAt('2026-02-01 10:00:00');
 
         $response = $this->asSecretariat()->get(route('trip.index', ['sort' => 'no-such-sort']));
 
         $response->assertOk();
-        // No ORDER BY is applied, so the order is whatever the database returns; only the content is pinned.
-        $this->assertEqualsCanonicalizing([$first->id, $second->id], $this->listedIds($response));
+        $this->assertSame([$newest->id, $middle->id, $oldest->id], $this->listedIds($response));
     }
 
-    // Known defect (C15): the validator rules include 'sort' (in:sofia_id,place,date_created,date_start), but
-    // the validated data holds only filter and user, so a bad sort value is never rejected and
-    // the filter/user parameters are not affected by it. BusinessTripController.php:59-66.
+    // The filters keep working when the sort value is unknown.
     public function test_a_bad_sort_value_does_not_disable_the_filters(): void
     {
         $new = BusinessTrip::factory()->create();

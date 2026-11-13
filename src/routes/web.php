@@ -6,6 +6,7 @@ use App\Http\Controllers\UserController;
 use App\Models\BusinessTrip;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpFoundation\Response;
 
 /*
 |--------------------------------------------------------------------------
@@ -74,7 +75,12 @@ Route::controller(BusinessTripController::class)
 
                 // Export the trip details as the selected document
                 Route::get('/{trip}/export', static function (BusinessTrip $trip, Request $request) {
-                    return BusinessTripController::exportPdf($trip->id, $request->query('fileType'));
+                    $documentType = filter_var($request->query('fileType'), FILTER_VALIDATE_INT);
+                    if ($documentType === false) {
+                        abort(Response::HTTP_NOT_FOUND);
+                    }
+
+                    return BusinessTripController::exportPdf($trip->id, $documentType);
                 })
                     ->can('view', 'trip')
                     ->name('export');
