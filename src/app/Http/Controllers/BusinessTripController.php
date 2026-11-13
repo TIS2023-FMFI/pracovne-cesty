@@ -10,6 +10,7 @@ use App\Enums\TripType;
 use App\Enums\UserType;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
+use App\Rules\AllowedAttachment;
 use App\Support\PrintableText;
 use App\ValueObjects\MealDeductions;
 use App\Models\ConferenceFee;
@@ -58,7 +59,7 @@ class BusinessTripController extends Controller
     public const ATTACHMENT_MAX_KILOBYTES = 10240;
 
     /** Extensions of attachments: invitations, posters, programmes and e-mails. */
-    public const ATTACHMENT_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'doc', 'docx', 'odt', 'txt', 'eml', 'msg'];
+    public const ATTACHMENT_EXTENSIONS = AllowedAttachment::EXTENSIONS;
 
     private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
     private const FILE_NAME_SEPARATORS = ['/', '\\'];
@@ -165,7 +166,7 @@ class BusinessTripController extends Controller
             'nullable',
             'file',
             'max:'.self::ATTACHMENT_MAX_KILOBYTES,
-            'mimes:'.implode(',', self::ATTACHMENT_EXTENSIONS),
+            new AllowedAttachment(),
         ];
     }
 
