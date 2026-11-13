@@ -10,6 +10,7 @@ use App\Enums\TripType;
 use App\Enums\UserType;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
+use App\Support\PrintableText;
 use App\ValueObjects\MealDeductions;
 use App\Models\ConferenceFee;
 use App\Models\Contribution;
@@ -1123,7 +1124,7 @@ class BusinessTripController extends Controller
             Log::info("Creating PDF object with template view path: " . $templatePath);
 
             return (new LaraTeX($templatePath))
-                ->with($data)
+                ->with(PrintableText::cleanAll($data))
                 ->download(self::downloadFileName($trip, $templateName));
 
         } catch (Exception $e) {

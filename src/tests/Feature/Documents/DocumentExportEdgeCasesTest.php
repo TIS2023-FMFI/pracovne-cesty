@@ -140,15 +140,35 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
         $this->assertPdf($this->export($trip, DocumentType::DOMESTIC_REPORT));
     }
 
-    // Known defect (#219): a character that is invisible in the form (here a zero-width space, as pasted from
-    // other documents) makes pdflatex fail and the export answers 500.
-    public function test_an_invisible_character_breaks_printing(): void
+    public static function invisibleCharacters(): array
     {
-        $trip = BusinessTrip::factory()->completed()->create(['conclusion' => "Text s neviditeľným\u{200B}znakom"]);
+        return [
+            'zero-width space' => ["\u{200B}"],
+            'soft hyphen' => ["\u{00AD}"],
+            'byte order mark' => ["\u{FEFF}"],
+            'left-to-right mark' => ["\u{200E}"],
+            'vertical tab' => ["\x0B"],
+        ];
+    }
 
-        Log::spy();
+    #[DataProvider('invisibleCharacters')]
+    public function test_characters_invisible_in_the_form_are_left_out_of_the_document(string $invisible): void
+    {
+        $trip = BusinessTrip::factory()->completed()->create(['conclusion' => "Text s neviditeľným{$invisible}znakom"]);
 
-        $this->assertExportFailedBecause($this->export($trip, DocumentType::DOMESTIC_REPORT), 'This is pdfTeX');
+        $text = PdfText::of($this->export($trip, DocumentType::DOMESTIC_REPORT)->assertOk());
+
+        $this->assertStringContainsString('Text s neviditeľnýmznakom', $text);
+    }
+
+    public function test_line_breaks_in_the_conclusion_survive(): void
+    {
+        $trip = BusinessTrip::factory()->completed()->create(['conclusion' => "Prvý riadok\nDruhý riadok"]);
+
+        $text = PdfText::of($this->export($trip, DocumentType::DOMESTIC_REPORT)->assertOk());
+
+        $this->assertStringContainsString('Prvý riadok', $text);
+        $this->assertStringContainsString('Druhý riadok', $text);
     }
 
     public function test_an_identifier_with_a_slash_is_printed_with_a_dash_in_the_file_name(): void
