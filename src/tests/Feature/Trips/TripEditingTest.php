@@ -15,8 +15,6 @@ use Tests\Support\TripForm;
  */
 class TripEditingTest extends DatabaseTestCase
 {
-    private const DATETIME_LOCAL_FORMAT = 'Y-m-d\TH:i';
-
     /** The report form of a foreign trip always sends an amount in foreign currency for every expense. */
     private const EMPTY_FOREIGN_AMOUNTS = [
         'travelling_expense_foreign' => '', 'accommodation_expense_foreign' => '', 'insurance_expense_foreign' => '',
@@ -57,8 +55,8 @@ class TripEditingTest extends DatabaseTestCase
         $crossedBack = $trip->datetime_end->copy()->subHours(2);
 
         $response = $this->actingAs($trip->user)->put(route('trip.update', $trip), TripForm::reportFor($trip, [
-            'datetime_border_crossing_start' => $crossedOut->format(self::DATETIME_LOCAL_FORMAT),
-            'datetime_border_crossing_end' => $crossedBack->format(self::DATETIME_LOCAL_FORMAT),
+            'datetime_border_crossing_start' => $crossedOut->format(TripForm::DATETIME_LOCAL_FORMAT),
+            'datetime_border_crossing_end' => $crossedBack->format(TripForm::DATETIME_LOCAL_FORMAT),
             'advance_expense_eur' => '100',
             'advance_expense_foreign' => 'CZK 2500',
         ] + self::EMPTY_FOREIGN_AMOUNTS));
@@ -71,7 +69,7 @@ class TripEditingTest extends DatabaseTestCase
         $this->assertSame(['100', 'CZK 2500'], [$trip->advanceExpense->amount_eur, $trip->advanceExpense->amount_foreign]);
     }
 
-    // Known defect: a foreign report without one of the foreign-currency fields is not a validation error but
+    // Known defect (C13): a foreign report without one of the foreign-currency fields is not a validation error but
     // an exception, swallowed into a generic "could not be updated" message (BusinessTripController::createOrUpdateExpenses).
     public function test_a_foreign_report_missing_a_foreign_currency_field_fails_with_a_generic_message(): void
     {
@@ -174,7 +172,7 @@ class TripEditingTest extends DatabaseTestCase
         $startBefore = $trip->datetime_start;
 
         $response = $this->asSecretariatEdit($trip, [
-            'datetime_start' => $trip->datetime_start->copy()->subDay()->format(self::DATETIME_LOCAL_FORMAT),
+            'datetime_start' => $trip->datetime_start->copy()->subDay()->format(TripForm::DATETIME_LOCAL_FORMAT),
             'conclusion' => '',
         ]);
 
@@ -259,8 +257,8 @@ class TripEditingTest extends DatabaseTestCase
             'place' => $trip->place,
             'place_start' => $trip->place_start,
             'place_end' => $trip->place_end,
-            'datetime_start' => $trip->datetime_start->format(self::DATETIME_LOCAL_FORMAT),
-            'datetime_end' => $trip->datetime_end->format(self::DATETIME_LOCAL_FORMAT),
+            'datetime_start' => $trip->datetime_start->format(TripForm::DATETIME_LOCAL_FORMAT),
+            'datetime_end' => $trip->datetime_end->format(TripForm::DATETIME_LOCAL_FORMAT),
             'transport_id' => $trip->transport_id,
             'trip_purpose_id' => $trip->trip_purpose_id,
             'spp_symbol_id' => $trip->spp_symbol_id,

@@ -77,6 +77,17 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
         $this->export(BusinessTrip::factory()->completed()->create(), DocumentType::FOREIGN_REPORT)->assertForbidden();
     }
 
+    // Known defect (C16): an unknown document type is not a validation error but a 500 (DocumentType::from).
+    public function test_an_unknown_document_type_fails(): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create();
+
+        $response = $this->actingAs($trip->user)->get(route('trip.export', ['trip' => $trip, 'fileType' => 99]));
+
+        $response->assertStatus(500);
+        $this->assertInstanceOf(\ValueError::class, $response->exception);
+    }
+
     public function test_the_secretariat_prints_documents_of_any_trip(): void
     {
         $trip = BusinessTrip::factory()->foreign()->confirmed()->create();
@@ -119,7 +130,7 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->completed()->create(['conclusion' => "Text s neviditeľným\u{200B}znakom"]);
 
-        $this->export($trip, DocumentType::DOMESTIC_REPORT)->assertStatus(500);
+        $this->assertExportFailedBecause($this->export($trip, DocumentType::DOMESTIC_REPORT), 'This is pdfTeX');
     }
 
     // Known defect (C10, task 1.3.8): the identifier goes into the file name, so one with a slash cannot be
@@ -149,15 +160,20 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->completed()->create();
         $trip->forceFill(['not_reimbursed_meals' => '000'])->save();
 
-        $this->export($trip, DocumentType::DOMESTIC_REPORT)->assertStatus(500);
+        $this->assertExportFailedBecause($this->export($trip, DocumentType::DOMESTIC_REPORT), 'Uninitialized string offset');
     }
 
-    // Known defect (audit A-findings): a report without an SPP symbol cannot be printed.
+    // Known defect (C11): a report without an SPP symbol cannot be printed; the controller reads the symbol
+    // without checking it exists (BusinessTripController::exportPdf, domestic and foreign report).
+    // Today every trip has one (required in the form), but "bez náhrady" trips (release 1.5) will not.
     public function test_a_report_without_an_spp_symbol_fails(): void
     {
         $trip = BusinessTrip::factory()->completed()->create(['spp_symbol_id' => null]);
 
-        $this->export($trip, DocumentType::DOMESTIC_REPORT)->assertStatus(500);
+        $response = $this->export($trip, DocumentType::DOMESTIC_REPORT);
+
+        $response->assertStatus(500);
+        $this->assertStringContainsString('"spp_symbol" on null', $response->exception->getMessage());
     }
 
     public function test_a_payment_order_without_an_organiser_iban_still_prints(): void
@@ -175,6 +191,12 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
     {
         return $this->actingAs($trip->user)
             ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]));
+    }
+
+    private function assertExportFailedBecause(TestResponse $response, string $cause): void
+    {
+        $response->assertStatus(500);
+        $this->assertStringContainsString($cause, (string) $response->json('error'));
     }
 
     private function assertPdf(TestResponse $response): void

@@ -327,6 +327,16 @@ class TripLifecycleTest extends DatabaseTestCase
         $this->assertSame($state, $trip->fresh()->state);
     }
 
+    public function test_the_secretariat_can_leave_a_note_too(): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create();
+
+        $this->asSecretariat()->put(route('trip.add-comment', $trip), ['note' => 'Doplňte prosím pozvánku.'])
+            ->assertRedirect(route('trip.edit', $trip));
+
+        $this->assertSame('Doplňte prosím pozvánku.', $trip->fresh()->note);
+    }
+
     public function test_an_empty_note_is_refused(): void
     {
         $trip = BusinessTrip::factory()->create();

@@ -21,8 +21,6 @@ use Tests\Support\TripForm;
  */
 class TripCreationTest extends DatabaseTestCase
 {
-    private const DATETIME_LOCAL_FORMAT = 'Y-m-d\TH:i';
-
     private const LATE_WARNING_FRAGMENT = 'nie je to v súlade s pravidlami';
 
     public function test_a_new_trip_is_stored_with_what_the_form_says(): void
@@ -108,14 +106,22 @@ class TripCreationTest extends DatabaseTestCase
         $response->assertSessionHas('message');
     }
 
-    public function test_a_foreign_trip_needs_more_than_four_working_days(): void
+    public function test_a_trip_eight_days_ahead_is_late_abroad_but_in_time_at_home(): void
     {
         $abroad = Country::where('name', '!=', 'Slovensko')->firstOrFail()->name;
 
-        // eight calendar days ahead are at least four working days, but never eleven
+        // eight calendar days hold at least four working days, but never eleven
         $this->submitTripStartingIn(8, $abroad)
             ->assertSessionHas('warning', fn (?string $warning) => str_contains((string) $warning, self::LATE_WARNING_FRAGMENT));
-        $this->submitTripStartingIn(30, $abroad, 'Druhé miesto');
+        $this->submitTripStartingIn(8, 'Slovensko')->assertSessionHas('message');
+        $this->assertNull(session('warning'));
+    }
+
+    public function test_a_foreign_trip_a_month_ahead_gets_no_warning(): void
+    {
+        $abroad = Country::where('name', '!=', 'Slovensko')->firstOrFail()->name;
+
+        $this->submitTripStartingIn(30, $abroad)->assertSessionHas('message');
         $this->assertNull(session('warning'));
     }
 
@@ -284,16 +290,15 @@ class TripCreationTest extends DatabaseTestCase
         $this->assertNull($response->viewData('selectedUser'));
     }
 
-    private function submitTripStartingIn(int $days, string $countryName, string $place = 'Miesto'): TestResponse
+    private function submitTripStartingIn(int $days, string $countryName): TestResponse
     {
         $traveller = User::factory()->employee()->create();
         $startAt = Carbon::now()->addDays($days)->setTime(8, 0);
 
         return $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
-            'place' => $place,
             'country_id' => Country::getIdOf($countryName),
-            'datetime_start' => $startAt->format(self::DATETIME_LOCAL_FORMAT),
-            'datetime_end' => $startAt->copy()->addDays(2)->format(self::DATETIME_LOCAL_FORMAT),
+            'datetime_start' => $startAt->format(TripForm::DATETIME_LOCAL_FORMAT),
+            'datetime_end' => $startAt->copy()->addDays(2)->format(TripForm::DATETIME_LOCAL_FORMAT),
         ]));
     }
 }

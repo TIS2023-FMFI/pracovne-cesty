@@ -145,7 +145,7 @@ class SppSymbolManagementTest extends DatabaseTestCase
         $this->assertSame(0, SppSymbol::count());
     }
 
-    // Known defect: agency and acronym have no "required" rule, but their columns are NOT NULL,
+    // Known defect (C12): agency and acronym have no "required" rule, but their columns are NOT NULL,
     // so leaving them out passes validation and then fails with a database error (HTTP 500).
     // SPPController.php:55-56 (validation), migration create_spp_symbols (columns).
     public function test_creating_without_agency_passes_validation_and_fails_in_the_database(): void
