@@ -11,6 +11,7 @@
         k jednej z ciest bola pridaná nová poznámka. <br>
         {!! nl2br(e($messageText)) !!}
     </div>
+    @include('emails.partials.action_button')
     <div class="footer">
         S pozdravom,<br>
         Tím Pracovné Cesty

@@ -297,7 +297,8 @@ class BusinessTripController extends Controller
                 $message,
                 $recipient,
                 'emails.new_trip_admin',
-                'Pracovné cesty - pridaná nová cesta'
+                'Pracovné cesty - pridaná nová cesta',
+                route('trip.edit', $trip)
             );
 
             // Send the email
@@ -595,7 +596,8 @@ class BusinessTripController extends Controller
                 $message,
                 $recipient,
                 'emails.updated_trip_admin',
-                'Pracovné cesty - upravená cesta'
+                'Pracovné cesty - upravená cesta',
+                route('trip.edit', $trip)
             );
 
             // Send the email
@@ -709,7 +711,7 @@ class BusinessTripController extends Controller
         $recipient = $trip->user->email;
         $viewTemplate = 'emails.cancellation_user';
         // Create an instance of the SimpleMail class
-        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - stornovaná cesta');
+        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - stornovaná cesta', route('trip.edit', $trip));
 
         // Send the email
         Mail::to($recipient)->send($email);
@@ -781,7 +783,7 @@ class BusinessTripController extends Controller
         $viewTemplate = 'emails.sign_request_user';
 
         // Create an instance of the SimpleMail class
-        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - potvrdená cesta');
+        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - potvrdená cesta', route('trip.edit', $trip));
 
         // Send the email
         Mail::to($recipient)->send($email);
@@ -837,7 +839,7 @@ class BusinessTripController extends Controller
         $viewTemplate = 'emails.accounting_sign_request_user';
 
         // Create an instance of the SimpleMail class
-        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - vyúčtovanie cesty');
+        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - vyúčtovanie cesty', route('trip.edit', $trip));
 
         // Send the email
         Mail::to($recipient)->send($email);
@@ -871,7 +873,8 @@ class BusinessTripController extends Controller
                     $message,
                     $recipient,
                     'emails.cancellation_request_admin',
-                    'Pracovné cesty - žiadosť o storno cesty'
+                    'Pracovné cesty - žiadosť o storno cesty',
+                    route('trip.edit', $trip)
                 );
 
                 // Send the email
@@ -906,7 +909,8 @@ class BusinessTripController extends Controller
                 $message,
                 $recipient,
                 'emails.new_note_admin',
-                'Pracovné cesty - pridaná nová poznámka'
+                'Pracovné cesty - pridaná nová poznámka',
+                route('trip.edit', $trip)
             );
 
             // Send the email

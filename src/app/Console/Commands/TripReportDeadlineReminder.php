@@ -51,7 +51,7 @@ class TripReportDeadlineReminder extends Command
             . $trip->datetime_end . ' na mieste ' . $trip->place . ' .';
         $viewTemplate = 'emails.trip_report_reminder_user';
 
-        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - blížiaci sa termín na podanie správy');
+        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - blížiaci sa termín na podanie správy', route('trip.edit', $trip));
 
         Mail::to($recipient)->send($email);
     }

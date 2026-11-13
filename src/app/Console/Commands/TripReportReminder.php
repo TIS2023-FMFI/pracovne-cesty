@@ -50,7 +50,7 @@ class TripReportReminder extends Command
             . '. Prosíme Vás o podanie správy z pracovnej cesty.';
         $viewTemplate = 'emails.trip_report_reminder_user';
 
-        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - upozornenie na podanie správy');
+        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - upozornenie na podanie správy', route('trip.edit', $trip));
 
         Mail::to($recipient)->send($email);
     }

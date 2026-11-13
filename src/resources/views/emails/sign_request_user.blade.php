@@ -10,6 +10,7 @@
         Vážený používateľ, <br>
         {!! nl2br(e($messageText)) !!}
     </div>
+    @include('emails.partials.action_button')
     <div class="footer">
         S pozdravom,<br>
         Tím Pracovné Cesty

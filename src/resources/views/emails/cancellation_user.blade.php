@@ -10,6 +10,7 @@
         Vážený používateľ, <br>
         {{ $messageText }}
     </div>
+    @include('emails.partials.action_button')
     <div class="footer">
         S pozdravom,<br>
         Tím Pracovné Cesty
