@@ -63,7 +63,7 @@ class TripLifecycleTest extends DatabaseTestCase
         $response = $this->asSecretariat()->put(route('trip.confirm', $trip), ['sofia_id' => self::NEW_IDENTIFIER]);
 
         $response->assertSessionHasErrors('state');
-        $this->assertTripUnchanged($trip, $state);
+        $this->assertTripStillInState($trip, $state);
         $this->assertSame($identifierBefore, $trip->fresh()->sofia_id);
     }
 
@@ -74,7 +74,7 @@ class TripLifecycleTest extends DatabaseTestCase
         $response = $this->asSecretariat()->put(route('trip.confirm', $trip), []);
 
         $response->assertSessionHasErrors('sofia_id');
-        $this->assertTripUnchanged($trip, TripState::NEW);
+        $this->assertTripStillInState($trip, TripState::NEW);
     }
 
     public function test_confirmation_refuses_an_identifier_another_trip_already_has(): void
@@ -85,7 +85,7 @@ class TripLifecycleTest extends DatabaseTestCase
         $response = $this->asSecretariat()->put(route('trip.confirm', $trip), ['sofia_id' => $confirmed->sofia_id]);
 
         $response->assertSessionHasErrors('sofia_id');
-        $this->assertTripUnchanged($trip, TripState::NEW);
+        $this->assertTripStillInState($trip, TripState::NEW);
     }
 
     // Report -------------------------------------------------------------------------------------
@@ -115,7 +115,7 @@ class TripLifecycleTest extends DatabaseTestCase
             ->put(route('trip.update', $trip), TripForm::reportFor($trip, ['conclusion' => '']));
 
         $response->assertSessionHasErrors('conclusion');
-        $this->assertTripUnchanged($trip, TripState::CONFIRMED);
+        $this->assertTripStillInState($trip, TripState::CONFIRMED);
     }
 
     public function test_meals_ticked_in_the_report_are_recorded_as_not_reimbursed(): void
@@ -148,7 +148,7 @@ class TripLifecycleTest extends DatabaseTestCase
         );
 
         $response->assertSessionHasErrors('state');
-        $this->assertTripUnchanged($trip, $state);
+        $this->assertTripStillInState($trip, $state);
         $this->assertSame($placeBefore, $trip->fresh()->place_start);
     }
 
@@ -177,7 +177,7 @@ class TripLifecycleTest extends DatabaseTestCase
         $response = $this->asSecretariat()->put(route('trip.close', $trip));
 
         $response->assertSessionHasErrors('state');
-        $this->assertTripUnchanged($trip, $state);
+        $this->assertTripStillInState($trip, $state);
     }
 
     // Cancellation -------------------------------------------------------------------------------
@@ -215,7 +215,7 @@ class TripLifecycleTest extends DatabaseTestCase
             ->put(route('trip.request-cancel', $trip), ['cancellation_reason' => 'Neskoro.']);
 
         $response->assertSessionHasErrors('state');
-        $this->assertTripUnchanged($trip, $state);
+        $this->assertTripStillInState($trip, $state);
     }
 
     public function test_cancellation_request_needs_a_reason(): void
@@ -225,7 +225,7 @@ class TripLifecycleTest extends DatabaseTestCase
         $response = $this->actingAs($trip->user)->put(route('trip.request-cancel', $trip), []);
 
         $response->assertSessionHasErrors('cancellation_reason');
-        $this->assertTripUnchanged($trip, TripState::NEW);
+        $this->assertTripStillInState($trip, TripState::NEW);
     }
 
     public static function statesTheSecretariatCanCancel(): array
@@ -264,7 +264,7 @@ class TripLifecycleTest extends DatabaseTestCase
         $response = $this->asSecretariat()->put(route('trip.cancel', $trip), ['cancellation_reason' => 'Neskoro.']);
 
         $response->assertSessionHasErrors('state');
-        $this->assertTripUnchanged($trip, $state);
+        $this->assertTripStillInState($trip, $state);
     }
 
     public function test_cancelling_keeps_the_travellers_reason_when_the_secretariat_gives_none(): void
@@ -351,7 +351,7 @@ class TripLifecycleTest extends DatabaseTestCase
             ->put(route($routeName, $trip), ['sofia_id' => self::NEW_IDENTIFIER, 'cancellation_reason' => 'x']);
 
         $response->assertForbidden();
-        $this->assertTripUnchanged($trip, TripState::NEW);
+        $this->assertTripStillInState($trip, TripState::NEW);
     }
 
     public static function actionsOnATrip(): array
@@ -377,6 +377,8 @@ class TripLifecycleTest extends DatabaseTestCase
         $response->assertForbidden();
     }
 
+    // The 403 comes from the role middleware of the route group (there is no 'auth' middleware); confirm, cancel
+    // and close have no policy and rely on that group alone, so this must fail if the group is ever loosened.
     #[DataProvider('actionsOnATrip')]
     public function test_guest_cannot_touch_a_trip(string $method, string $routeName): void
     {
@@ -387,6 +389,7 @@ class TripLifecycleTest extends DatabaseTestCase
         $response->assertForbidden();
     }
 
+    // The secretariat account has only the 'admin' role, and the route requires 'traveller'.
     public function test_cancellation_is_requested_by_the_traveller_not_by_the_secretariat(): void
     {
         $trip = BusinessTrip::factory()->create();
@@ -404,7 +407,7 @@ class TripLifecycleTest extends DatabaseTestCase
         return $this->actingAs(User::factory()->admin()->create());
     }
 
-    private function assertTripUnchanged(BusinessTrip $trip, TripState $expectedState): void
+    private function assertTripStillInState(BusinessTrip $trip, TripState $expectedState): void
     {
         $this->assertSame($expectedState, $trip->fresh()->state);
     }

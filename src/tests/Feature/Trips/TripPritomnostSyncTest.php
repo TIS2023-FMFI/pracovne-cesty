@@ -3,6 +3,7 @@
 namespace Tests\Feature\Trips;
 
 use App\Enums\PritomnostAbsenceType;
+use App\Enums\TripState;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
@@ -10,6 +11,7 @@ use App\Models\PritomnostUser;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Testing\TestResponse;
 use Tests\DatabaseTestCase;
 use Tests\Support\TripForm;
 
@@ -22,6 +24,8 @@ class TripPritomnostSyncTest extends DatabaseTestCase
 
     /** Personal number of the person who approves absences in Pritomnost (PritomnostUser::REQUEST_VALIDATOR_ID). */
     private const ABSENCE_APPROVER_PERSONAL_ID = '822';
+
+    private const APPROVAL_REQUEST_TEMPLATE = 'emails.synced_trip_request_admin';
 
     private User $secretariat;
 
@@ -80,7 +84,7 @@ class TripPritomnostSyncTest extends DatabaseTestCase
         Mail::assertSent(
             SimpleMail::class,
             fn (SimpleMail $mail) => $mail->hasTo($approver->email)
-                && $mail->viewTemplate === 'emails.synced_trip_request_admin'
+                && $mail->viewTemplate === self::APPROVAL_REQUEST_TEMPLATE
         );
     }
 
@@ -88,20 +92,28 @@ class TripPritomnostSyncTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->create();
 
-        $this->confirm($trip)->assertSessionHas('message');
+        $this->confirm($trip);
 
+        $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
         $this->assertSame(0, PritomnostAbsence::count());
+        Mail::assertNotSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->viewTemplate === self::APPROVAL_REQUEST_TEMPLATE);
     }
 
     public function test_cancelling_removes_the_absences_of_that_trip_only(): void
     {
         [$trip, $pritomnostUser] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
+        $otherTrip = BusinessTrip::factory()->for($trip->user)
+            ->between(Carbon::parse('2026-05-04 08:00'), Carbon::parse('2026-05-05 18:00'))->create();
         $this->confirm($trip);
+        $this->confirm($otherTrip, '2026-0043');
         $unrelated = $this->absenceOf($pritomnostUser, '2026-04-01', PritomnostAbsenceType::VACATION);
+        $this->assertSame(2, PritomnostAbsence::where('cesty_id', $trip->id)->count());
 
         $this->actingAs($this->secretariat)->put(route('trip.cancel', $trip));
 
-        $this->assertSame([$unrelated->id], PritomnostAbsence::pluck('id')->all());
+        $this->assertSame(0, PritomnostAbsence::where('cesty_id', $trip->id)->count());
+        $this->assertSame(2, PritomnostAbsence::where('cesty_id', $otherTrip->id)->count());
+        $this->assertNotNull($unrelated->fresh());
     }
 
     public function test_changing_the_dates_moves_the_absences(): void
@@ -121,14 +133,42 @@ class TripPritomnostSyncTest extends DatabaseTestCase
         );
     }
 
+    public function test_re_dating_keeps_an_absence_already_approved_in_pritomnost_approved(): void
+    {
+        [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
+        $this->confirm($trip);
+        PritomnostAbsence::where('cesty_id', $trip->id)->update(['confirmation' => true]);
+
+        $this->actingAs($trip->user)->put(route('trip.update', $trip->fresh()), TripForm::reportFor($trip, [
+            'datetime_end' => '2026-03-12T16:00',
+        ]));
+
+        $absences = PritomnostAbsence::where('cesty_id', $trip->id)->get();
+        $this->assertCount(3, $absences);
+        $this->assertTrue($absences->every(fn (PritomnostAbsence $absence) => $absence->confirmation));
+    }
+
+    public function test_a_one_day_trip_writes_one_absence_from_start_to_end(): void
+    {
+        [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 07:15', '2026-03-10 19:40');
+
+        $this->confirm($trip);
+
+        $absence = PritomnostAbsence::where('cesty_id', $trip->id)->sole();
+        $this->assertSame(['07:15:00', '19:40:00'], [$absence->from_time, $absence->to_time]);
+    }
+
     public function test_an_edit_that_keeps_the_dates_leaves_the_absences_alone(): void
     {
         [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
         $this->confirm($trip);
         $absenceIdsBefore = PritomnostAbsence::orderBy('id')->pluck('id')->all();
+        $this->assertNotEmpty($absenceIdsBefore);
 
-        $this->actingAs($trip->user)->put(route('trip.update', $trip->fresh()), TripForm::reportFor($trip->fresh()));
+        $response = $this->actingAs($trip->user)->put(route('trip.update', $trip->fresh()), TripForm::reportFor($trip->fresh()));
 
+        $response->assertRedirect(route('trip.edit', $trip));
+        $this->assertSame(TripState::COMPLETED, $trip->fresh()->state);
         $this->assertSame($absenceIdsBefore, PritomnostAbsence::orderBy('id')->pluck('id')->all());
     }
 
@@ -142,9 +182,9 @@ class TripPritomnostSyncTest extends DatabaseTestCase
         return [$trip, $pritomnostUser];
     }
 
-    private function confirm(BusinessTrip $trip)
+    private function confirm(BusinessTrip $trip, string $identifier = self::IDENTIFIER): TestResponse
     {
-        return $this->actingAs($this->secretariat)->put(route('trip.confirm', $trip), ['sofia_id' => self::IDENTIFIER]);
+        return $this->actingAs($this->secretariat)->put(route('trip.confirm', $trip), ['sofia_id' => $identifier]);
     }
 
     private function absenceOf(PritomnostUser $pritomnostUser, string $day, PritomnostAbsenceType $type): PritomnostAbsence
