@@ -181,17 +181,16 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
         $this->assertExportFailedBecause($this->export($trip, DocumentType::DOMESTIC_REPORT), 'Uninitialized string offset');
     }
 
-    // Known defect (C11): a report without an SPP symbol cannot be printed; the controller reads the symbol
-    // without checking it exists (BusinessTripController::exportPdf, domestic and foreign report).
-    // Today every trip has one (required in the form), but "bez náhrady" trips (release 1.5) will not.
-    public function test_a_report_without_an_spp_symbol_fails(): void
+    // Today every trip has an SPP symbol (required in the form), but "bez náhrady" trips (release 1.5) will not.
+    #[DataProvider('reports')]
+    public function test_a_report_without_an_spp_symbol_is_printed(DocumentType $report, bool $abroad): void
     {
-        $trip = BusinessTrip::factory()->completed()->create(['spp_symbol_id' => null]);
+        $factory = $abroad ? BusinessTrip::factory()->foreign() : BusinessTrip::factory();
+        $trip = $factory->completed()->create(['spp_symbol_id' => null, 'place' => 'Ľubochňa']);
 
-        $response = $this->export($trip, DocumentType::DOMESTIC_REPORT);
+        $response = $this->export($trip, $report)->assertOk();
 
-        $response->assertStatus(500);
-        $this->assertStringContainsString('"spp_symbol" on null', $response->exception->getMessage());
+        $this->assertStringContainsString('Ľubochňa', PdfText::of($response));
     }
 
     public function test_a_payment_order_without_an_organiser_iban_still_prints(): void

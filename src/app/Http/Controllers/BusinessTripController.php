@@ -963,7 +963,7 @@ class BusinessTripController extends Controller
                     'placeEnd' => $trip->place_end,
                     'timeEnd' => $trip->datetime_end->format('H.i'),
 
-                    'sppSymbol' => $trip->sppSymbol->spp_symbol,
+                    'sppSymbol' => $trip->sppSymbol?->spp_symbol ?? '',
                     'transportation' => $trip->transport->name,
 
                     // Cestovne
@@ -1030,7 +1030,7 @@ class BusinessTripController extends Controller
                     'placeEnd' => $trip->place_end,
                     'datetimeBorderCrossingEnd' => $trip->datetime_border_crossing_end->format('d.m.Y H.i'),
 
-                    'sppSymbol' => $trip->sppSymbol->spp_symbol,
+                    'sppSymbol' => $trip->sppSymbol?->spp_symbol ?? '',
                     'transportation' => $trip->transport->name,
 
                     // Cestovne
