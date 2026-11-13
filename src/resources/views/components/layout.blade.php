@@ -21,10 +21,8 @@
 </head>
 
 <body class="d-flex flex-column min-vh-100">
-    <header class="header">
-        <img class="hidden-image" src="{{asset('images/dai-header.jpg')}}" alt="cover">
-        <div class="header-top-panel">
-            <div class="container d-flex justify-content-end py-2 align-items-end">
+    <div class="header-top-panel sticky-top">
+        <div class="container d-flex justify-content-end py-2 align-items-end">
                 @auth
                     <span class="text-white mx-2">Prihlásený ako: <b>{{Auth::user()->first_name.' '.Auth::user()->last_name}}</b></span>
                     <form method="POST" action="{{ route('user.logout') }}">
@@ -68,9 +66,11 @@
                         data-target="#forgot-password">Zabudnuté heslo?</a>
                     <x-modals.forgot-password/>
                 @endauth
-            </div>
         </div>
+    </div>
 
+    <header class="header">
+        <img class="hidden-image" src="{{asset('images/dai-header.jpg')}}" alt="cover">
         <div class="container py-3">
             <a href="{{ route('homepage') }}" class="text-decoration-none">
                 <h1 class="text-white text-uppercase header-h1 d-inline-flex">Pracovné cesty</h1>

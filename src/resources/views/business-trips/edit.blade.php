@@ -68,6 +68,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 @endphp
 
 <x-layout>
+    <a href="{{ $listUrl }}" class="btn btn-sm btn-outline-secondary mb-2">Späť na zoznam</a>
     <x-content-box title="{{ $trip->tripPurpose->name.' '.$trip->place }}">
         <div class="mb-3">
             <span class="badge badge-pill badge-danger">

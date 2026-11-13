@@ -52,6 +52,9 @@ class BusinessTripController extends Controller
     /** The result of validating an optional part of the form that was not requested: [is requested, its data]. */
     private const NOTHING_REQUESTED = [false, []];
 
+    /** Session key under which the query string of the last shown trip list is remembered. */
+    public const LIST_QUERY_SESSION_KEY = 'trips.list_query';
+
     /** The trip is "bez náhrady": no SPP symbol, nothing to reimburse. */
     private const WITHOUT_REIMBURSEMENT = 'without_reimbursement';
 
@@ -83,6 +86,8 @@ class BusinessTripController extends Controller
         if (!$user) {
             throw new Exception();
         }
+
+        session([self::LIST_QUERY_SESSION_KEY => (string) $request->getQueryString()]);
 
         // Get sort parameter, default to 'date_created'
         $sort = $request->query('sort', 'date_created');
@@ -370,7 +375,16 @@ class BusinessTripController extends Controller
         return view('business-trips.edit', [
             'trip' => $trip,
             'days' => $days,
+            'listUrl' => self::rememberedListUrl(),
         ]);
+    }
+
+    /** The trip list with the filter and sort the user last had on it. */
+    private static function rememberedListUrl(): string
+    {
+        $query = session(self::LIST_QUERY_SESSION_KEY, '');
+
+        return route('homepage').($query === '' ? '' : '?'.$query);
     }
 
     /**
