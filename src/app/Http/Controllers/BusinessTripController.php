@@ -45,6 +45,7 @@ class BusinessTripController extends Controller
     private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
     private const FILE_NAME_SEPARATORS = ['/', '\\'];
     private const FILE_NAME_REPLACEMENT = '-';
+    private const PREPAID_MARK = ' (PR)';
 
     /**
      * Returning view with details from all trips
@@ -944,7 +945,7 @@ class BusinessTripController extends Controller
                     ? 'Mám záujem'
                     : 'Nenárokujem si';
 
-                $participationExpense = $trip->conferenceFee->amount
+                $participationExpense = self::prepaidFeeAmount($trip)
                     ?? ($trip->participationExpense->amount_eur ?? "Nenárokujem si");
 
                 $data = [
@@ -1007,10 +1008,10 @@ class BusinessTripController extends Controller
                     ? 'Mám záujem'
                     : 'Nenárokujem si';
 
-                $participationExpense = $trip->conferenceFee->amount
+                $participationExpense = self::prepaidFeeAmount($trip)
                     ?? ($trip->participationExpense->amount_eur ?? "Nenárokujem si");
 
-                $participationExpenseForeign = $trip->conferenceFee->amount
+                $participationExpenseForeign = self::prepaidFeeAmount($trip)
                     ?? ($trip->participationExpense->amount_foreign ?? "Nenárokujem si");
 
                 $data = [
@@ -1091,6 +1092,17 @@ class BusinessTripController extends Controller
             Log::error('Printing a document failed', ['exception' => $e, 'trip_id' => $trip->id]);
             return response()->json(['error' => self::PRINTING_FAILED_MESSAGE], 500);
         }
+    }
+
+    /**
+     * The conference fee paid in advance, followed by the mark telling the secretariat it was prepaid;
+     * null when the trip has no such fee.
+     */
+    private static function prepaidFeeAmount(BusinessTrip $trip): ?string
+    {
+        $amount = $trip->conferenceFee->amount ?? null;
+
+        return $amount === null ? null : $amount . self::PREPAID_MARK;
     }
 
     /**
