@@ -78,4 +78,12 @@ class NavigationTest extends DatabaseTestCase
         $this->assertStringNotContainsString(route('spp.manage'), $bar);
         $this->assertStringNotContainsString('filter=unconfirmed', $bar);
     }
+
+    public function test_the_guest_login_stays_together_on_the_right(): void
+    {
+        $html = $this->get(route('homepage'))->getContent();
+        $bar = substr($html, strpos($html, 'header-top-panel'), 3000);
+
+        $this->assertMatchesRegularExpression('/<div class="[^"]*ml-auto[^"]*">\s*<form class="form-inline"/', $bar);
+    }
 }

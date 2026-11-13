@@ -45,6 +45,7 @@
                     </form>
                     </div>
                 @else
+                    <div class="d-flex flex-wrap align-items-center ml-auto">
                     <form class="form-inline" method="POST" action="{{ route('user.login') }}">
                         @csrf
                         <div class="form-group mx-2">
@@ -77,6 +78,7 @@
                         href=""
                         data-toggle="modal"
                         data-target="#forgot-password">Zabudnuté heslo?</a>
+                    </div>
                     <x-modals.forgot-password/>
                 @endauth
         </div>
