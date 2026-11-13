@@ -185,16 +185,22 @@
             @php
                 $reimbursementShow = old('reimbursement');
             @endphp
-            <x-content-section title="Financovanie" x-data="{reimbursementShow: {{$reimbursementShow ? 'true' : 'false'}} }">
+            <x-content-section title="Financovanie" x-data="{reimbursementShow: {{$reimbursementShow ? 'true' : 'false'}}, withoutReimbursement: {{ old('without_reimbursement') ? 'true' : 'false' }} }">
                 <x-slot:description>
                     V prípade refundácie, prosím, vyberte ako <b>ŠPP prvok 2</b> ten prvok, z ktorého budú peniaze neskôr
                     vrátené do <b>ŠPP prvku 1</b>. Ako <b>dátum vrátenia peňazí</b> uveďte iba orientačný, predpokladaný dátum.
                 </x-slot:description>
+                <div class="form-row">
+                    <div class="col-12 mb-2">
+                        <x-checkbox name="without_reimbursement" value="1" label="Cesta bez náhrady (nič sa nepreplatí, ŠPP prvok netreba)"
+                                    control="withoutReimbursement"/>
+                    </div>
+                </div>
                 <div class="form-row align-items-center">
-                    <div class="col-md col-12">
-                        <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1 (vyberte prázdny, ak sa doplní ručne):" :values="$spp_symbols"
+                    <div class="col-md col-12" x-show="!withoutReimbursement">
+                        <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1:" :values="$spp_symbols"
                            :selected="$old_spp_symbol_id" />
-
+                        <small class="form-text text-muted">Chýba vám ŠPP prvok? Napíšte sekretariátu.</small>
                     </div>
                     <div class="col-md col-12">
                         <x-checkbox name="reimbursement" label="Refundovať" control="reimbursementShow"></x-checkbox>

@@ -49,6 +49,9 @@ class BusinessTripController extends Controller
     /** Second submit button of the secretariat's edit form: save and file the traveller's report. */
     private const FILE_REPORT = 'file_report';
 
+    /** The trip is "bez náhrady": no SPP symbol, nothing to reimburse. */
+    private const WITHOUT_REIMBURSEMENT = 'without_reimbursement';
+
     /** Fields the new-trip form enters as a separate date and time (#208). */
     private const DATE_TIME_FIELDS = ['datetime_start', 'datetime_end'];
 
@@ -201,16 +204,9 @@ class BusinessTripController extends Controller
         $validatedTripData = array_merge($validatedTripData,
             $request->validate([
                 'event_url' => 'nullable|url|max:200',
-                'spp_symbol_id' => 'required',
                 'upload_name' => self::attachmentRules(),
             ]));
         unset($validatedTripData['upload_name']);
-
-        if (!$request->filled('spp_symbol_id')) {
-            return redirect()->back()
-                ->withInput()
-                ->withErrors(['spp_symbol_id' => 'ŠPP je povinné.']);
-        }
 
         [$isReimbursement, $validatedReimbursementData] = self::validateReimbursementData($request);
         [$isConferenceFee, $validatedConferenceFeeData] = self::validateConferenceFeeData($request);
@@ -497,7 +493,6 @@ class BusinessTripController extends Controller
                     $validatedTripData = array_merge($validatedTripData,
                     $request->validate([
                         'event_url' => 'nullable|url|max:200',
-                        'spp_symbol_id' => 'required'
                     ]));
 
                     break;
@@ -1302,8 +1297,15 @@ class BusinessTripController extends Controller
             'place' => 'required|string|max:200',
             'trip_purpose_id' => 'required|integer|min:0',
             'purpose_details' => 'nullable|string|max:200',
-            'spp_symbol_id' => 'required|exists:spp_symbols,id',
+            self::WITHOUT_REIMBURSEMENT => 'boolean',
+            'spp_symbol_id' => 'exclude_if:'.self::WITHOUT_REIMBURSEMENT.',true|required|exists:spp_symbols,id',
         ]);
+
+        // A trip "bez náhrady" is paid from no SPP symbol at all
+        $validatedData[self::WITHOUT_REIMBURSEMENT] = $request->boolean(self::WITHOUT_REIMBURSEMENT);
+        if ($validatedData[self::WITHOUT_REIMBURSEMENT]) {
+            $validatedData['spp_symbol_id'] = null;
+        }
 
         // Set the type of trip based on the selected country
         $selectedCountry = $validatedData['country_id'];

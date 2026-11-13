@@ -324,7 +324,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             <x-content-section
                 title="Financovanie"
-                x-data="{reimbursementShow: {{ old('reimbursement', $isReimbursed) ? 'true' : 'false' }} }"
+                x-data="{reimbursementShow: {{ old('reimbursement', $isReimbursed) ? 'true' : 'false' }}, withoutReimbursement: {{ old('without_reimbursement', $trip->without_reimbursement) ? 'true' : 'false' }} }"
                 :disabled="(!$isAdmin && $tripState != TripState::NEW) || $tripState == TripState::CANCELLED">
 
                 <x-slot:description>
@@ -334,10 +334,17 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                     dátum.
                 </x-slot:description>
 
+                <div class="form-row">
+                    <div class="col-12 mb-2">
+                        <x-checkbox name="without_reimbursement" value="1" label="Cesta bez náhrady (nič sa nepreplatí, ŠPP prvok netreba)"
+                                    control="withoutReimbursement" :checked="$trip->without_reimbursement"/>
+                    </div>
+                </div>
                 <div class="form-row align-items-center">
-                    <div class="col-md col-12">
-                        <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1 (vyberte prázdny, ak sa doplní ručne):" :values="$spp_symbols"
+                    <div class="col-md col-12" x-show="!withoutReimbursement">
+                        <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1:" :values="$spp_symbols"
                                           :selected="$old_spp_symbol_id"/>
+                        <small class="form-text text-muted">Chýba vám ŠPP prvok? Napíšte sekretariátu.</small>
                     </div>
                     <div class="col-md col-12">
                         <x-checkbox name="reimbursement" label="Refundovať" control="reimbursementShow"
