@@ -9,6 +9,7 @@ use App\Models\Reimbursement;
 use App\Models\SppSymbol;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
 use Tests\DatabaseTestCase;
 use Tests\Support\TripForm;
 
@@ -231,5 +232,54 @@ class TripWithoutReimbursementTest extends DatabaseTestCase
         $this->actingAs($trip->user)->get(route('trip.edit', $trip))
             ->assertSee('name="travelling_expense_eur"', false)
             ->assertSee('name="b0"', false);
+    }
+
+    public function test_the_secretariat_switching_a_reported_trip_to_without_reimbursement_drops_its_meal_claims(): void
+    {
+        $trip = BusinessTrip::factory()->completed()->create();
+        $this->assertNotNull($trip->not_reimbursed_meals);
+
+        $this->asSecretariatEditing($trip, [self::WITHOUT_REIMBURSEMENT => '1', 'b0' => 'on', 'travelling_expense_eur' => '99'])
+            ->assertSessionHasNoErrors();
+
+        $trip->refresh();
+        $this->assertTrue($trip->without_reimbursement);
+        $this->assertNull($trip->not_reimbursed_meals);
+        $this->assertFalse($trip->meals_reimbursement);
+        $this->assertNotSame('99', $trip->travellingExpense?->amount_eur);
+    }
+
+    public function test_the_secretariat_switching_a_reported_trip_back_takes_the_expenses_sent_with_it(): void
+    {
+        $trip = BusinessTrip::factory()->completed()->create(['without_reimbursement' => true, 'spp_symbol_id' => null]);
+
+        $this->asSecretariatEditing($trip, ['travelling_expense_eur' => '42.50', 'b0' => 'on'])->assertSessionHasNoErrors();
+
+        $trip->refresh();
+        $this->assertFalse($trip->without_reimbursement);
+        $this->assertSame('42.50', $trip->travellingExpense->amount_eur);
+        $this->assertStringStartsWith('1', $trip->not_reimbursed_meals);
+    }
+
+    public function test_only_a_plain_yes_or_no_is_accepted_for_the_choice(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        // exclude_if on the SPP symbol relies on the boolean rule: values like "on" must not slip through
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            self::WITHOUT_REIMBURSEMENT => 'on', 'spp_symbol_id' => '',
+        ]))->assertSessionHasErrors(self::WITHOUT_REIMBURSEMENT);
+
+        $this->assertSame(0, BusinessTrip::count());
+    }
+
+    private function asSecretariatEditing(BusinessTrip $trip, array $overrides): TestResponse
+    {
+        return $this->actingAs(User::factory()->admin()->create())->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, $overrides + [
+            'country_id' => $trip->country_id,
+            'sofia_id' => $trip->sofia_id,
+            'conclusion' => $trip->conclusion ?? 'Správa.',
+            'expense_estimation' => '',
+        ]));
     }
 }

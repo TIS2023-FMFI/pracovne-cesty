@@ -411,7 +411,8 @@ class BusinessTripController extends Controller
             }
 
             if ($tripState->hasTravellerReturned()) {
-                if (!$trip->without_reimbursement) {
+                // The secretariat may switch the mode in this very save, so the submitted choice decides
+                if (!$withoutReimbursement) {
                     $validatedExpensesData = self::validateExpensesData($trip, $request);
 
                     $days = self::getTripDurationInDays($trip);
@@ -442,7 +443,7 @@ class BusinessTripController extends Controller
 
             try {
                 if ($tripState->hasTravellerReturned()) {
-                    if ($trip->without_reimbursement) {
+                    if ($withoutReimbursement) {
                         self::claimNothing($trip);
                     } else {
                         self::createOrUpdateExpenses($validatedExpensesData, $trip);
@@ -1339,6 +1340,7 @@ class BusinessTripController extends Controller
             'place' => 'required|string|max:200',
             'trip_purpose_id' => 'required|integer|min:0',
             'purpose_details' => 'nullable|string|max:200',
+            // exclude_if below compares with this field; the boolean rule keeps both reading the same yes/no
             self::WITHOUT_REIMBURSEMENT => 'boolean',
             'spp_symbol_id' => 'exclude_if:'.self::WITHOUT_REIMBURSEMENT.',true|required|exists:spp_symbols,id',
         ]);
