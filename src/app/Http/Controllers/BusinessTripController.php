@@ -49,6 +49,9 @@ class BusinessTripController extends Controller
     /** Second submit button of the secretariat's edit form: save and file the traveller's report. */
     private const FILE_REPORT = 'file_report';
 
+    /** The result of validating an optional part of the form that was not requested: [is requested, its data]. */
+    private const NOTHING_REQUESTED = [false, []];
+
     /** The trip is "bez náhrady": no SPP symbol, nothing to reimburse. */
     private const WITHOUT_REIMBURSEMENT = 'without_reimbursement';
 
@@ -208,8 +211,9 @@ class BusinessTripController extends Controller
             ]));
         unset($validatedTripData['upload_name']);
 
-        [$isReimbursement, $validatedReimbursementData] = self::validateReimbursementData($request);
-        [$isConferenceFee, $validatedConferenceFeeData] = self::validateConferenceFeeData($request);
+        $withoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
+        [$isReimbursement, $validatedReimbursementData] = $withoutReimbursement ? self::NOTHING_REQUESTED : self::validateReimbursementData($request);
+        [$isConferenceFee, $validatedConferenceFeeData] = $withoutReimbursement ? self::NOTHING_REQUESTED : self::validateConferenceFeeData($request);
 
         $areContributions = false;
         if ($targetUser->user_type->isExternal()) {
@@ -234,7 +238,7 @@ class BusinessTripController extends Controller
 
         try {
             // Logic to store iban
-            if(isset($request->storeIban)){
+            if (isset($request->storeIban) && !$withoutReimbursement) {
                 User::updateIbanOfUserWithId($targetUser->id, $request->iban);
             }
 
@@ -397,8 +401,9 @@ class BusinessTripController extends Controller
 
             $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request);
             $validatedTripContributionsData = self::validateTripContributionsData($request);
-            [$isReimbursement, $validatedReimbursementData] = self::validateReimbursementData($request);
-            [$isConferenceFee, $validatedConferenceFeeData] = self::validateConferenceFeeData($request);
+            $withoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
+            [$isReimbursement, $validatedReimbursementData] = $withoutReimbursement ? self::NOTHING_REQUESTED : self::validateReimbursementData($request);
+            [$isConferenceFee, $validatedConferenceFeeData] = $withoutReimbursement ? self::NOTHING_REQUESTED : self::validateConferenceFeeData($request);
 
             $filesReport = $request->boolean(self::FILE_REPORT);
             if ($filesReport && $tripState !== TripState::CONFIRMED) {
@@ -406,11 +411,13 @@ class BusinessTripController extends Controller
             }
 
             if ($tripState->hasTravellerReturned()) {
-                $validatedExpensesData = self::validateExpensesData($trip, $request);
+                if (!$trip->without_reimbursement) {
+                    $validatedExpensesData = self::validateExpensesData($trip, $request);
 
-                $days = self::getTripDurationInDays($trip);
-                $validatedMealsData = self::validateMealsData($days, $request);
-                $validatedTripData['not_reimbursed_meals'] = $validatedMealsData;
+                    $days = self::getTripDurationInDays($trip);
+                    $validatedMealsData = self::validateMealsData($days, $request);
+                    $validatedTripData['not_reimbursed_meals'] = $validatedMealsData;
+                }
 
                 // Before the report is filed the secretariat may correct the trip without one (#215)
                 if ($filesReport || $tripState !== TripState::CONFIRMED) {
@@ -435,22 +442,23 @@ class BusinessTripController extends Controller
 
             try {
                 if ($tripState->hasTravellerReturned()) {
-                    Log::info('Data passed to createOrUpdateExpenses:', $validatedExpensesData);
-                    self::createOrUpdateExpenses($validatedExpensesData, $trip);
+                    if ($trip->without_reimbursement) {
+                        self::claimNothing($trip);
+                    } else {
+                        self::createOrUpdateExpenses($validatedExpensesData, $trip);
+                    }
                 }
 
                 if ($isReimbursement) {
                     self::createOrUpdateReimbursement($validatedReimbursementData, $trip);
                 } else {
-                    $trip->reimbursement()->delete();
-                    $trip->update(['reimbursement_id' => null]);
+                    self::removeReimbursement($trip);
                 }
 
                 if ($isConferenceFee) {
                     self::createOrUpdateConferenceFee($validatedConferenceFeeData, $trip);
                 } else {
-                    $trip->conferenceFee()->delete();
-                    $trip->update(['conference_fee_id' => null]);
+                    self::removeConferenceFee($trip);
                 }
 
                 self::createOrUpdateTripContributions($validatedTripContributionsData, $trip);
@@ -485,6 +493,7 @@ class BusinessTripController extends Controller
             }
 
         } else { // Non-admin user updating the trip
+            $switchedToWithoutReimbursement = false;
             // Validate based on trip state
             switch ($tripState) {
                 case TripState::NEW:
@@ -494,17 +503,20 @@ class BusinessTripController extends Controller
                     $request->validate([
                         'event_url' => 'nullable|url|max:200',
                     ]));
+                    $switchedToWithoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
 
                     break;
 
                 case TripState::CONFIRMED:
                     $validatedTripData = self::validateUpdatableTripData($request);
 
-                    $validatedExpensesData = self::validateExpensesData($trip, $request);
+                    if (!$trip->without_reimbursement) {
+                        $validatedExpensesData = self::validateExpensesData($trip, $request);
 
-                    $days = self::getTripDurationInDays($trip);
-                    $validatedMealsData = self::validateMealsData($days, $request);
-                    $validatedTripData['not_reimbursed_meals'] = $validatedMealsData;
+                        $days = self::getTripDurationInDays($trip);
+                        $validatedMealsData = self::validateMealsData($days, $request);
+                        $validatedTripData['not_reimbursed_meals'] = $validatedMealsData;
+                    }
 
                     $validatedTripData = array_merge($validatedTripData, $request->validate(
                         ['conclusion' => 'required|max:5000']));
@@ -524,7 +536,11 @@ class BusinessTripController extends Controller
                 if ($tripState === TripState::CONFIRMED) {
 
                     // Adding report to an CONFIRMED state trip
-                    self::createOrUpdateExpenses($validatedExpensesData, $trip);
+                    if ($trip->without_reimbursement) {
+                        self::claimNothing($trip);
+                    } else {
+                        self::createOrUpdateExpenses($validatedExpensesData, $trip);
+                    }
 
                     // Change the state to COMPLETED
                     $trip->update(['state' => TripState::COMPLETED]);
@@ -533,6 +549,11 @@ class BusinessTripController extends Controller
                 // Update the trip with the provided data
                 $trip->update($validatedTripData);
                 self::fitMealDeductionsToDuration($trip);
+
+                if ($tripState === TripState::NEW && $switchedToWithoutReimbursement) {
+                    self::removeReimbursement($trip);
+                    self::removeConferenceFee($trip);
+                }
 
                 if($tripState === TripState::NEW){
                     $authUser = Auth::user();
@@ -581,6 +602,27 @@ class BusinessTripController extends Controller
         return redirect()
             ->route('trip.edit', ['trip' => $trip])
             ->with('message', 'Údaje o ceste boli úspešne aktualizované.');
+    }
+
+    private static function removeReimbursement(BusinessTrip $trip): void
+    {
+        $trip->reimbursement()->delete();
+        $trip->update(['reimbursement_id' => null]);
+    }
+
+    private static function removeConferenceFee(BusinessTrip $trip): void
+    {
+        $trip->conferenceFee()->delete();
+        $trip->update(['conference_fee_id' => null]);
+    }
+
+    /**
+     * Filing the report of a trip without reimbursement: nothing is paid out, so no expense and no meal
+     * allowance is claimed (only the conclusion is reported).
+     */
+    private static function claimNothing(BusinessTrip $trip): void
+    {
+        $trip->update(['meals_reimbursement' => false, 'not_reimbursed_meals' => null]);
     }
 
     /**
@@ -1291,7 +1333,7 @@ class BusinessTripController extends Controller
     private static function validateFixedTripData(Request $request): array
     {
         $validatedData = $request->validate([
-            'iban' => 'required|string|max:34',
+            'iban' => 'exclude_if:'.self::WITHOUT_REIMBURSEMENT.',true|required|string|max:34',
             'country_id' => 'required|exists:countries,id',
             'transport_id' => 'required|exists:transports,id',
             'place' => 'required|string|max:200',
@@ -1305,6 +1347,7 @@ class BusinessTripController extends Controller
         $validatedData[self::WITHOUT_REIMBURSEMENT] = $request->boolean(self::WITHOUT_REIMBURSEMENT);
         if ($validatedData[self::WITHOUT_REIMBURSEMENT]) {
             $validatedData['spp_symbol_id'] = null;
+            $validatedData['iban'] = '';
         }
 
         // Set the type of trip based on the selected country

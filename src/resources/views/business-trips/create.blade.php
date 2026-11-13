@@ -46,7 +46,8 @@
         @error('duplicate')
         <p><span style="color: red;">{{ $message }}</span></p>
         @enderror
-        <form method="POST" action="{{ route('trip.store') }}" enctype="multipart/form-data">
+        <form method="POST" action="{{ route('trip.store') }}" enctype="multipart/form-data"
+              x-data="{ withoutReimbursement: {{ old('without_reimbursement') ? 'true' : 'false' }} }">
             @csrf
             <x-simple-input name="target_user" :value="$user->id" hidden/>
             <x-content-section title="Osobné údaje">
@@ -73,7 +74,7 @@
                     </div>
                 </div>
 
-                <div class="form-row">
+                <div class="form-row" x-show="!withoutReimbursement">
                     <x-tooltip
                         text="Číslo účtu je podľa možností už predvyplnené na základe údajov z profilu cestujúceho /
                         predchádzajúcej pracovnej cesty. Ak si želáte použiť dané čislo účtu, nemusíte robiť nič.
@@ -185,7 +186,7 @@
             @php
                 $reimbursementShow = old('reimbursement');
             @endphp
-            <x-content-section title="Financovanie" x-data="{reimbursementShow: {{$reimbursementShow ? 'true' : 'false'}}, withoutReimbursement: {{ old('without_reimbursement') ? 'true' : 'false' }} }">
+            <x-content-section title="Financovanie" x-data="{reimbursementShow: {{$reimbursementShow ? 'true' : 'false'}} }">
                 <x-slot:description>
                     V prípade refundácie, prosím, vyberte ako <b>ŠPP prvok 2</b> ten prvok, z ktorého budú peniaze neskôr
                     vrátené do <b>ŠPP prvku 1</b>. Ako <b>dátum vrátenia peňazí</b> uveďte iba orientačný, predpokladaný dátum.
@@ -202,10 +203,11 @@
                            :selected="$old_spp_symbol_id" />
                         <small class="form-text text-muted">Chýba vám ŠPP prvok? Napíšte sekretariátu.</small>
                     </div>
-                    <div class="col-md col-12">
+                    <div class="col-md col-12" x-show="!withoutReimbursement">
                         <x-checkbox name="reimbursement" label="Refundovať" control="reimbursementShow"></x-checkbox>
                     </div>
                 </div>
+                <div x-show="!withoutReimbursement">
                 <x-hideable-section control="reimbursementShow">
                     <div class="form-row">
                         <div class="col-md col-12">
@@ -218,13 +220,14 @@
                         </div>
                     </div>
                 </x-hideable-section>
+                </div>
 
             </x-content-section>
 
             @php
                 $conferenceFeeShow = old('conference_fee');
             @endphp
-            <x-content-section title="Úhrada konferenčného poplatku" x-data="{conferenceFeeShow: {{$conferenceFeeShow ? 'true' : 'false'}} }">
+            <x-content-section title="Úhrada konferenčného poplatku" x-show="!withoutReimbursement" x-data="{conferenceFeeShow: {{$conferenceFeeShow ? 'true' : 'false'}} }">
                 <x-checkbox name="conference_fee" label="Mám záujem o úhradu konferenčného poplatku pred cestou priamo z pracoviska" control="conferenceFeeShow"/>
                 <x-hideable-section control="conferenceFeeShow">
                     <div class="form-row">

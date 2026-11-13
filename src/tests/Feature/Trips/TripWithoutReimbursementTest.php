@@ -2,7 +2,11 @@
 
 namespace Tests\Feature\Trips;
 
+use App\Enums\TripState;
 use App\Models\BusinessTrip;
+use App\Models\ConferenceFee;
+use App\Models\Reimbursement;
+use App\Models\SppSymbol;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 use Tests\DatabaseTestCase;
@@ -94,5 +98,138 @@ class TripWithoutReimbursementTest extends DatabaseTestCase
         $this->actingAs(User::factory()->employee()->create())->get(route('trip.create'))
             ->assertSee('name="'.self::WITHOUT_REIMBURSEMENT.'"', false)
             ->assertSee('Chýba vám ŠPP prvok? Napíšte sekretariátu.');
+    }
+
+    public function test_a_trip_without_reimbursement_needs_no_iban_and_stores_an_empty_one(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            self::WITHOUT_REIMBURSEMENT => '1', 'iban' => '',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame('', BusinessTrip::sole()->iban);
+    }
+
+    public function test_an_iban_sent_with_a_trip_without_reimbursement_is_ignored(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            self::WITHOUT_REIMBURSEMENT => '1', 'storeIban' => 'on',
+        ]));
+
+        $this->assertSame('', BusinessTrip::sole()->iban);
+        $this->assertNotSame(TripForm::filledInFor($traveller)['iban'], $traveller->fresh()->iban);
+    }
+
+    public function test_an_ordinary_trip_still_needs_an_iban(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, ['iban' => '']))
+            ->assertSessionHasErrors('iban');
+    }
+
+    public function test_reimbursement_and_conference_fee_sent_with_a_trip_without_reimbursement_are_not_stored(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            self::WITHOUT_REIMBURSEMENT => '1',
+            'reimbursement' => 'on',
+            'reimbursement_spp_symbol_id' => SppSymbol::factory()->active()->create()->id,
+            'reimbursement_date' => '2030-01-01',
+            'conference_fee' => 'on',
+            'organiser_name' => 'Org', 'organiser_address' => 'Adresa 1', 'organiser_iban' => 'SK3112000000198742637541',
+            'amount' => 'EUR 100',
+        ]))->assertSessionHasNoErrors();
+
+        $trip = BusinessTrip::sole();
+        $this->assertNull($trip->reimbursement_id);
+        $this->assertNull($trip->conference_fee_id);
+        $this->assertSame(0, Reimbursement::count());
+        $this->assertSame(0, ConferenceFee::count());
+    }
+
+    public function test_switching_a_new_trip_to_without_reimbursement_removes_its_reimbursement_and_conference_fee(): void
+    {
+        $trip = BusinessTrip::factory()->create([
+            'reimbursement_id' => Reimbursement::factory()->create(['spp_symbol_id' => SppSymbol::factory()->create()->id])->id,
+            'conference_fee_id' => ConferenceFee::factory()->create()->id,
+        ]);
+
+        $this->actingAs($trip->user)->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, [
+            'country_id' => $trip->country_id, self::WITHOUT_REIMBURSEMENT => '1',
+        ]))->assertSessionHasNoErrors();
+
+        $trip->refresh();
+        $this->assertNull($trip->reimbursement_id);
+        $this->assertNull($trip->conference_fee_id);
+        $this->assertSame(0, Reimbursement::count());
+        $this->assertSame(0, ConferenceFee::count());
+    }
+
+    public function test_the_traveller_files_the_report_of_a_trip_without_reimbursement_with_a_conclusion_only(): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create(['without_reimbursement' => true, 'spp_symbol_id' => null]);
+
+        $this->actingAs($trip->user)->put(route('trip.update', $trip), TripForm::reportFor($trip, [
+            'travelling_expense_eur' => '25', 'b0' => 'on',
+        ]))->assertSessionHasNoErrors();
+
+        $trip->refresh();
+        $this->assertSame(TripState::COMPLETED, $trip->state);
+        $this->assertNull($trip->travelling_expense_id);
+        $this->assertNull($trip->accommodation_expense_id);
+        $this->assertNull($trip->insurance_expense_id);
+        $this->assertNull($trip->other_expense_id);
+        $this->assertNull($trip->participation_expense_id);
+        $this->assertNull($trip->not_reimbursed_meals);
+        $this->assertFalse($trip->meals_reimbursement);
+        $this->assertSame('Cesta splnila svoj účel.', $trip->conclusion);
+    }
+
+    public function test_the_conclusion_of_a_trip_without_reimbursement_is_still_required(): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create(['without_reimbursement' => true, 'spp_symbol_id' => null]);
+
+        $this->actingAs($trip->user)->put(route('trip.update', $trip), TripForm::reportFor($trip, ['conclusion' => '']))
+            ->assertSessionHasErrors('conclusion');
+    }
+
+    public function test_the_secretariat_files_the_report_of_a_trip_without_reimbursement_with_no_expenses(): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create(['without_reimbursement' => true, 'spp_symbol_id' => null]);
+
+        $this->actingAs(User::factory()->admin()->create())->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, [
+            'country_id' => $trip->country_id, 'sofia_id' => $trip->sofia_id, self::WITHOUT_REIMBURSEMENT => '1',
+            'conclusion' => 'Hotovo.', 'file_report' => '1',
+        ]))->assertSessionHasNoErrors();
+
+        $trip->refresh();
+        $this->assertSame(TripState::COMPLETED, $trip->state);
+        $this->assertNull($trip->travelling_expense_id);
+        $this->assertNull($trip->not_reimbursed_meals);
+        $this->assertFalse($trip->meals_reimbursement);
+    }
+
+    public function test_the_report_form_of_a_trip_without_reimbursement_has_no_expenses_or_meals_but_a_conclusion(): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create(['without_reimbursement' => true, 'spp_symbol_id' => null]);
+
+        $this->actingAs($trip->user)->get(route('trip.edit', $trip))
+            ->assertDontSee('name="travelling_expense_eur"', false)
+            ->assertDontSee('name="b0"', false)
+            ->assertSee('name="conclusion"', false);
+    }
+
+    public function test_the_report_form_of_an_ordinary_trip_still_has_expenses_and_meals(): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create();
+
+        $this->actingAs($trip->user)->get(route('trip.edit', $trip))
+            ->assertSee('name="travelling_expense_eur"', false)
+            ->assertSee('name="b0"', false);
     }
 }
