@@ -45,6 +45,9 @@ class BusinessTripController extends Controller
     /** Second submit button of the secretariat's edit form: save and file the traveller's report. */
     private const FILE_REPORT = 'file_report';
 
+    /** Fields the new-trip form enters as a separate date and time (#208). */
+    private const DATE_TIME_FIELDS = ['datetime_start', 'datetime_end'];
+
     private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
     private const FILE_NAME_SEPARATORS = ['/', '\\'];
     private const FILE_NAME_REPLACEMENT = '-';
@@ -153,6 +156,8 @@ class BusinessTripController extends Controller
      */
     public static function store(Request $request): RedirectResponse
     {
+        self::combineDateAndTimeFields($request);
+
         // Get the authenticated user's ID
         $authUser = Auth::user();
         $request->validate(['target_user' => 'nullable|integer']);
@@ -289,6 +294,21 @@ class BusinessTripController extends Controller
         return redirect()->route('homepage')
             ->with('warning', $warningMessage)
             ->with('message', $message);
+    }
+
+    /**
+     * The new-trip form sends date and time separately and joins them in the browser (#208); when the browser
+     * did not (no JavaScript), join them here so the rest of the request looks the same.
+     */
+    private static function combineDateAndTimeFields(Request $request): void
+    {
+        foreach (self::DATE_TIME_FIELDS as $field) {
+            $date = $request->input($field.'_date');
+            $time = $request->input($field.'_time');
+            if (! $request->filled($field) && is_string($date) && is_string($time) && $date !== '' && $time !== '') {
+                $request->merge([$field => $date.'T'.$time]);
+            }
+        }
     }
 
     /**
