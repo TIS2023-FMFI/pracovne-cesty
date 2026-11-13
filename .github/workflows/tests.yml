@@ -64,7 +64,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             texlive-latex-base texlive-latex-recommended texlive-latex-extra \
-            texlive-fonts-recommended lmodern cm-super
+            texlive-fonts-recommended lmodern cm-super poppler-utils
 
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist

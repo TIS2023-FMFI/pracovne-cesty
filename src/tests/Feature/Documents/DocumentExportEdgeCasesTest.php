@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
+use Tests\Support\PdfText;
 
 /**
  * Which document can be printed for which trip, and how printing copes with unusual data.
@@ -114,7 +115,10 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->completed()->create(['place' => 'Ľubochňa, Žiar nad Hronom', 'conclusion' => 'Účasť – ďakujeme.']);
 
-        $this->assertPdf($this->export($trip, DocumentType::DOMESTIC_REPORT));
+        $text = PdfText::of($this->export($trip, DocumentType::DOMESTIC_REPORT)->assertOk());
+
+        $this->assertStringContainsString('Ľubochňa, Žiar nad Hronom', $text);
+        $this->assertStringContainsString('Účasť – ďakujeme.', $text);
     }
 
     public function test_a_long_conclusion_still_prints(): void
