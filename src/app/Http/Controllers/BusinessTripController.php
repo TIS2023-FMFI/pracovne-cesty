@@ -1350,6 +1350,7 @@ class BusinessTripController extends Controller
         }
         $validatedExpensesData = array_merge(
             $validatedExpensesData,
+            ['expense_estimation' => null],
             $request->validate(['expense_estimation' => 'nullable|string|max:20']),
             ['no_meals_reimbursed' => $request->has('no_meals_reimbursed')]
         );

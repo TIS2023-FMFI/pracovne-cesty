@@ -84,6 +84,18 @@ class TripEditingTest extends DatabaseTestCase
         $this->assertNull($trip->fresh()->accommodationExpense->amount_foreign);
     }
 
+    public function test_a_report_without_the_expense_estimate_field_is_filed(): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create();
+        $report = TripForm::reportFor($trip);
+        unset($report['expense_estimation']);
+
+        $this->actingAs($trip->user)->put(route('trip.update', $trip), $report)->assertSessionHasNoErrors();
+
+        $this->assertSame(TripState::COMPLETED, $trip->fresh()->state);
+        $this->assertNull($trip->fresh()->expense_estimation);
+    }
+
     public function test_an_expense_marked_as_not_to_be_reimbursed_is_recorded_so(): void
     {
         $trip = BusinessTrip::factory()->confirmed()->create();
