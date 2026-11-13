@@ -21,6 +21,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && docker-php-ext-install pdo_mysql zip intl gd bcmath mbstring exif pcntl \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# Code coverage for the test suite (`sail test --coverage`).
+RUN pecl install pcov && docker-php-ext-enable pcov
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # Sail executes commands inside the container as user "sail".
