@@ -6,7 +6,7 @@
     class="text-decoration-none text-dark border-bottom">
     <div class="container my-2 py-2 border-bottom">
         <div class="row">
-            <div class="col-7">
+            <div class="col-5">
                 <div class="row">
                     <div class="col-12">
                         <b>{{ $trip->sofia_id }}</b>
@@ -34,8 +34,8 @@
                     @endif
                 </div>
             </div>
-            <div class="col-1">
-                <x-state-icon :state="$trip->state"/>
+            <div class="col-3">
+                <x-state-badge :state="$trip->state"/>
             </div>
         </div>
     </div>

@@ -102,6 +102,15 @@ enum TripState: int
         };
     }
 
+    /** Black or white, whichever reads better (WCAG contrast of at least 4.5) on iconColor(). */
+    public function labelTextColor(): string
+    {
+        return match ($this) {
+            TripState::NEW, TripState::CONFIRMED, TripState::COMPLETED, TripState::CANCELLATION_REQUEST => '#000000',
+            TripState::CLOSED, TripState::CANCELLED => '#ffffff',
+        };
+    }
+
     public function hasTravellerReturned(): bool
     {
         return match ($this) {

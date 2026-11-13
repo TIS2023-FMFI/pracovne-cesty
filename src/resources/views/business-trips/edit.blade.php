@@ -84,7 +84,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
         <div>
             <div class="alert alert-secondary">
-                <x-state-icon :state="$tripState"/>
+                <x-state-badge :state="$tripState"/>
                 {{ $tripState->description() }}
             </div>
         </div>
