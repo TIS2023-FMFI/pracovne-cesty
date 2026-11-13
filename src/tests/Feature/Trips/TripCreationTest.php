@@ -1,0 +1,299 @@
+<?php
+
+namespace Tests\Feature\Trips;
+
+use App\Enums\TripState;
+use App\Enums\TripType;
+use App\Models\BusinessTrip;
+use App\Models\Contribution;
+use App\Models\Country;
+use App\Models\SppSymbol;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use Tests\DatabaseTestCase;
+use Tests\Support\TripForm;
+
+/**
+ * Creating a trip through the "new trip" form: what is stored, what is refused, what the traveller is told.
+ */
+class TripCreationTest extends DatabaseTestCase
+{
+    private const DATETIME_LOCAL_FORMAT = 'Y-m-d\TH:i';
+
+    private const LATE_WARNING_FRAGMENT = 'nie je to v súlade s pravidlami';
+
+    public function test_a_new_trip_is_stored_with_what_the_form_says(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $response = $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'place' => 'Košice',
+            'purpose_details' => 'Seminár',
+            'event_url' => 'https://example.com/seminar',
+        ]));
+
+        $response->assertRedirect(route('homepage'));
+        $trip = BusinessTrip::sole();
+        $this->assertSame(TripState::NEW, $trip->state);
+        $this->assertSame(TripType::DOMESTIC, $trip->type);
+        $this->assertSame(['Košice', 'Seminár', 'https://example.com/seminar'], [$trip->place, $trip->purpose_details, $trip->event_url]);
+    }
+
+    public function test_a_trip_abroad_is_foreign(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $abroad = Country::where('name', '!=', 'Slovensko')->firstOrFail();
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, ['country_id' => $abroad->id]));
+
+        $this->assertSame(TripType::FOREIGN, BusinessTrip::sole()->type);
+    }
+
+    public function test_the_travellers_profile_takes_over_the_personal_details_from_the_form(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'first_name' => 'Jana', 'department' => 'KI', 'address' => 'Mlynská dolina 1',
+        ]));
+
+        $traveller->refresh();
+        $this->assertSame(['Jana', 'KI', 'Mlynská dolina 1'], [$traveller->first_name, $traveller->department, $traveller->address]);
+    }
+
+    public function test_the_same_trip_cannot_be_submitted_twice(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $form = TripForm::filledInFor($traveller);
+        $this->actingAs($traveller)->post(route('trip.store'), $form);
+
+        $response = $this->actingAs($traveller)->post(route('trip.store'), $form);
+
+        $response->assertSessionHasErrors('duplicate');
+        $this->assertSame(1, BusinessTrip::count());
+    }
+
+    public function test_a_cancelled_trip_does_not_block_submitting_it_again(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $form = TripForm::filledInFor($traveller);
+        $this->actingAs($traveller)->post(route('trip.store'), $form);
+        BusinessTrip::sole()->update(['state' => TripState::CANCELLED]);
+
+        $this->actingAs($traveller)->post(route('trip.store'), $form);
+
+        $this->assertSame(2, BusinessTrip::count());
+    }
+
+    // The deadline check counts working days from the real clock (new DateTime() in store), not from the
+    // application's clock, so these tests use distances that hold on any weekday: tomorrow is always too late,
+    // a month ahead is always in time.
+
+    public function test_a_domestic_trip_less_than_four_working_days_ahead_is_stored_with_a_warning(): void
+    {
+        $response = $this->submitTripStartingIn(1, 'Slovensko');
+
+        $response->assertSessionHas('warning', fn (?string $warning) => str_contains((string) $warning, self::LATE_WARNING_FRAGMENT));
+        $this->assertSame(1, BusinessTrip::count());
+    }
+
+    public function test_a_domestic_trip_submitted_in_time_gets_no_warning(): void
+    {
+        $response = $this->submitTripStartingIn(30, 'Slovensko');
+
+        $this->assertNull(session('warning'));
+        $response->assertSessionHas('message');
+    }
+
+    public function test_a_foreign_trip_needs_more_than_four_working_days(): void
+    {
+        $abroad = Country::where('name', '!=', 'Slovensko')->firstOrFail()->name;
+
+        // eight calendar days ahead are at least four working days, but never eleven
+        $this->submitTripStartingIn(8, $abroad)
+            ->assertSessionHas('warning', fn (?string $warning) => str_contains((string) $warning, self::LATE_WARNING_FRAGMENT));
+        $this->submitTripStartingIn(30, $abroad, 'Druhé miesto');
+        $this->assertNull(session('warning'));
+    }
+
+    public function test_the_end_must_come_after_the_start(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $response = $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'datetime_start' => '2026-12-10T10:00', 'datetime_end' => '2026-12-10T09:00',
+        ]));
+
+        $response->assertSessionHasErrors('datetime_end');
+        $this->assertSame(0, BusinessTrip::count());
+    }
+
+    public function test_an_spp_symbol_is_required(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $response = $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, ['spp_symbol_id' => '']));
+
+        $response->assertSessionHasErrors('spp_symbol_id');
+        $this->assertSame(0, BusinessTrip::count());
+    }
+
+    public function test_a_prepaid_conference_fee_is_stored_with_the_trip(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'conference_fee' => 'on',
+            'organiser_name' => 'ACM',
+            'organiser_address' => '1601 Broadway, New York',
+            'organiser_iban' => 'SK3112000000198742637541',
+            'amount' => 'EUR 350',
+        ]));
+
+        $fee = BusinessTrip::sole()->conferenceFee;
+        $this->assertSame(['ACM', 'SK3112000000198742637541', 'EUR 350'], [$fee->organiser_name, $fee->iban, $fee->amount]);
+    }
+
+    public function test_a_conference_fee_needs_the_organiser(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $response = $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, ['conference_fee' => 'on']));
+
+        $response->assertSessionHasErrors(['organiser_name', 'organiser_address', 'organiser_iban', 'amount']);
+        $this->assertSame(0, BusinessTrip::count());
+    }
+
+    public function test_a_reimbursement_is_stored_with_the_trip(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $spp = SppSymbol::factory()->active()->create();
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'reimbursement' => 'on', 'reimbursement_spp_symbol_id' => $spp->id, 'reimbursement_date' => '2026-12-31',
+        ]));
+
+        $reimbursement = BusinessTrip::sole()->reimbursement;
+        $this->assertSame($spp->id, $reimbursement->spp_symbol_id);
+        $this->assertSame('2026-12-31', Carbon::parse($reimbursement->reimbursement_date)->toDateString());
+    }
+
+    public function test_an_external_traveller_states_the_contribution_of_the_trip(): void
+    {
+        $extern = User::factory()->extern()->create();
+        $research = Contribution::firstOrFail();
+
+        $this->actingAs($extern)->post(route('trip.store'), TripForm::filledInFor($extern, [
+            'address' => 'Mlynská dolina 1',
+            'contribution_'.$research->id => 'on',
+            'contribution_'.$research->id.'_detail' => 'Spoločný článok',
+        ]));
+
+        $contribution = BusinessTrip::sole()->contributions->sole();
+        $this->assertTrue($contribution->is($research));
+        $this->assertSame('Spoločný článok', $contribution->pivot->detail);
+    }
+
+    public function test_an_external_traveller_must_give_an_address(): void
+    {
+        $extern = User::factory()->extern()->create();
+
+        $response = $this->actingAs($extern)->post(route('trip.store'), TripForm::filledInFor($extern, ['address' => '']));
+
+        $response->assertSessionHasErrors('address');
+    }
+
+    public function test_contributions_of_an_employee_are_ignored(): void
+    {
+        $employee = User::factory()->employee()->create();
+        $research = Contribution::firstOrFail();
+
+        $this->actingAs($employee)->post(route('trip.store'), TripForm::filledInFor($employee, [
+            'contribution_'.$research->id => 'on',
+        ]));
+
+        $this->assertCount(0, BusinessTrip::sole()->contributions);
+    }
+
+    public function test_the_attachment_is_stored_and_can_be_downloaded_by_the_traveller_and_the_secretariat(): void
+    {
+        Storage::fake('uploads');
+        $traveller = User::factory()->employee()->create();
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'upload_name' => UploadedFile::fake()->create('pozvanka.pdf', 20, 'application/pdf'),
+        ]));
+
+        $trip = BusinessTrip::sole();
+        Storage::disk('uploads')->assertExists($trip->upload_name);
+        $this->actingAs($traveller)->get(route('trip.attachment', $trip))->assertOk();
+        $this->actingAs(User::factory()->admin()->create())->get(route('trip.attachment', $trip))->assertOk();
+    }
+
+    public function test_a_trip_without_attachment_has_nothing_to_download(): void
+    {
+        $trip = BusinessTrip::factory()->create();
+
+        $this->actingAs($trip->user)->get(route('trip.attachment', $trip))->assertNotFound();
+    }
+
+    public function test_the_secretariat_creates_a_trip_on_behalf_of_a_traveller_and_updates_their_profile(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $secretariat = User::factory()->admin()->create();
+
+        $this->actingAs($secretariat)->post(route('trip.store'), TripForm::filledInOnBehalfOf($traveller, ['department' => 'KAG']));
+
+        $this->assertTrue(BusinessTrip::sole()->user->is($traveller));
+        $this->assertSame('KAG', $traveller->fresh()->department);
+        $this->assertNotSame('KAG', $secretariat->fresh()->department);
+    }
+
+    public function test_an_unknown_traveller_is_reported_back(): void
+    {
+        $secretariat = User::factory()->admin()->create();
+        $traveller = User::factory()->employee()->create();
+
+        $response = $this->actingAs($secretariat)->post(route('trip.store'), TripForm::filledInFor($traveller, ['target_user' => 999999]));
+
+        $response->assertSessionHasErrors();
+        $this->assertSame(0, BusinessTrip::count());
+    }
+
+    public function test_the_form_opens_for_the_secretariat_with_a_chosen_traveller(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $response = $this->actingAs(User::factory()->admin()->create())->get(route('trip.create', ['user' => $traveller->id]));
+
+        $response->assertOk();
+        $this->assertTrue($response->viewData('selectedUser')->is($traveller));
+    }
+
+    public function test_a_traveller_cannot_open_the_form_for_somebody_else(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $colleague = User::factory()->employee()->create();
+
+        $response = $this->actingAs($traveller)->get(route('trip.create', ['user' => $colleague->id]));
+
+        $response->assertOk();
+        $this->assertNull($response->viewData('selectedUser'));
+    }
+
+    private function submitTripStartingIn(int $days, string $countryName, string $place = 'Miesto'): TestResponse
+    {
+        $traveller = User::factory()->employee()->create();
+        $startAt = Carbon::now()->addDays($days)->setTime(8, 0);
+
+        return $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'place' => $place,
+            'country_id' => Country::getIdOf($countryName),
+            'datetime_start' => $startAt->format(self::DATETIME_LOCAL_FORMAT),
+            'datetime_end' => $startAt->copy()->addDays(2)->format(self::DATETIME_LOCAL_FORMAT),
+        ]));
+    }
+}
