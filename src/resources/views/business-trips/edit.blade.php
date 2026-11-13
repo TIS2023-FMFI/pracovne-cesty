@@ -532,8 +532,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                             <tbody>
                             @php
-                            $meals = $trip->not_reimbursed_meals;
-                            $meals = ($meals == null || $meals == '') ? str_repeat('0', $days*3) : $meals;
+                            $mealDeductions = $trip->mealDeductions();
                             $currentDate = clone $trip->datetime_start;
                             $endDate = clone $trip->datetime_end;
                             @endphp
@@ -551,9 +550,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                 $shouldCheckLunch = 'false';
                                 $shouldCheckDinner = 'false';
 
-                                $startCheckBreakfast = (isset($meals[$i * 3]) && $meals[$i * 3] === '1') ? 'true' : 'false';
-                                $startCheckLunch = (isset($meals[$i * 3 + 1]) && $meals[$i * 3 + 1] === '1') ? 'true' : 'false';
-                                $startCheckDinner = (isset($meals[$i * 3 + 2]) && $meals[$i * 3 + 2] === '1') ? 'true' : 'false';
+                                $startCheckBreakfast = $mealDeductions->isDeducted($i, \App\Enums\Meal::BREAKFAST) ? 'true' : 'false';
+                                $startCheckLunch = $mealDeductions->isDeducted($i, \App\Enums\Meal::LUNCH) ? 'true' : 'false';
+                                $startCheckDinner = $mealDeductions->isDeducted($i, \App\Enums\Meal::DINNER) ? 'true' : 'false';
 
                                 if ($isFirstDay) {
                                 if (strtotime($currentTime) > strtotime('16:00')) {
@@ -570,9 +569,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                 $shouldCheckDinner = 'true';
                                 }
                                 } else {
-                                $shouldCheckBreakfast = (isset($meals[$i * 3]) && $meals[$i * 3] === '1') ? 'true' : 'false';
-                                $shouldCheckLunch = (isset($meals[$i * 3 + 1]) && $meals[$i * 3 + 1] === '1') ? 'true' : 'false';
-                                $shouldCheckDinner = (isset($meals[$i * 3 + 2]) && $meals[$i * 3 + 2] === '1') ? 'true' : 'false';
+                                $shouldCheckBreakfast = $mealDeductions->isDeducted($i, \App\Enums\Meal::BREAKFAST) ? 'true' : 'false';
+                                $shouldCheckLunch = $mealDeductions->isDeducted($i, \App\Enums\Meal::LUNCH) ? 'true' : 'false';
+                                $shouldCheckDinner = $mealDeductions->isDeducted($i, \App\Enums\Meal::DINNER) ? 'true' : 'false';
                                 }
 
 

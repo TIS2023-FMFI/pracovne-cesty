@@ -169,16 +169,16 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
         $this->assertPdf($this->export($trip, DocumentType::DOMESTIC_REPORT));
     }
 
-    // Known defect (audit C2/#204): when the meal flags are shorter than the trip (dates changed after the
-    // report), the template reads past their end and the report cannot be printed.
-    public function test_meal_flags_shorter_than_the_trip_break_printing(): void
+    public function test_meal_flags_shorter_than_the_trip_print_the_missing_days_as_claimed(): void
     {
-        $trip = BusinessTrip::factory()->completed()->create();
-        $trip->forceFill(['not_reimbursed_meals' => '000'])->save();
+        $trip = BusinessTrip::factory()->completed()
+            ->between(now()->subDays(10)->setTime(8, 0), now()->subDays(8)->setTime(18, 0))->create();
+        $trip->forceFill(['not_reimbursed_meals' => '100'])->save();
 
-        Log::spy();
+        $text = PdfText::of($this->export($trip, DocumentType::DOMESTIC_REPORT)->assertOk());
 
-        $this->assertExportFailedBecause($this->export($trip, DocumentType::DOMESTIC_REPORT), 'Uninitialized string offset');
+        $this->assertStringContainsString('Zrážky zo stravného', $text);
+        $this->assertStringContainsString(now()->subDays(8)->format('d.m.'), $text);
     }
 
     // Today every trip has an SPP symbol (required in the form), but "bez náhrady" trips (release 1.5) will not.

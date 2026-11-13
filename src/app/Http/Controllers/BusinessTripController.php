@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Enums\DocumentType;
+use App\Enums\Meal;
 use App\Enums\PositionTitle;
 use App\Enums\TripState;
 use App\Enums\TripType;
 use App\Enums\UserType;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
+use App\ValueObjects\MealDeductions;
 use App\Models\ConferenceFee;
 use App\Models\Contribution;
 use App\Models\Country;
@@ -47,6 +49,9 @@ class BusinessTripController extends Controller
 
     /** Fields the new-trip form enters as a separate date and time (#208). */
     private const DATE_TIME_FIELDS = ['datetime_start', 'datetime_end'];
+
+    /** Checkbox names of the meals in the report form, per Meal case; the day index follows (b0, l0, d0, b1, ...). */
+    private const MEAL_CHECKBOX_PREFIXES = ['b', 'l', 'd'];
 
     private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
     private const FILE_NAME_SEPARATORS = ['/', '\\'];
@@ -444,7 +449,7 @@ class BusinessTripController extends Controller
                 // Update the trip with the provided data
                 $trip->update($validatedTripData);
 
-                self::correctNotReimbursedMeals($trip);
+                self::fitMealDeductionsToDuration($trip);
 
                 // If country changed, update both countries' trip counts
                 if ($oldCountryId !== $trip->country_id) {
@@ -485,8 +490,6 @@ class BusinessTripController extends Controller
                     $validatedMealsData = self::validateMealsData($days, $request);
                     $validatedTripData['not_reimbursed_meals'] = $validatedMealsData;
 
-                    self::correctNotReimbursedMeals($trip);
-
                     $validatedTripData = array_merge($validatedTripData, $request->validate(
                         ['conclusion' => 'required|max:5000']));
 
@@ -513,6 +516,7 @@ class BusinessTripController extends Controller
 
                 // Update the trip with the provided data
                 $trip->update($validatedTripData);
+                self::fitMealDeductionsToDuration($trip);
 
                 if($tripState === TripState::NEW){
                     $authUser = Auth::user();
@@ -1023,7 +1027,7 @@ class BusinessTripController extends Controller
                     'mealsReimbursementBool' => $trip->meals_reimbursement,
                     'mealsStart' => $trip->datetime_start,
                     'days' => self::getTripDurationInDays($trip),
-                    'notReimbursedMeals' => $trip->not_reimbursed_meals
+                    'mealDeductions' => self::mealDeductionsToPrint($trip),
                 ];
                 break;
 
@@ -1107,7 +1111,7 @@ class BusinessTripController extends Controller
                     'mealsReimbursementBool' => $trip->meals_reimbursement,
                     'mealsStart' => $trip->datetime_start,
                     'days' => self::getTripDurationInDays($trip),
-                    'notReimbursedMeals' => $trip->not_reimbursed_meals
+                    'mealDeductions' => self::mealDeductionsToPrint($trip),
                 ];
                 break;
 
@@ -1156,10 +1160,7 @@ class BusinessTripController extends Controller
      */
     private static function getTripDurationInDays(BusinessTrip $trip): int
     {
-        $startDate = (new Carbon($trip->datetime_start))->midDay();
-        $endDate = (new Carbon($trip->datetime_end))->midDay();
-
-        return CarbonPeriod::create($startDate, '1 day', $endDate)->count();
+        return $trip->durationInDays();
     }
 
     /**
@@ -1488,19 +1489,10 @@ class BusinessTripController extends Controller
      */
     private static function validateMealsData(int $days, Request $request): string
     {
-        $notReimbursedMeals = '';
-        $checkboxNames = ['b', 'l', 'd']; // Checkbox names prefix
-        for ($i = 0; $i < $days; $i++) {
-            foreach ($checkboxNames as $prefix) {
-                $checkboxName = $prefix . $i;
-                if (!$request->has($checkboxName)) {
-                    $notReimbursedMeals .= '0'; // Checkbox not present, mark as reimbursed
-                } else {
-                    $notReimbursedMeals .= '1'; // Checkbox present, mark as not reimbursed
-                }
-            }
-        }
-        return $notReimbursedMeals;
+        return MealDeductions::fromTicked(
+            $days,
+            static fn (int $day, Meal $meal) => $request->has(self::MEAL_CHECKBOX_PREFIXES[$meal->value].$day)
+        )->toFlags();
     }
 
     /**
@@ -1514,23 +1506,20 @@ class BusinessTripController extends Controller
     }
 
     /**
-     * @param BusinessTrip $trip
-     * @return void
-     * @throws Exception
+     * The meal deductions for the report, or null before the traveller has said anything about meals.
      */
-    public static function correctNotReimbursedMeals(BusinessTrip $trip): void
+    private static function mealDeductionsToPrint(BusinessTrip $trip): ?MealDeductions
     {
-        $days = self::getTripDurationInDays($trip);
-        $notReimbursedMeals = $trip->not_reimbursed_meals;
-        if ($notReimbursedMeals) {
-            $mealsLen = strlen($notReimbursedMeals);
-            if ($mealsLen < $days * 3) {
-                $notReimbursedMeals .= str_repeat('0', ($days * 3 - $mealsLen));
-            } elseif ($mealsLen > $days * 3) {
-                $notReimbursedMeals = substr($notReimbursedMeals, 0, $days * 3);
-            }
+        return in_array($trip->not_reimbursed_meals, [null, ''], true) ? null : $trip->mealDeductions();
+    }
 
-            $trip->update(['not_reimbursed_meals' => $notReimbursedMeals]);
+    /**
+     * After the dates of a trip change, its meal deductions have to cover exactly the new days (#204).
+     */
+    private static function fitMealDeductionsToDuration(BusinessTrip $trip): void
+    {
+        if ($trip->not_reimbursed_meals !== null) {
+            $trip->update(['not_reimbursed_meals' => $trip->mealDeductions()->toFlags()]);
         }
     }
 }
