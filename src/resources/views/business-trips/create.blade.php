@@ -154,7 +154,7 @@
                 </div>
                 <div class="form-row">
                     <div class="col-md-6 col-12">
-                        <x-simple-input name="upload_name" type="file" label="Vložte pozvánku, plagát alebo iný súbor..."/>
+                        <x-attachment-input/>
                     </div>
                 </div>
             </x-content-section>
