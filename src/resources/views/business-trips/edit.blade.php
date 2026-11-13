@@ -815,7 +815,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 <x-document-export-icon :id="$trip->id" :docType="DocumentType::COMPENSATION_AGREEMENT"/>
                 @endif
 
-                @if($wantsConferenceFee)
+                @if($wantsConferenceFee && !$trip->without_reimbursement)
                 <x-document-export-icon :id="$trip->id" :docType="DocumentType::PAYMENT_ORDER"/>
                 <x-document-export-icon :id="$trip->id" :docType="DocumentType::CONTROL_SHEET"/>
                 @endif

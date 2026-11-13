@@ -936,7 +936,7 @@ class BusinessTripController extends Controller
         $templateName = $docType->fileName();
         $templatePath = "latex.$templateName";
 
-        $SECRETARY_ID = 13;   // this should probably better go to some config...
+        $userIdWithoutGrantee = config('cesty.spp_symbol_without_grantee_user_id');
 
         $data = [];
         switch ($docType) {
@@ -968,10 +968,10 @@ class BusinessTripController extends Controller
                 $dean = Staff::where('position', PositionTitle::DEAN)->first();
                 $secretary = Staff::where('position', PositionTitle::SECRETARY)->first();
 
-		$grantee_id = $trip->sppSymbol->grantee;
+        $grantee_id = $trip->sppSymbol?->grantee;
                 $grantee_name = "";
-		if ($grantee_id != $SECRETARY_ID) // secretary is used for SPP that should have the field empty to be filled manually
-                   $grantee_name = User::getFullNameOfUserWithID($grantee_id);
+        if ($grantee_id !== null && $grantee_id != $userIdWithoutGrantee) // this user is the grantee of SPP symbols whose field is left empty to be filled in manually
+            $grantee_name = User::getFullNameOfUserWithID($grantee_id);
 
                 $data = [
                     'firstName' => $trip->user->first_name,
@@ -1007,6 +1007,9 @@ class BusinessTripController extends Controller
                 break;
 
             case DocumentType::CONTROL_SHEET:
+                if ($trip->without_reimbursement) {
+                    return response()->json(['error' => 'Nothing is paid out for a trip without reimbursement.'], 403);
+                }
                 if ($trip->conference_fee_id === null) {
                     return response()->json(['error' => 'Conference fee not requested.'], 403);
                 }
@@ -1015,10 +1018,10 @@ class BusinessTripController extends Controller
                 $fin_director = Staff::where('position', PositionTitle::FINANCIAL_DIRECTOR)->first();
                 $secretary = Staff::where('position', PositionTitle::SECRETARY)->first();
 
-		$grantee_id = $trip->sppSymbol->grantee;
+        $grantee_id = $trip->sppSymbol?->grantee;
                 $grantee_name = "";
-		if ($grantee_id != $SECRETARY_ID) // secretary is used for SPP that should have the field empty to be filled manually
-                   $grantee_name = User::getFullNameOfUserWithID($grantee_id);
+        if ($grantee_id !== null && $grantee_id != $userIdWithoutGrantee) // this user is the grantee of SPP symbols whose field is left empty to be filled in manually
+            $grantee_name = User::getFullNameOfUserWithID($grantee_id);
 
                 $data = [
                     'amount' => $trip->conferenceFee->amount ?? "",
@@ -1035,6 +1038,9 @@ class BusinessTripController extends Controller
                 break;
 
             case DocumentType::PAYMENT_ORDER:
+                if ($trip->without_reimbursement) {
+                    return response()->json(['error' => 'Nothing is paid out for a trip without reimbursement.'], 403);
+                }
                 if ($trip->conference_fee_id === null) {
                     return response()->json(['error' => 'Conference fee not requested.'], 403);
                 }
@@ -1110,7 +1116,8 @@ class BusinessTripController extends Controller
                     'iban' => $trip->iban,
                     'address' => $trip->user->address,
 
-                    'mealsReimbursementBool' => $trip->meals_reimbursement,
+                    'withoutReimbursement' => $trip->without_reimbursement,
+                    'mealsReimbursementBool' => $trip->meals_reimbursement && !$trip->without_reimbursement,
                     'mealsStart' => $trip->datetime_start,
                     'days' => self::getTripDurationInDays($trip),
                     'mealDeductions' => self::mealDeductionsToPrint($trip),
@@ -1194,7 +1201,8 @@ class BusinessTripController extends Controller
                     'conclusion' => $trip->conclusion,
                     'iban' => $trip->iban,
 
-                    'mealsReimbursementBool' => $trip->meals_reimbursement,
+                    'withoutReimbursement' => $trip->without_reimbursement,
+                    'mealsReimbursementBool' => $trip->meals_reimbursement && !$trip->without_reimbursement,
                     'mealsStart' => $trip->datetime_start,
                     'days' => self::getTripDurationInDays($trip),
                     'mealDeductions' => self::mealDeductionsToPrint($trip),
