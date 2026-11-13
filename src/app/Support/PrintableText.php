@@ -9,8 +9,8 @@ namespace App\Support;
  */
 final class PrintableText
 {
-    /** Unicode "format" characters and C0/C1 controls except tab, line feed and carriage return. */
-    private const INVISIBLE = '/[\p{Cf}\x{0000}-\x{0008}\x{000B}\x{000C}\x{000E}-\x{001F}\x{007F}-\x{009F}]/u';
+    /** Unicode format characters, line and paragraph separators, C0/C1 controls except tab, line feed and carriage return. */
+    private const INVISIBLE = '/[\p{Cf}\p{Zl}\p{Zp}\x{0000}-\x{0008}\x{000B}\x{000C}\x{000E}-\x{001F}\x{007F}-\x{009F}]/u';
 
     public static function clean(string $text): string
     {

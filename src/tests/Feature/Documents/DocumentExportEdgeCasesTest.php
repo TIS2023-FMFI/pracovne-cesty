@@ -148,6 +148,8 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
             'byte order mark' => ["\u{FEFF}"],
             'left-to-right mark' => ["\u{200E}"],
             'vertical tab' => ["\x0B"],
+            'line separator' => ["\u{2028}"],
+            'paragraph separator' => ["\u{2029}"],
         ];
     }
 
