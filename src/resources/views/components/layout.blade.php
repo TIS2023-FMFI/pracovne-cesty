@@ -22,8 +22,20 @@
 
 <body class="d-flex flex-column min-vh-100">
     <div class="header-top-panel sticky-top">
-        <div class="container d-flex justify-content-end py-2 align-items-end">
+        <div class="container d-flex flex-wrap justify-content-between py-2 align-items-center">
                 @auth
+                    {{-- Main links stay in reach while scrolling (UX 7.1: no more scrolling to the top to move on) --}}
+                    <nav class="d-flex flex-wrap align-items-center" aria-label="Hlavné menu">
+                        <a class="text-white mr-3" href="{{ route('homepage') }}">Cesty</a>
+                        <a class="text-white mr-3" href="{{ route('trip.create') }}">Nová cesta</a>
+                        @role('admin')
+                            <a class="text-white mr-3" href="{{ route('homepage', ['filter' => 'unconfirmed']) }}">Nepotvrdené</a>
+                            <a class="text-white mr-3" href="{{ route('homepage', ['filter' => 'unaccounted']) }}">Nevyúčtované</a>
+                            <a class="text-white mr-3" href="{{ route('spp.manage') }}">ŠPP prvky</a>
+                        @endrole
+                        <a class="text-white mr-3" href="{{ route('instructions') }}">Návod</a>
+                    </nav>
+                    <div class="d-flex align-items-center ml-auto">
                     <span class="text-white mx-2">Prihlásený ako: <b>{{Auth::user()->first_name.' '.Auth::user()->last_name}}</b></span>
                     <form method="POST" action="{{ route('user.logout') }}">
                         @csrf
@@ -31,6 +43,7 @@
                             <i class="text-white fa-solid fa-right-to-bracket"></i>
                         </button>
                     </form>
+                    </div>
                 @else
                     <form class="form-inline" method="POST" action="{{ route('user.login') }}">
                         @csrf

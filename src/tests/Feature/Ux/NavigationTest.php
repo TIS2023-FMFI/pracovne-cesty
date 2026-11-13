@@ -54,4 +54,28 @@ class NavigationTest extends DatabaseTestCase
 
         $this->assertStringContainsString('href="'.route('homepage', ['sort' => 'date_start']).'"', $html);
     }
+
+    public function test_the_top_bar_carries_the_main_links_of_the_secretariat(): void
+    {
+        $html = $this->actingAs(User::factory()->admin()->create())->get(route('instructions'))->getContent();
+        $bar = substr($html, strpos($html, 'header-top-panel'), 4000);
+
+        $this->assertStringContainsString('href="'.route('homepage').'"', $bar);
+        $this->assertStringContainsString('href="'.route('trip.create').'"', $bar);
+        $this->assertStringContainsString('href="'.route('homepage', ['filter' => 'unconfirmed']).'"', $bar);
+        $this->assertStringContainsString('href="'.route('homepage', ['filter' => 'unaccounted']).'"', $bar);
+        $this->assertStringContainsString('href="'.route('spp.manage').'"', $bar);
+        $this->assertStringContainsString('href="'.route('instructions').'"', $bar);
+    }
+
+    public function test_a_traveller_sees_only_the_links_meant_for_everybody(): void
+    {
+        $html = $this->actingAs(User::factory()->employee()->create())->get(route('instructions'))->getContent();
+        $bar = substr($html, strpos($html, 'header-top-panel'), 4000);
+
+        $this->assertStringContainsString('href="'.route('homepage').'"', $bar);
+        $this->assertStringContainsString('href="'.route('trip.create').'"', $bar);
+        $this->assertStringNotContainsString(route('spp.manage'), $bar);
+        $this->assertStringNotContainsString('filter=unconfirmed', $bar);
+    }
 }
