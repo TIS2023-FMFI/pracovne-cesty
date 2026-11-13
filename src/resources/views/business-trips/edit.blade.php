@@ -632,6 +632,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             @endif
 
             <div class="d-flex justify-content-end">
+                @if($isAdmin && $tripState == TripState::CONFIRMED)
+                    <x-button color="outline-dark" class="mr-2" name="file_report" value="1">Podať správu za cestujúceho</x-button>
+                @endif
                 <x-button>{{ $isAdmin ? 'Uložiť úpravy' : 'Potvrdiť údaje' }}</x-button>
             </div>
 

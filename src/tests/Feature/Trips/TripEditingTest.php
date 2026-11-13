@@ -15,6 +15,9 @@ use Tests\Support\TripForm;
  */
 class TripEditingTest extends DatabaseTestCase
 {
+    /** The second submit button of the secretariat's edit form: save and file the traveller's report. */
+    private const FILE_REPORT = 'file_report';
+
     /** The report form of a foreign trip always sends an amount in foreign currency for every expense. */
     private const EMPTY_FOREIGN_AMOUNTS = [
         'travelling_expense_foreign' => '', 'accommodation_expense_foreign' => '', 'insurance_expense_foreign' => '',
@@ -163,34 +166,101 @@ class TripEditingTest extends DatabaseTestCase
         $this->assertNull($trip->fresh()->conference_fee_id);
     }
 
-    // Known defect (#215, audit C1): once the traveller is back, the secretariat cannot save any change
-    // (e.g. corrected dates) without also writing the report's conclusion.
-    public function test_secretariat_cannot_correct_a_confirmed_trip_without_a_conclusion(): void
+    public function test_secretariat_corrects_a_confirmed_trip_before_the_report_is_written(): void
     {
         $trip = BusinessTrip::factory()->confirmed()->create();
-        $startBefore = $trip->datetime_start;
+        $earlierStart = $trip->datetime_start->copy()->subDay();
 
         $response = $this->asSecretariatEdit($trip, [
-            'datetime_start' => $trip->datetime_start->copy()->subDay()->format(TripForm::DATETIME_LOCAL_FORMAT),
+            'datetime_start' => $earlierStart->format(TripForm::DATETIME_LOCAL_FORMAT),
             'conclusion' => '',
         ]);
 
-        $response->assertSessionHasErrors('conclusion');
-        $this->assertEquals($startBefore, $trip->fresh()->datetime_start);
+        $response->assertSessionHasNoErrors();
+        $this->assertEquals($earlierStart, $trip->fresh()->datetime_start);
+        $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
+        $this->assertNull($trip->fresh()->conclusion);
     }
 
-    // Known defect (audit 9.10, task 1.3.7): the secretariat's edit saves the report but never completes a
-    // confirmed trip, so a trip on the secretariat's own account, or one reported on behalf of a traveller,
-    // stays "Potvrdená" forever.
-    public function test_secretariat_filing_the_report_saves_it_but_does_not_complete_the_trip(): void
+    public function test_the_report_of_a_completed_trip_cannot_be_emptied(): void
+    {
+        $trip = BusinessTrip::factory()->completed()->create();
+        $conclusionBefore = $trip->conclusion;
+
+        $this->asSecretariatEdit($trip, ['conclusion' => ''])->assertSessionHasErrors('conclusion');
+
+        $this->assertSame($conclusionBefore, $trip->fresh()->conclusion);
+    }
+
+    public function test_secretariat_saving_a_confirmed_trip_does_not_file_the_report(): void
     {
         $trip = BusinessTrip::factory()->confirmed()->create();
 
-        $response = $this->asSecretariatEdit($trip, ['conclusion' => 'Správa od sekretariátu.']);
+        $this->asSecretariatEdit($trip, ['conclusion' => 'Rozpracované.'])->assertRedirect(route('trip.edit', $trip));
+
+        $this->assertSame('Rozpracované.', $trip->fresh()->conclusion);
+        $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
+    }
+
+    public function test_secretariat_files_the_report_on_behalf_of_the_traveller(): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create();
+
+        $response = $this->asSecretariatEdit($trip, [
+            self::FILE_REPORT => '1', 'conclusion' => 'Správa podaná sekretariátom.', 'travelling_expense_eur' => '12.40',
+        ]);
 
         $response->assertRedirect(route('trip.edit', $trip));
-        $this->assertSame('Správa od sekretariátu.', $trip->fresh()->conclusion);
+        $trip->refresh();
+        $this->assertSame(TripState::COMPLETED, $trip->state);
+        $this->assertSame('Správa podaná sekretariátom.', $trip->conclusion);
+        $this->assertSame('12.40', $trip->travellingExpense->amount_eur);
+    }
+
+    public function test_the_secretariat_files_its_own_trip_report_and_closes_the_trip(): void
+    {
+        $secretariat = User::factory()->admin()->create();
+        $trip = BusinessTrip::factory()->for($secretariat)->confirmed()->create();
+
+        $this->actingAs($secretariat)
+            ->put(route('trip.update', $trip), $this->fullFormFor($trip, [self::FILE_REPORT => '1', 'conclusion' => 'Moja správa.']));
+        $this->actingAs($secretariat)->put(route('trip.close', $trip));
+
+        $this->assertSame(TripState::CLOSED, $trip->fresh()->state);
+    }
+
+    public function test_filing_the_report_needs_a_conclusion(): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create();
+
+        $this->asSecretariatEdit($trip, [self::FILE_REPORT => '1', 'conclusion' => ''])->assertSessionHasErrors('conclusion');
+
         $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
+    }
+
+    public static function statesWithoutAReportToFile(): array
+    {
+        return ['NEW' => [TripState::NEW], 'COMPLETED' => [TripState::COMPLETED], 'CANCELLATION_REQUEST' => [TripState::CANCELLATION_REQUEST]];
+    }
+
+    #[DataProvider('statesWithoutAReportToFile')]
+    public function test_a_report_can_be_filed_only_for_a_confirmed_trip(TripState $state): void
+    {
+        $trip = BusinessTrip::factory()->inState($state)->create();
+
+        $this->asSecretariatEdit($trip, [self::FILE_REPORT => '1', 'conclusion' => 'x'])->assertSessionHasErrors('state');
+
+        $this->assertSame($state, $trip->fresh()->state);
+    }
+
+    public function test_the_edit_form_offers_the_secretariat_to_file_the_report_of_a_confirmed_trip_only(): void
+    {
+        $secretariat = User::factory()->admin()->create();
+
+        $this->actingAs($secretariat)->get(route('trip.edit', BusinessTrip::factory()->confirmed()->create()))
+            ->assertSee('name="'.self::FILE_REPORT.'"', false);
+        $this->actingAs($secretariat)->get(route('trip.edit', BusinessTrip::factory()->completed()->create()))
+            ->assertDontSee('name="'.self::FILE_REPORT.'"', false);
     }
 
     public function test_secretariat_cannot_change_a_closed_trip(): void

@@ -42,6 +42,9 @@ use App\Mail\MailMessageTexts;
 
 class BusinessTripController extends Controller
 {
+    /** Second submit button of the secretariat's edit form: save and file the traveller's report. */
+    private const FILE_REPORT = 'file_report';
+
     private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
     private const FILE_NAME_SEPARATORS = ['/', '\\'];
     private const FILE_NAME_REPLACEMENT = '-';
@@ -355,6 +358,11 @@ class BusinessTripController extends Controller
             [$isReimbursement, $validatedReimbursementData] = self::validateReimbursementData($request);
             [$isConferenceFee, $validatedConferenceFeeData] = self::validateConferenceFeeData($request);
 
+            $filesReport = $request->boolean(self::FILE_REPORT);
+            if ($filesReport && $tripState !== TripState::CONFIRMED) {
+                throw ValidationException::withMessages(['state' => 'Správu možno podať len pri potvrdenej ceste.']);
+            }
+
             if ($tripState->hasTravellerReturned()) {
                 $validatedExpensesData = self::validateExpensesData($trip, $request);
 
@@ -362,8 +370,10 @@ class BusinessTripController extends Controller
                 $validatedMealsData = self::validateMealsData($days, $request);
                 $validatedTripData['not_reimbursed_meals'] = $validatedMealsData;
 
-                array_merge($validatedTripData, $request->validate(
-                    ['conclusion' => 'required|max:5000']));
+                // Before the report is filed the secretariat may correct the trip without one (#215)
+                if ($filesReport || $tripState !== TripState::CONFIRMED) {
+                    $request->validate(['conclusion' => 'required|string|max:5000']);
+                }
             }
 
             // Only the secretariat assigns the identifier, so it is read here and not with the common trip data
@@ -404,6 +414,10 @@ class BusinessTripController extends Controller
                 self::createOrUpdateTripContributions($validatedTripContributionsData, $trip);
 
                 $trip->user->update($validatedUserData);
+
+                if ($filesReport) {
+                    $validatedTripData['state'] = TripState::COMPLETED;
+                }
 
                 $oldCountryId = $trip->country_id;
 
@@ -1185,7 +1199,7 @@ class BusinessTripController extends Controller
             'datetime_end' => 'required|date|after:datetime_start',
             'datetime_border_crossing_start' => 'sometimes|required|date',
             'datetime_border_crossing_end' => 'sometimes|required|date',
-            'conclusion' => 'sometimes|required|string|max:5000',
+            'conclusion' => 'sometimes|nullable|string|max:5000',
         ];
 
         return $request->validate($rules);
