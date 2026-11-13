@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\TripState;
 use App\Models\BusinessTrip;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
@@ -46,8 +47,20 @@ class BusinessTripPolicy
     }
 
     /**
-     * Determine whether the user can update the model.
+     * The traveller may change the attachment until the report is filed, the secretariat until the trip is closed.
      */
+    public function replaceAttachment(User $user, BusinessTrip $businessTrip): bool
+    {
+        if ($businessTrip->state->isFinal()) {
+            return false;
+        }
+
+        return $user->hasRole('admin')
+            || ($this->view($user, $businessTrip) && in_array($businessTrip->state, [TripState::NEW, TripState::CONFIRMED], true));
+    }
+
+    /**
+     * Determine whether the user can update the model.
     public function update(User $user, BusinessTrip $businessTrip): bool
     {
         return $this->view($user, $businessTrip);

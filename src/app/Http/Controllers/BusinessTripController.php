@@ -398,7 +398,6 @@ class BusinessTripController extends Controller
         // Admin updating the trip
         if ($isAdmin) {
             $validatedUserData = self::validateUserData($request);
-            self::validateAttachment($request);
 
             $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request);
             $validatedTripContributionsData = self::validateTripContributionsData($request);
@@ -521,7 +520,6 @@ class BusinessTripController extends Controller
                 default:
                     throw ValidationException::withMessages(['state' => 'Invalid state for updating.']);
             }
-            self::validateAttachment($request);
 
             // Start DB transaction before writing
             DB::beginTransaction();
@@ -557,7 +555,6 @@ class BusinessTripController extends Controller
             }
         }
 
-        self::replaceAttachment($request, $trip);
 
         // Sending mails
         $message = MailMessageTexts::getDefaultMessageTextAdmin($trip);
@@ -591,24 +588,30 @@ class BusinessTripController extends Controller
             ->with('message', 'Údaje o ceste boli úspešne aktualizované.');
     }
 
-    private static function validateAttachment(Request $request): void
+    /**
+     * Adds or replaces the attachment of an existing trip (#205), on its own so that nothing else has to be
+     * saved or filed with it. The old file is deleted only after the trip points to the new one.
+     */
+    public static function replaceAttachment(Request $request, BusinessTrip $trip): RedirectResponse
     {
-        $request->validate(['upload_name' => self::attachmentRules()]);
-    }
-
-    /** Stores the uploaded attachment, if any, and deletes the file it replaces once the new one is safe. */
-    private static function replaceAttachment(Request $request, BusinessTrip $trip): void
-    {
-        if (!$request->hasFile('upload_name')) {
-            return;
-        }
+        $rules = array_filter(self::attachmentRules(), static fn ($rule) => $rule !== 'nullable');
+        $request->validate(['upload_name' => ['required', ...$rules]]);
 
         $previous = $trip->upload_name;
-        $trip->update(['upload_name' => Storage::disk('uploads')->putFile('', $request->file('upload_name'))]);
+        $stored = Storage::disk('uploads')->putFile('', $request->file('upload_name'));
+
+        try {
+            $trip->update(['upload_name' => $stored]);
+        } catch (Exception $e) {
+            Storage::disk('uploads')->delete($stored);
+            throw $e;
+        }
 
         if ($previous) {
             Storage::disk('uploads')->delete($previous);
         }
+
+        return redirect()->route('trip.edit', $trip)->with('message', 'Príloha bola uložená.');
     }
 
     private static function isSyncRequired(array $oldTripData, array $tripData): bool {

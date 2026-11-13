@@ -261,13 +261,17 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                         </div>
                     </div>
                 </div>
-                @if($isAdmin || $tripState == TripState::NEW || $tripState == TripState::CONFIRMED)
-                <div class="form-row">
+                @can('replaceAttachment', $trip)
+                {{-- belongs to the separate attachment form below the main form (forms cannot be nested) --}}
+                <div class="form-row align-items-end">
                     <div class="col-md-6 col-12">
-                        <x-attachment-input label="{{ $hasFile ? 'Nahradiť súbor' : 'Pridať súbor' }}"/>
+                        <x-attachment-input label="{{ $hasFile ? 'Nahradiť súbor' : 'Pridať súbor' }}" form="attachment-form"/>
+                    </div>
+                    <div class="col-md-6 col-12 form-group">
+                        <x-button color="outline-dark" form="attachment-form">Nahrať prílohu</x-button>
                     </div>
                 </div>
-                @endif
+                @endcan
             </x-content-section>
 
             @if($tripUserType->isExternal())
@@ -650,6 +654,13 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             </div>
 
         </form>
+
+        @can('replaceAttachment', $trip)
+        <form id="attachment-form" method="POST" action="{{ route('trip.attachment.replace', $trip) }}" enctype="multipart/form-data">
+            @csrf
+            @method('PUT')
+        </form>
+        @endcan
     </x-content-box>
 
     <x-content-box title="Ďalšie možnosti">
