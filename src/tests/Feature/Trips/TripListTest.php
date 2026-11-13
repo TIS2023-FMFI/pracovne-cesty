@@ -137,17 +137,17 @@ class TripListTest extends DatabaseTestCase
         return ['not a number' => ['abc'], 'unknown id' => ['999999']];
     }
 
-    // Known defect (C14): the controller falls back to the unfiltered list, but dashboard.blade.php:80 then reads
-    // ->status of the missing selected user and the page fails with HTTP 500.
     #[DataProvider('userParametersThatMatchNobody')]
-    public function test_a_user_parameter_that_matches_nobody_breaks_the_page(string $user): void
+    public function test_a_user_parameter_that_matches_nobody_lists_all_trips(string $user): void
     {
-        BusinessTrip::factory()->create();
+        $first = BusinessTrip::factory()->create();
+        $second = BusinessTrip::factory()->create();
 
         $response = $this->asSecretariat()->get(route('trip.index', ['user' => $user]));
 
-        $response->assertStatus(500);
-        $this->assertStringContainsString('"status" on null', $response->exception->getMessage());
+        $response->assertOk();
+        $listed = $response->viewData('trips')->pluck('id');
+        $this->assertTrue($listed->contains($first->id) && $listed->contains($second->id));
     }
 
     // A traveller cannot widen the list ----------------------------------------------------------
