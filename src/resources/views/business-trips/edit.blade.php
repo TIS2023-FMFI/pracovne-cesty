@@ -428,7 +428,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             $expenses['other'] = 'Iné';
 
             $mealsReimbursement = $trip->meals_reimbursement ?? true;
-            $doesNotWantMeals = old('no_meals_reimbursed', !$mealsReimbursement);
+            // A ticked checkbox is posted, an unticked one is not: after a failed submission "absent" means unticked
+            $hasOldInput = count(session()->getOldInput()) > 0;
+            $doesNotWantMeals = $hasOldInput ? old('no_meals_reimbursed') !== null : !$mealsReimbursement;
             @endphp
 
             <x-content-section
@@ -592,7 +594,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                     <input
                                         type="checkbox"
                                         name="{{ 'b'.$i }}"
-                                        x-init="$el.checked = {{$shouldCheckBreakfast}} || {{$startCheckBreakfast}}"
+                                        x-init="$el.checked = {{ $hasOldInput ? (old('b'.$i) !== null ? 'true' : 'false') : $shouldCheckBreakfast.' || '.$startCheckBreakfast }}"
                                         x-bind:checked="checkBreakfast"
                                         :class="({{ $shouldCheckBreakfast }} && {{ ($isFirstDay || $isLastDay) ? 'true' : 'false' }}) ? 'disabled-checkbox' : ''"
                                         x-bind:readonly="false">
@@ -601,7 +603,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                     <input
                                         type="checkbox"
                                         name="{{ 'l'.$i }}"
-                                        x-init="$el.checked = {{$shouldCheckLunch}} || {{$startCheckLunch}}"
+                                        x-init="$el.checked = {{ $hasOldInput ? (old('l'.$i) !== null ? 'true' : 'false') : $shouldCheckLunch.' || '.$startCheckLunch }}"
                                         x-bind:checked="checkLunch"
                                         :class="({{ $shouldCheckLunch }} && {{ ($isFirstDay || $isLastDay) ? 'true' : 'false' }}) ? 'disabled-checkbox' : ''"
                                         x-bind:readonly="false">
@@ -610,7 +612,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                     <input
                                         type="checkbox"
                                         name="{{ 'd'.$i }}"
-                                        x-init="$el.checked = {{$shouldCheckDinner}} || {{$startCheckDinner}}"
+                                        x-init="$el.checked = {{ $hasOldInput ? (old('d'.$i) !== null ? 'true' : 'false') : $shouldCheckDinner.' || '.$startCheckDinner }}"
                                         x-bind:checked="checkDinner"
                                         :class="({{ $shouldCheckDinner }} && {{ ($isFirstDay || $isLastDay) ? 'true' : 'false' }}) ? 'disabled-checkbox' : ''"
                                         x-bind:readonly="false">

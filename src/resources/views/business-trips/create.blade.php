@@ -86,7 +86,7 @@
                         <x-simple-input name="iban" label="Číslo účtu" :value="$user->iban ?? ''"/>
                     </div>
                     <div class="mr-2 ml-2 mt-5">
-                        <input type = 'checkbox' name='storeIban'> Uložiť číslo účtu?
+                        <input type = 'checkbox' name='storeIban' @checked(old('storeIban'))> Uložiť číslo účtu?
                     </div>
                 </div>
             </x-content-section>
@@ -166,10 +166,13 @@
                     </x-slot:description>
 
                     @foreach($contributions as $id => $name)
-                        <div x-data="{ contributionDetail: { checked: false, value: '' } }" class="input-group mb-3">
+                        @php
+                            $oldContributionDetail = addslashes(old('contribution_'.$id.'_detail', ''));
+                        @endphp
+                        <div x-data="{ contributionDetail: { checked: {{ old('contribution_'.$id) ? 'true' : 'false' }}, value: '{{ $oldContributionDetail }}' } }" class="input-group mb-3">
                             <div class="input-group-prepend">
                                 <div class="input-group-text">
-                                    <input type="checkbox" name="contribution_{{ $id }}" x-model="contributionDetail.checked" x-on:change="if (!contributionDetail.checked) { contributionDetail.value = '' }">
+                                    <input type="checkbox" name="contribution_{{ $id }}" @checked(old('contribution_'.$id)) x-model="contributionDetail.checked" x-on:change="if (!contributionDetail.checked) { contributionDetail.value = '' }">
                                 </div>
                                 <span class="input-group-text">{{ $name }}</span>
                             </div>
