@@ -6,6 +6,7 @@ use App\Models\BusinessTrip;
 use App\Models\Contribution;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Js;
 use Tests\DatabaseTestCase;
 
 /**
@@ -25,13 +26,13 @@ class RestoreAfterErrorTest extends DatabaseTestCase
         $key = 'contribution_'.$contribution->id;
 
         $this->createFormWithOldInput(User::factory()->extern()->create(), [$key => 'on', $key.'_detail' => 'Prednáška'])
-            ->assertSee("{ checked: true, value: 'Prednáška' }", false);
+            ->assertSee('{ checked: true, value: '.\Illuminate\Support\Js::from('Prednáška')->toHtml().' }', false);
     }
 
     public function test_untouched_contributions_stay_unticked(): void
     {
         $this->createFormWithOldInput(User::factory()->extern()->create(), ['place' => 'Košice'])
-            ->assertSee("{ checked: false, value: '' }", false);
+            ->assertSee('{ checked: false, value: '.\Illuminate\Support\Js::from('')->toHtml().' }', false);
     }
 
     public function test_the_conference_fee_section_comes_back_expanded_and_filled(): void
@@ -66,7 +67,8 @@ class RestoreAfterErrorTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->confirmed()
             ->between(Carbon::parse('2026-03-10 08:00'), Carbon::parse('2026-03-12 18:00'))->create();
 
-        return $this->actingAs($trip->user)->withSession(['_old_input' => $oldInput])->get(route('trip.edit', $trip));
+        // trip_form marks old input as coming from the trip's main form (not the note form etc.)
+        return $this->actingAs($trip->user)->withSession(['_old_input' => ['trip_form' => '1'] + $oldInput])->get(route('trip.edit', $trip));
     }
 
     private function assertMealChecked(string $html, string $name, string $state): void
@@ -94,7 +96,32 @@ class RestoreAfterErrorTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->confirmed()->create();
         $trip->forceFill(['meals_reimbursement' => false])->save();
 
-        $this->actingAs($trip->user)->withSession(['_old_input' => ['conclusion' => 'x']])->get(route('trip.edit', $trip))
+        $this->actingAs($trip->user)->withSession(['_old_input' => ['trip_form' => '1', 'conclusion' => 'x']])->get(route('trip.edit', $trip))
             ->assertSee('mealsTableHide: false', false);
+    }
+
+    public function test_a_failed_note_on_the_same_page_leaves_the_stored_meals_ticked(): void
+    {
+        $trip = BusinessTrip::factory()->completed()->create();
+        $trip->forceFill(['not_reimbursed_meals' => '100000000'])->save();
+
+        $page = $this->actingAs($trip->user)->from(route('trip.edit', $trip))->followingRedirects()
+            ->put(route('trip.add-comment', $trip), ['note' => '']);
+
+        // the note form failed; the meals shown are still the stored ones, not "all unticked"
+        $page->assertSee('name="b0"', false);
+        $this->assertMatchesRegularExpression('/name="b0"\s+x-init="\$el\.checked = (true|false) \|\| true"/', $page->getContent());
+    }
+
+    public function test_a_contribution_detail_with_quotes_and_line_breaks_comes_back_intact(): void
+    {
+        $traveller = User::factory()->extern()->create();
+        $id = Contribution::firstOrFail()->id;
+
+        $response = $this->actingAs($traveller)->withSession(['_old_input' => [
+            'contribution_'.$id => 'on', 'contribution_'.$id.'_detail' => "Článok \"Cesty\" a 'iné'\nriadok",
+        ]])->get(route('trip.create'));
+
+        $response->assertSee(Js::from("Článok \"Cesty\" a 'iné'\nriadok")->toHtml(), false);
     }
 }

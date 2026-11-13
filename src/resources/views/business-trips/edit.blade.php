@@ -91,6 +91,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         <form method="POST" action="{{ route('trip.update', ['trip' => $trip->id]) }}" enctype="multipart/form-data">
             @csrf
             @method('PUT')
+            <input type="hidden" name="trip_form" value="1">
             {{-- Enter in a field submits with the first button of the form: make that a plain save --}}
             <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
             @error('state')
@@ -429,7 +430,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             $mealsReimbursement = $trip->meals_reimbursement ?? true;
             // A ticked checkbox is posted, an unticked one is not: after a failed submission "absent" means unticked
-            $hasOldInput = count(session()->getOldInput()) > 0;
+            // Only a failed submission of THIS form restores the ticks; the note, confirmation and cancellation
+            // forms on the same page flash their own old input, which must not untick the stored meals.
+            $hasOldInput = old('trip_form') !== null;
             $doesNotWantMeals = $hasOldInput ? old('no_meals_reimbursed') !== null : !$mealsReimbursement;
             @endphp
 

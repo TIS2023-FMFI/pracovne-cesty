@@ -167,9 +167,9 @@
 
                     @foreach($contributions as $id => $name)
                         @php
-                            $oldContributionDetail = addslashes(old('contribution_'.$id.'_detail', ''));
+                            $oldContributionDetail = old('contribution_'.$id.'_detail', '');
                         @endphp
-                        <div x-data="{ contributionDetail: { checked: {{ old('contribution_'.$id) ? 'true' : 'false' }}, value: '{{ $oldContributionDetail }}' } }" class="input-group mb-3">
+                        <div x-data="{ contributionDetail: { checked: {{ old('contribution_'.$id) ? 'true' : 'false' }}, value: {{ \Illuminate\Support\Js::from($oldContributionDetail) }} } }" class="input-group mb-3">
                             <div class="input-group-prepend">
                                 <div class="input-group-text">
                                     <input type="checkbox" name="contribution_{{ $id }}" @checked(old('contribution_'.$id)) x-model="contributionDetail.checked" x-on:change="if (!contributionDetail.checked) { contributionDetail.value = '' }">
