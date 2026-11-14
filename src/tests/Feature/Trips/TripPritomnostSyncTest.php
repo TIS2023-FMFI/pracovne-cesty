@@ -101,6 +101,18 @@ class TripPritomnostSyncTest extends DatabaseTestCase
         Mail::assertNotSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($defaultApprover->email));
     }
 
+    public function test_an_empty_setting_keeps_the_production_approver(): void
+    {
+        putenv('CESTY_ABSENCE_APPROVER_PERSONAL_ID=');
+        try {
+            $configured = (require config_path('cesty.php'))['absence_approver_personal_id'];
+        } finally {
+            putenv('CESTY_ABSENCE_APPROVER_PERSONAL_ID');
+        }
+
+        $this->assertSame(self::ABSENCE_APPROVER_PERSONAL_ID, $configured);
+    }
+
     public function test_trip_of_somebody_unknown_to_pritomnost_writes_nothing_there(): void
     {
         $trip = BusinessTrip::factory()->create();

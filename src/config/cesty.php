@@ -14,6 +14,7 @@ return [
     | there; Pritomnost keeps the same value in $request_validators of its include/config.php. They get the e-mail
     | asking to approve the absences a confirmed trip writes. Default = the value used on the production server.
     */
-    'absence_approver_personal_id' => (string) env('CESTY_ABSENCE_APPROVER_PERSONAL_ID', '10700490'),
+    // An empty value would match nobody and silently stop the approval e-mails, so it means the default too.
+    'absence_approver_personal_id' => (string) (env('CESTY_ABSENCE_APPROVER_PERSONAL_ID') ?: '10700490'),
 
 ];
