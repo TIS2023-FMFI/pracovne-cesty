@@ -12,7 +12,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 # System tools, Node (for Vite), pdflatex (laratex PDF export) and pdftk.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        git unzip zip curl ca-certificates gosu default-mysql-client \
+        git unzip zip curl ca-certificates gosu default-mysql-client rsync \
         libzip-dev libicu-dev libpng-dev libonig-dev \
         nodejs npm \
         texlive-latex-base texlive-latex-recommended texlive-latex-extra \
