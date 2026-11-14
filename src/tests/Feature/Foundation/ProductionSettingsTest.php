@@ -24,7 +24,8 @@ class ProductionSettingsTest extends TestCase
 
     public function test_only_the_proxy_on_the_same_machine_is_believed(): void
     {
-        $this->assertSame(['127.0.0.1'], $this->defaultOf('cesty', 'trusted_proxies', 'CESTY_TRUSTED_PROXIES'));
+        // Apache reaches http://localhost:8097 over IPv4 or IPv6, depending on how localhost resolves.
+        $this->assertSame(['127.0.0.1', '::1'], $this->defaultOf('cesty', 'trusted_proxies', 'CESTY_TRUSTED_PROXIES'));
     }
 
     public function test_listed_proxies_may_have_spaces_and_a_stray_comma(): void

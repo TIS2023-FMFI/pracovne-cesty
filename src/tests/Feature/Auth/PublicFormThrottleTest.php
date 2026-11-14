@@ -55,6 +55,19 @@ class PublicFormThrottleTest extends DatabaseTestCase
         $this->assertNotThrottled($this->viaTheProxyFrom('198.51.100.2')->post(route('password.email'), []));
     }
 
+    public function test_visitors_are_told_apart_also_when_the_proxy_connects_over_ipv6(): void
+    {
+        for ($i = 0; $i < self::SUBMISSIONS_PER_MINUTE; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '::1'])->withHeader('X-Forwarded-For', '198.51.100.1')
+                ->post(route('password.email'), []);
+        }
+
+        $this->assertNotThrottled(
+            $this->withServerVariables(['REMOTE_ADDR' => '::1'])->withHeader('X-Forwarded-For', '198.51.100.2')
+                ->post(route('password.email'), [])
+        );
+    }
+
     public function test_a_visitor_coming_round_the_proxy_cannot_pick_their_address(): void
     {
         for ($i = 0; $i < self::SUBMISSIONS_PER_MINUTE; $i++) {
