@@ -12,7 +12,6 @@ class PritomnostUser extends Model
 {
     use HasFactory;
 
-    private const REQUEST_VALIDATOR_ID = 822;   # Udaj z PritomnostNaPracovisku/Aplikácia/include/config.php
     protected $connection = 'dochadzka';
     protected $table = 'users';
 
@@ -51,6 +50,6 @@ class PritomnostUser extends Model
     }
 
     public static function getRequestValidators() {
-        return self::where('personal_id', self::REQUEST_VALIDATOR_ID)->get();
+        return self::where('personal_id', config('cesty.absence_approver_personal_id'))->get();
     }
 }
