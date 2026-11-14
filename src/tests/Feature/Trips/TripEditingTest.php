@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Trips;
 
+use App\Enums\PritomnostUserStatus;
 use App\Enums\TripState;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostUser;
@@ -352,6 +353,45 @@ class TripEditingTest extends DatabaseTestCase
         $response->assertSessionHasNoErrors();
         $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
         $this->assertSame(90012345, $student->fresh()->personal_id_dochadzka);
+    }
+
+    public function test_confirming_shows_whom_the_attendance_number_belongs_to(): void
+    {
+        $student = User::factory()->phdStudent()->create();
+        $trip = BusinessTrip::factory()->for($student)->create();
+        PritomnostUser::factory()->create(['personal_id' => '90012345', 'name' => 'Ján', 'surname' => 'Novák']);
+
+        $response = $this->actingAs(User::factory()->admin()->create())
+            ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '90012345']);
+
+        $response->assertSessionHas('warning', 'Osobné číslo 90012345 patrí v Dochádzke osobe Ján Novák.');
+    }
+
+    public function test_confirming_with_the_number_of_a_disabled_attendance_account_warns(): void
+    {
+        $student = User::factory()->phdStudent()->create();
+        $trip = BusinessTrip::factory()->for($student)->create();
+        PritomnostUser::factory()->create([
+            'personal_id' => '90012345', 'name' => 'Ján', 'surname' => 'Novák', 'status' => PritomnostUserStatus::DISABLED,
+        ]);
+
+        $response = $this->actingAs(User::factory()->admin()->create())
+            ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '90012345']);
+
+        $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
+        $response->assertSessionHas('warning', 'Osobné číslo 90012345 patrí v Dochádzke osobe Ján Novák.'
+            .' Pozor: tento účet je v Dochádzke vypnutý, neprítomnosť sa vo výkaze stravného neprejaví.');
+    }
+
+    public function test_confirming_the_trip_of_an_employee_names_nobody(): void
+    {
+        $trip = BusinessTrip::factory()->for(User::factory()->employee()->create())->create();
+
+        $response = $this->actingAs(User::factory()->admin()->create())
+            ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042']);
+
+        $response->assertSessionMissing('warning');
+        $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
     }
 
     public function test_an_attendance_number_unknown_to_pritomnost_is_refused(): void
