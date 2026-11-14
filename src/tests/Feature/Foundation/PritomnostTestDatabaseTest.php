@@ -6,6 +6,7 @@ use App\Enums\PritomnostUserStatus;
 use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use Tests\DatabaseTestCase;
@@ -68,5 +69,28 @@ class PritomnostTestDatabaseTest extends DatabaseTestCase
 
         $this->assertSame($user->personal_id, $pritomnostUser->personal_id);
         $this->assertTrue($user->pritomnostUser->is($pritomnostUser));
+    }
+
+    public function test_like_production_pritomnost_keeps_one_absence_per_person_and_day(): void
+    {
+        $pritomnostUser = PritomnostUser::factory()->create();
+        PritomnostAbsence::create($this->absenceOf($pritomnostUser, 'Dovolenka'));
+
+        $this->expectException(UniqueConstraintViolationException::class);
+
+        PritomnostAbsence::create($this->absenceOf($pritomnostUser, 'Tuzemská pracovná cesta Trnava'));
+    }
+
+    /** @return array<string, mixed> */
+    private function absenceOf(PritomnostUser $pritomnostUser, string $description): array
+    {
+        return [
+            'user_id' => $pritomnostUser->id,
+            'date_time' => '2026-03-10',
+            'from_time' => '08:00:00',
+            'to_time' => '18:00:00',
+            'description' => $description,
+            'type' => 2,
+        ];
     }
 }

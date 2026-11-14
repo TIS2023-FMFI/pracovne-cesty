@@ -341,10 +341,15 @@ class TripEditingTest extends DatabaseTestCase
 
     public function test_confirming_the_trip_of_a_phd_student_stores_the_attendance_number(): void
     {
-        $this->markTestIncomplete(
-            'users.personal_id_dochadzka exists in production but in no migration (task 0.4), '
-            .'so this cannot run on a database built from the migrations.'
-        );
+        $student = User::factory()->phdStudent()->create();
+        $trip = BusinessTrip::factory()->for($student)->create();
+
+        $response = $this->actingAs(User::factory()->admin()->create())
+            ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '90012345']);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
+        $this->assertSame(90012345, $student->fresh()->personal_id_dochadzka);
     }
 
     // --------------------------------------------------------------------------------------------
