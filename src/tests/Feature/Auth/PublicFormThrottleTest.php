@@ -46,6 +46,38 @@ class PublicFormThrottleTest extends DatabaseTestCase
         $this->assertNotThrottled($this->post(route($routeName), []));
     }
 
+    public function test_visitors_behind_the_proxy_on_the_same_server_are_told_apart(): void
+    {
+        for ($i = 0; $i < self::SUBMISSIONS_PER_MINUTE; $i++) {
+            $this->viaTheProxyFrom('198.51.100.1')->post(route('password.email'), []);
+        }
+
+        $this->assertNotThrottled($this->viaTheProxyFrom('198.51.100.2')->post(route('password.email'), []));
+    }
+
+    public function test_a_visitor_coming_round_the_proxy_cannot_pick_their_address(): void
+    {
+        for ($i = 0; $i < self::SUBMISSIONS_PER_MINUTE; $i++) {
+            $this->directlyFrom('203.0.113.9', claimingToBe: "198.51.100.{$i}")->post(route('password.email'), []);
+        }
+
+        $this->directlyFrom('203.0.113.9', claimingToBe: '198.51.100.99')
+            ->post(route('password.email'), [])
+            ->assertTooManyRequests();
+    }
+
+    /** The public address /cesty is Apache on the same machine, forwarding to the application on localhost. */
+    private function viaTheProxyFrom(string $visitor): static
+    {
+        return $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->withHeader('X-Forwarded-For', $visitor);
+    }
+
+    /** The application's own port is reachable from outside too (question O43). */
+    private function directlyFrom(string $address, string $claimingToBe): static
+    {
+        return $this->withServerVariables(['REMOTE_ADDR' => $address])->withHeader('X-Forwarded-For', $claimingToBe);
+    }
+
     private function assertNotThrottled(TestResponse $response): void
     {
         $this->assertNotSame(Response::HTTP_TOO_MANY_REQUESTS, $response->getStatusCode());

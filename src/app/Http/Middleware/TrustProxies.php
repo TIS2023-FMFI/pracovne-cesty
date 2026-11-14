@@ -8,11 +8,13 @@ use Illuminate\Http\Request;
 class TrustProxies extends Middleware
 {
     /**
-     * The trusted proxies for this application.
-     *
-     * @var array<int, string>|string|null
+     * The trusted proxies: see config('cesty.trusted_proxies'). Only a request coming from one of them
+     * may tell the address of the visitor in X-Forwarded-For.
      */
-    protected $proxies;
+    protected function proxies(): array
+    {
+        return config('cesty.trusted_proxies');
+    }
 
     /**
      * The headers that should be used to detect proxies.
