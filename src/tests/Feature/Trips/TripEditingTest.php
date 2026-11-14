@@ -4,6 +4,7 @@ namespace Tests\Feature\Trips;
 
 use App\Enums\TripState;
 use App\Models\BusinessTrip;
+use App\Models\PritomnostUser;
 use App\Models\User;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -343,6 +344,7 @@ class TripEditingTest extends DatabaseTestCase
     {
         $student = User::factory()->phdStudent()->create();
         $trip = BusinessTrip::factory()->for($student)->create();
+        PritomnostUser::factory()->create(['personal_id' => '90012345']);
 
         $response = $this->actingAs(User::factory()->admin()->create())
             ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '90012345']);
@@ -350,6 +352,19 @@ class TripEditingTest extends DatabaseTestCase
         $response->assertSessionHasNoErrors();
         $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
         $this->assertSame(90012345, $student->fresh()->personal_id_dochadzka);
+    }
+
+    public function test_an_attendance_number_unknown_to_pritomnost_is_refused(): void
+    {
+        $student = User::factory()->phdStudent()->create();
+        $trip = BusinessTrip::factory()->for($student)->create();
+
+        $response = $this->actingAs(User::factory()->admin()->create())
+            ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '90012345']);
+
+        $response->assertSessionHasErrors(['dochadzka_id' => 'Osobné číslo 90012345 v Dochádzke neexistuje.']);
+        $this->assertSame(TripState::NEW, $trip->fresh()->state);
+        $this->assertNull($student->fresh()->personal_id_dochadzka);
     }
 
     // --------------------------------------------------------------------------------------------

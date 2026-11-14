@@ -29,6 +29,7 @@ use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -744,16 +745,19 @@ class BusinessTripController extends Controller
         // Get the authenticated user's ID
         $targetUser = $trip->user;
 
-        // Check if dochadzka_id is required
+        // Travellers outside the staff are linked to Pritomnost by a number the secretariat types in;
+        // a number Pritomnost does not know would leave their absences unwritten.
         $rule = '';
         if($targetUser->user_type != UserType::EMPLOYEE){
-            $rule ='required|int';
+            $rule = ['required', 'int', Rule::exists(PritomnostUser::class, 'personal_id')];
         }
 
         // Validate the sofia_id
         $validatedData = $request->validate([
             'sofia_id' => 'required|string|max:40',
             'dochadzka_id' => $rule,
+        ], [
+            'dochadzka_id.exists' => 'Osobné číslo :input v Dochádzke neexistuje.',
         ]);
 
         // Check if the sofia_id is a duplicate
