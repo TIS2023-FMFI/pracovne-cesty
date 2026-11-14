@@ -750,7 +750,8 @@ class BusinessTripController extends Controller
         // a number Pritomnost does not know would leave their absences unwritten.
         $rule = '';
         if($targetUser->user_type != UserType::EMPLOYEE){
-            $rule = ['required', 'int', Rule::exists(PritomnostUser::class, 'personal_id')];
+            // Optional: externists and many students are not in Pritomnost at all (until stage 2 pairs accounts).
+            $rule = ['nullable', 'int', Rule::exists(PritomnostUser::class, 'personal_id')];
         }
 
         // Validate the sofia_id
@@ -781,7 +782,9 @@ class BusinessTripController extends Controller
             $targetUser->update([
                 'personal_id_dochadzka' => $validatedData['dochadzka_id']
             ]);
-            $attendanceAccountNote = ['warning' => self::whoHasAttendanceNumber($validatedData['dochadzka_id'])];
+            $attendanceAccountNote = ['warning' => $validatedData['dochadzka_id'] === null
+                ? 'Cestujúci nie je prepojený s Dochádzkou, neprítomnosť počas cesty sa do nej nezapíše.'
+                : self::whoHasAttendanceNumber($validatedData['dochadzka_id'])];
         }
 
         $recipient = $trip->user->email;

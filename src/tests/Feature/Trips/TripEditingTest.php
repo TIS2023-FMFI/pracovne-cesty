@@ -5,6 +5,7 @@ namespace Tests\Feature\Trips;
 use App\Enums\PritomnostUserStatus;
 use App\Enums\TripState;
 use App\Models\BusinessTrip;
+use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
 use App\Models\User;
 use Illuminate\Testing\TestResponse;
@@ -329,16 +330,20 @@ class TripEditingTest extends DatabaseTestCase
 
     // Confirmation of travellers outside the staff -----------------------------------------------
 
-    public function test_confirming_the_trip_of_a_phd_student_asks_for_the_attendance_number(): void
+    public function test_a_traveller_outside_pritomnost_is_confirmed_without_an_attendance_number(): void
     {
-        $student = User::factory()->phdStudent()->create();
-        $trip = BusinessTrip::factory()->for($student)->create();
+        $extern = User::factory()->extern()->create(['personal_id_dochadzka' => 4711]);
+        $trip = BusinessTrip::factory()->for($extern)->create();
 
         $response = $this->actingAs(User::factory()->admin()->create())
-            ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042']);
+            ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '']);
 
-        $response->assertSessionHasErrors('dochadzka_id');
-        $this->assertSame(TripState::NEW, $trip->fresh()->state);
+        $response->assertSessionHasNoErrors();
+        $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
+        $this->assertNull($extern->fresh()->personal_id_dochadzka);
+        $response->assertSessionHas('warning',
+            'Cestujúci nie je prepojený s Dochádzkou, neprítomnosť počas cesty sa do nej nezapíše.');
+        $this->assertSame(0, PritomnostAbsence::count());
     }
 
     public function test_confirming_the_trip_of_a_phd_student_stores_the_attendance_number(): void
