@@ -51,19 +51,70 @@ class InvitationTest extends DatabaseTestCase
         );
     }
 
-    public function test_an_address_that_already_has_an_account_or_an_invitation_is_not_invited_again(): void
+    public function test_an_address_with_an_active_account_is_not_invited_and_the_secretariat_is_warned(): void
     {
         User::factory()->extern()->create(['email' => 'registered@example.com']);
-        InvitationLink::factory()->pending()->create(['email' => 'invited@example.com']);
 
-        $response = $this->asSecretariat()->post(route('user.invite'), [
-            'email' => 'registered@example.com;invited@example.com;new@example.com',
-        ]);
+        $response = $this->asSecretariat()->post(route('user.invite'), ['email' => 'registered@example.com;new@example.com']);
 
-        $this->assertSame(['invited@example.com', 'new@example.com'], InvitationLink::orderBy('email')->pluck('email')->all());
+        $this->assertSame(['new@example.com'], InvitationLink::pluck('email')->all());
         Mail::assertSent(SimpleMail::class, 1);
-        $response->assertSessionHas('message', fn (string $message) => str_contains($message, 'registered@example.com')
-            && str_contains($message, 'invited@example.com'));
+        $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'už majú účet')
+            && str_contains($warning, 'registered@example.com'));
+    }
+
+    // Production 16. 11. 2026: the address typed with capitals slipped past the check and the insert crashed (500).
+    public function test_an_address_differing_only_in_letter_case_is_recognised_as_the_same_person(): void
+    {
+        User::factory()->extern()->create(['email' => 'jana.novak@example.com']);
+        InvitationLink::factory()->used()->create(['email' => 'jana.novak@example.com']);
+
+        $response = $this->asSecretariat()->post(route('user.invite'), ['email' => 'Jana.Novak@example.com']);
+
+        $response->assertRedirect();
+        $this->assertSame(1, InvitationLink::count());
+        Mail::assertNothingSent();
+        $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'Jana.Novak@example.com'));
+    }
+
+    public function test_a_deactivated_account_is_not_invited_and_the_warning_says_to_activate_it(): void
+    {
+        User::factory()->extern()->inactive()->create(['email' => 'former@example.com']);
+
+        $response = $this->asSecretariat()->post(route('user.invite'), ['email' => 'former@example.com']);
+
+        $this->assertSame(0, InvitationLink::count());
+        Mail::assertNothingSent();
+        $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'deaktivovaný')
+            && str_contains($warning, 'Neaktívni používatelia')
+            && str_contains($warning, 'former@example.com'));
+    }
+
+    public function test_an_earlier_invitation_without_an_account_is_renewed_and_sent_again(): void
+    {
+        $this->freezeTime();
+        $expired = InvitationLink::factory()->expired()->create(['email' => 'late@example.com']);
+
+        $response = $this->asSecretariat()->post(route('user.invite'), ['email' => 'Late@example.com']);
+
+        $renewed = InvitationLink::sole();
+        $this->assertSame($expired->id, $renewed->id);
+        $this->assertNotSame($expired->token, $renewed->token);
+        $this->assertFalse($renewed->used);
+        $this->assertSame(now()->addDays(self::DAYS_AN_INVITATION_IS_VALID)->toDateTimeString(), $renewed->expires_at->toDateTimeString());
+        Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo('late@example.com')
+            && str_contains($mail->messageText, $renewed->token));
+        $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'starý odkaz už neplatí')
+            && str_contains($warning, 'late@example.com'));
+    }
+
+    public function test_the_same_address_typed_twice_is_invited_once(): void
+    {
+        $response = $this->asSecretariat()->post(route('user.invite'), ['email' => 'jana@example.com; JANA@example.com']);
+
+        $response->assertRedirect();
+        $this->assertSame(['jana@example.com'], InvitationLink::pluck('email')->all());
+        Mail::assertSent(SimpleMail::class, 1);
     }
 
     public function test_a_malformed_address_is_reported_and_skipped(): void
@@ -71,7 +122,7 @@ class InvitationTest extends DatabaseTestCase
         $response = $this->asSecretariat()->post(route('user.invite'), ['email' => 'not-an-address;ok@example.com']);
 
         $this->assertSame(['ok@example.com'], InvitationLink::pluck('email')->all());
-        $response->assertSessionHas('message', fn (string $message) => str_contains($message, 'not-an-address'));
+        $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'not-an-address'));
     }
 
     // Note (K3): the controller also rewrites the hard-coded address http://localhost:8097 to the production URL;
