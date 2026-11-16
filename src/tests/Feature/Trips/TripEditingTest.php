@@ -120,6 +120,18 @@ class TripEditingTest extends DatabaseTestCase
         $this->assertFalse($trip->fresh()->meals_reimbursement);
     }
 
+    public function test_editing_cannot_stretch_a_trip_over_more_than_a_year(): void
+    {
+        $trip = BusinessTrip::factory()->create();
+
+        $response = $this->actingAs($trip->user)->put(route('trip.update', $trip), $this->fullFormFor($trip, [
+            'datetime_start' => '0206-11-30T07:00',
+        ]));
+
+        $response->assertSessionHasErrors('datetime_end');
+        $this->assertNotSame(206, $trip->fresh()->datetime_start->year);
+    }
+
     // Secretariat --------------------------------------------------------------------------------
 
     public function test_secretariat_edits_a_new_trip_and_the_travellers_profile_not_its_own(): void
@@ -136,6 +148,18 @@ class TripEditingTest extends DatabaseTestCase
         $this->assertSame('KI', $trip->user->fresh()->department);
         $this->assertSame('KAI', $secretariat->fresh()->department);
         $this->assertSame(TripState::NEW, $trip->fresh()->state);
+    }
+
+    // The window for the start of a trip guards only new trips: old ones stay editable.
+    public function test_secretariat_still_edits_a_trip_from_years_ago(): void
+    {
+        $start = now()->subYears(2)->setTime(8, 0);
+        $trip = BusinessTrip::factory()->create(['datetime_start' => $start, 'datetime_end' => $start->copy()->addDays(2)]);
+
+        $response = $this->asSecretariatEdit($trip, ['place' => 'Žilina']);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertSame('Žilina', $trip->fresh()->place);
     }
 
     public function test_secretariat_corrects_the_expenses_of_a_completed_trip(): void

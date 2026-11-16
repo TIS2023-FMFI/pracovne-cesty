@@ -12,6 +12,7 @@ use App\Enums\UserType;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Rules\AllowedAttachment;
+use App\Rules\LastsAtMostAYear;
 use App\Support\PrintableText;
 use App\Support\SlovakDate;
 use App\ValueObjects\MealDeductions;
@@ -63,6 +64,13 @@ class BusinessTripController extends Controller
 
     /** Fields the new-trip form enters as a separate date and time (#208). */
     private const DATE_TIME_FIELDS = ['datetime_start', 'datetime_end'];
+
+    /** How far back and ahead a NEW trip may start; a start outside is taken for a mistyped year. */
+    private const NEW_TRIP_START_YEARS_BACK = 1;
+
+    private const NEW_TRIP_START_YEARS_AHEAD = 2;
+
+    private const MISTYPED_START_YEAR = 'Skontrolujte rok začiatku cesty.';
 
     /** Checkbox names of the meals in the report form, per Meal case; the day index follows (b0, l0, d0, b1, ...). */
     private const MEAL_CHECKBOX_PREFIXES = ['b', 'l', 'd'];
@@ -210,6 +218,7 @@ class BusinessTripController extends Controller
         Gate::authorize('createFor', [BusinessTrip::class, $targetUser]);
 
         // Validate all necessary data
+        self::validateNewTripStart($request);
         $validatedUserData = self::validateUserData($request);
         $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request);
         $validatedTripData = array_merge($validatedTripData,
@@ -1342,6 +1351,24 @@ class BusinessTripController extends Controller
     }
 
     /**
+     * A new trip starts at most a year back and two years ahead: a start outside is a mistyped year
+     * (production 16. 11. 2026: 0206 instead of 2026). Existing trips are not held to this, so old ones stay editable.
+     */
+    private static function validateNewTripStart(Request $request): void
+    {
+        $request->validate([
+            'datetime_start' => [
+                'date',
+                'after_or_equal:' . now()->subYears(self::NEW_TRIP_START_YEARS_BACK)->toDateTimeString(),
+                'before_or_equal:' . now()->addYears(self::NEW_TRIP_START_YEARS_AHEAD)->toDateTimeString(),
+            ],
+        ], [
+            'datetime_start.after_or_equal' => self::MISTYPED_START_YEAR,
+            'datetime_start.before_or_equal' => self::MISTYPED_START_YEAR,
+        ]);
+    }
+
+    /**
      * @param Request $request
      * @return array
      * @throws Exception
@@ -1359,7 +1386,7 @@ class BusinessTripController extends Controller
             'place_start' => 'required|string|max:200',
             'place_end' => 'required|string|max:200',
             'datetime_start' => 'required|date',
-            'datetime_end' => 'required|date|after:datetime_start',
+            'datetime_end' => ['required', 'date', 'after:datetime_start', new LastsAtMostAYear('datetime_start')],
             // #203: leave, cross the border, cross back, return - in this order
             'datetime_border_crossing_start' => 'sometimes|required|date|after_or_equal:datetime_start|before_or_equal:datetime_end',
             'datetime_border_crossing_end' => 'sometimes|required|date|after_or_equal:datetime_border_crossing_start|before_or_equal:datetime_end',

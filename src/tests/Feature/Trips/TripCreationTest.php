@@ -62,6 +62,56 @@ class TripCreationTest extends DatabaseTestCase
         $this->assertSame(['Jana', 'KI', 'Mlynská dolina 1'], [$traveller->first_name, $traveller->department, $traveller->address]);
     }
 
+    // Production 16. 11. 2026: a start typed as 0206-11-30 made a trip of 1800 years whose page could not be shown.
+    public function test_a_start_with_a_mistyped_year_is_refused(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $response = $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'datetime_start' => '0206-11-30T07:00',
+            'datetime_end' => '2026-12-04T23:59',
+        ]));
+
+        $response->assertSessionHasErrors(['datetime_start' => 'Skontrolujte rok začiatku cesty.']);
+        $this->assertSame(0, BusinessTrip::count());
+    }
+
+    public function test_a_new_trip_may_start_up_to_a_year_back_and_up_to_two_years_ahead(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $tooEarly = now()->subYear()->subDay();
+        $tooLate = now()->addYears(2)->addDay();
+
+        foreach ([$tooEarly, $tooLate] as $start) {
+            $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+                'datetime_start' => $start->format(TripForm::DATETIME_LOCAL_FORMAT),
+                'datetime_end' => $start->copy()->addDays(2)->format(TripForm::DATETIME_LOCAL_FORMAT),
+            ]))->assertSessionHasErrors('datetime_start');
+        }
+        $this->assertSame(0, BusinessTrip::count());
+
+        $lastYear = now()->subYear()->addDay();
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'datetime_start' => $lastYear->format(TripForm::DATETIME_LOCAL_FORMAT),
+            'datetime_end' => $lastYear->copy()->addDays(2)->format(TripForm::DATETIME_LOCAL_FORMAT),
+        ]))->assertSessionHasNoErrors();
+        $this->assertSame(1, BusinessTrip::count());
+    }
+
+    public function test_a_trip_longer_than_a_year_is_refused(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $start = now()->addMonth()->setTime(8, 0);
+
+        $response = $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'datetime_start' => $start->format(TripForm::DATETIME_LOCAL_FORMAT),
+            'datetime_end' => $start->copy()->addYear()->addDay()->format(TripForm::DATETIME_LOCAL_FORMAT),
+        ]));
+
+        $response->assertSessionHasErrors(['datetime_end' => 'Cesta môže trvať najviac jeden rok. Skontrolujte rok začiatku a konca.']);
+        $this->assertSame(0, BusinessTrip::count());
+    }
+
     public function test_the_same_trip_cannot_be_submitted_twice(): void
     {
         $traveller = User::factory()->employee()->create();
