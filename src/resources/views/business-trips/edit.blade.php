@@ -229,6 +229,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                         <x-simple-input name="place" label="Miesto" :value="$trip->place"/>
                     </div>
                     <div class="col-md col-12">
+                        <x-simple-input name="institution" label="Inštitúcia" :value="$trip->institution ?? ''"/>
+                    </div>
+                    <div class="col-md col-12">
                         <x-dropdown-input name="country_id" label="Štát" :values="$countries"
                                           :selected="$old_country_id"/>
                     </div>
@@ -241,6 +244,14 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                     <div class="col-md col-12">
                         <x-textarea name="purpose_details" label="Špecifikácia účelu"
                                     :value="$trip->purpose_details ?? ''"></x-textarea>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="col-md-6 col-12">
+                        <x-companions-input :traveller="$trip->user" :selected="$trip->companions->modelKeys()"/>
+                    </div>
+                    <div class="col-md-6 col-12 align-self-center">
+                        <x-companions-list :trip="$trip"/>
                     </div>
                 </div>
             </x-content-section>

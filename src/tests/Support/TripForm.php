@@ -37,6 +37,8 @@ final class TripForm
             'datetime_end' => now()->addDays(32)->setTime(18, 0)->format(self::DATETIME_LOCAL_FORMAT),
             'transport_id' => Transport::query()->value('id'),
             'place' => 'Košice',
+            'institution' => 'Technická univerzita v Košiciach',
+            'event_url' => 'https://konferencia.example.org',
             'country_id' => Country::getIdOf(self::HOME_COUNTRY),
             'trip_purpose_id' => TripPurpose::query()->value('id'),
             'spp_symbol_id' => SppSymbol::factory()->active()->create()->id,

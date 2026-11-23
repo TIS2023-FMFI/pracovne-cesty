@@ -36,7 +36,7 @@ class BusinessTrip extends Model
     ];
 
     protected $fillable = [
-        'user_id', 'type', 'country_id', 'transport_id', 'place', 'event_url', 'upload_name', 'upload_original_name', 'sofia_id',
+        'user_id', 'type', 'country_id', 'transport_id', 'place', 'institution', 'event_url', 'upload_name', 'upload_original_name', 'sofia_id',
         'state', 'datetime_start', 'datetime_end', 'place_start', 'place_end', 'datetime_border_crossing_start',
         'datetime_border_crossing_end', 'trip_purpose_id', 'purpose_details', 'iban', 'conference_fee_id',
         'reimbursement_id', 'spp_symbol_id', 'spp_symbol_id_2', 'spp_symbol_id_3', 'amount_eur', 'amount_eur_2',
@@ -45,6 +45,14 @@ class BusinessTrip extends Model
         'advance_expense_id', 'not_reimbursed_meals', 'meals_reimbursement', 'expense_estimation',
         'cancellation_reason', 'note', 'conclusion', 'is_template', 'without_reimbursement'
     ];
+
+    /** The report is due this many days after the trip ends, as the Compensation Agreement states (O42). */
+    public const REPORT_DUE_DAYS = 10;
+
+    public function reportDueOn(): CarbonInterface
+    {
+        return $this->datetime_end->copy()->addDays(self::REPORT_DUE_DAYS);
+    }
 
     /**
      * Number of calendar days the trip touches, the first and the last included.
@@ -66,7 +74,26 @@ class BusinessTrip extends Model
         return MealDeductions::fromFlags($this->not_reimbursed_meals, $this->durationInDays());
     }
 
+    /** The companion's own trip at the same time, if they entered one. */
+    public function tripOfCompanionAtTheSameTime(User $companion): ?self
+    {
+        return $companion->businessTrips()
+            ->where('datetime_start', '<=', $this->datetime_end)
+            ->where('datetime_end', '>=', $this->datetime_start)
+            ->orderBy('datetime_start')
+            ->first();
+    }
+
     // Foreign relationships
+
+    /**
+     * Colleagues travelling along (1.7.8); the joint trip of stage 3 groups trips by them.
+     */
+    public function companions(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'business_trip_companions')->withTimestamps()
+            ->orderBy('last_name')->orderBy('first_name');
+    }
 
     /**
      * Get the user associated with the business trip
