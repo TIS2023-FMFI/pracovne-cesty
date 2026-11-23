@@ -14,6 +14,7 @@ use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,10 +43,11 @@ class ExpenseReceiptController extends Controller
             'files' => ['required', 'array', 'min:1', self::roomForReceipts($trip, $request)],
             'files.*' => [...BusinessTripController::attachmentRules(), self::keepableFileName()],
         ], [
-            'kind.*' => 'Doklady možno priložiť len k cestovnému, ubytovaniu, vložnému, poisteniu a iným nákladom.',
+            'kind.*' => 'Doklady možno priložiť len k cestovnému, ubytovaniu, vložnému, poisteniu, iným nákladom a k úhrade vložného.',
             'files.required' => 'Vyberte súbor s dokladom.',
         ]);
         $kind = ReceiptKind::from($validated['kind']);
+        Gate::authorize($kind->managingAbility(), $trip);
 
         $added = [];
         try {
@@ -77,6 +79,7 @@ class ExpenseReceiptController extends Controller
 
     public function destroy(Request $request, BusinessTrip $trip, ExpenseReceipt $receipt): RedirectResponse|HttpResponse
     {
+        Gate::authorize($receipt->kind->managingAbility(), $trip);
         $this->store->remove($receipt);
 
         if ($request->expectsJson()) {

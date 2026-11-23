@@ -442,6 +442,13 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 </x-hideable-section>
             </x-content-section>
 
+            {{-- Outside the fee fieldset: the invoice can still be added after the fee details are locked (O49) --}}
+            @if($wantsConferenceFee)
+            <x-content-section title="Faktúra k vložnému (nepovinné)">
+                <x-receipt-files :trip="$trip" :kind="ReceiptKind::FEE_INVOICE"/>
+            </x-content-section>
+            @endif
+
             @if($tripState->hasTravellerReturned())
             @php
             $expenses = ['travelling' => 'Cestovné', 'accommodation' => 'Ubytovanie'];

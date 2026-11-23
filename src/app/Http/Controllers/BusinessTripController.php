@@ -8,6 +8,7 @@ use App\Enums\Meal;
 use App\Enums\PositionTitle;
 use App\Enums\PritomnostUserStatus;
 use App\Enums\TripState;
+use App\Enums\ReceiptKind;
 use App\Enums\TripType;
 use App\Enums\UserType;
 use App\Mail\SimpleMail;
@@ -15,6 +16,7 @@ use App\Models\BusinessTrip;
 use App\Rules\AllowedAttachment;
 use App\Rules\KeepableFileName;
 use App\Rules\LastsAtMostAYear;
+use App\Services\ExpenseReceiptStore;
 use App\Rules\ValidIban;
 use App\Support\DocumentSettings;
 use App\Support\FormDraft;
@@ -36,6 +38,7 @@ use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -265,6 +268,9 @@ class BusinessTripController extends Controller
             return redirect()->back()->withInput()->withErrors(["duplicate" => "Cesta s rovnakými údajmi už v systéme existuje a preto táto cesta nebola uložená."]);
         }
 
+        $feeInvoiceFiles = self::validateFeeInvoices($request);
+        $feeInvoices = [];
+
         // Start DB transaction before writing
         DB::beginTransaction();
 
@@ -283,6 +289,7 @@ class BusinessTripController extends Controller
 
             if ($isConferenceFee) {
                 self::createOrUpdateConferenceFee($validatedConferenceFeeData, $trip);
+                $feeInvoices = app(ExpenseReceiptStore::class)->add($trip, [ReceiptKind::FEE_INVOICE->value => $feeInvoiceFiles], Auth::user());
             }
 
             if ($areContributions) {
@@ -312,6 +319,7 @@ class BusinessTripController extends Controller
         } catch (Exception $e) {
             // Rollback in case something went wrong
             DB::rollBack();
+            app(ExpenseReceiptStore::class)->discardFiles($feeInvoices);
             Log::error('Creating a business trip failed', ['exception' => $e, 'user_id' => $targetUser->id]);
             return redirect()->route('homepage')
                 ->with('message', 'Pracovná cesta nebola kvôli chybe vytvorená. Zopakujte to neskôr, prosím.');
@@ -1405,6 +1413,24 @@ class BusinessTripController extends Controller
             'user' => $secretariat->id,
             'changed' => array_values(array_diff($changed, ['updated_at'])),
         ]);
+    }
+
+    /**
+     * The optional invoice for a conference fee paid in advance, sent with a new trip (O49); later it is added on
+     * the trip page like a receipt. Same files and limits as receipts.
+     *
+     * @return list<UploadedFile>
+     */
+    private static function validateFeeInvoices(Request $request): array
+    {
+        $request->validate([
+            'fee_invoices' => ['nullable', 'array', 'max:'.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND],
+            'fee_invoices.*' => self::attachmentRules(),
+        ], [
+            'fee_invoices.max' => 'Faktúr k vložnému môže byť najviac '.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND.'.',
+        ]);
+
+        return array_values(array_filter((array) $request->file('fee_invoices')));
     }
 
     /** The source printed in the budget table of the control sheet and the payment order (task 1.6.5). */

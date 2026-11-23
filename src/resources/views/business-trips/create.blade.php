@@ -264,6 +264,14 @@
                             <x-simple-input name="amount" type="text" label="Suma"/>
                         </div>
                     </div>
+                    <div class="form-group">
+                        <label for="fee_invoices">Faktúra alebo výzva na platbu od organizátora (nepovinné)</label>
+                        <input type="file" class="form-control-file @error('fee_invoices.*') is-invalid @enderror"
+                               id="fee_invoices" name="fee_invoices[]" multiple>
+                        @error('fee_invoices.*')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
+                    </div>
                 </x-hideable-section>
             </x-content-section>
 
