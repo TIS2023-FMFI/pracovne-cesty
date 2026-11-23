@@ -62,6 +62,15 @@ class TripDestinationTest extends DatabaseTestCase
             ->assertSessionHasNoErrors();
     }
 
+    public function test_the_link_of_a_trip_without_a_document_cannot_be_emptied(): void
+    {
+        $trip = BusinessTrip::factory()->create(['user_id' => $this->traveller->id, 'event_url' => 'https://a.sk', 'upload_name' => null]);
+
+        $this->actingAs($this->traveller)
+            ->put(route('trip.update', $trip), TripForm::filledInFor($this->traveller, ['event_url' => '']))
+            ->assertSessionHasErrors(['event_url' => self::NEITHER_LINK_NOR_DOCUMENT]);
+    }
+
     // Institution (1.7.7) ----------------------------------------------------------------------------
 
     public function test_a_new_trip_needs_the_institution(): void
@@ -153,6 +162,21 @@ class TripDestinationTest extends DatabaseTestCase
         $this->actingAs($this->traveller)->get(route('trip.edit', $trip))
             ->assertSee('Eva Kolegová')
             ->assertDontSee(route('trip.edit', $colleaguesTrip), false);
+    }
+
+    public function test_a_cancelled_trip_of_a_companion_is_not_linked(): void
+    {
+        $secretariat = User::factory()->admin()->create();
+        $colleague = User::factory()->employee()->create();
+        $trip = BusinessTrip::factory()->create(['user_id' => $this->traveller->id]);
+        $cancelled = BusinessTrip::factory()->cancelled()->between($trip->datetime_start->copy()->subDay(), $trip->datetime_end)
+            ->create(['user_id' => $colleague->id]);
+        $real = BusinessTrip::factory()->between($trip->datetime_start, $trip->datetime_end)->create(['user_id' => $colleague->id]);
+        $trip->companions()->attach($colleague);
+
+        $this->actingAs($secretariat)->get(route('trip.edit', $trip))
+            ->assertSee(route('trip.edit', $real), false)
+            ->assertDontSee(route('trip.edit', $cancelled), false);
     }
 
     // Report deadline in the list (O42) --------------------------------------------------------------

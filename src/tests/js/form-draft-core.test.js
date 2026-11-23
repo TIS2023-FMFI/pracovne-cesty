@@ -61,6 +61,13 @@ test('a multiple choice (companions) is remembered as the list of chosen values'
     assert.deepEqual(captureFields([multiple('companions[]', [], ['2'])]), { 'companions[]': [] });
 });
 
+test('a draft that does not know a multiple choice leaves it alone', () => {
+    const companions = multiple('companions[]', ['2'], ['2', '4']);
+
+    assert.deepEqual(applyFields([companions], { place: 'Brno' }), []);
+    assert.equal(companions.options[0].selected, true);
+});
+
 test('a multiple choice is restored option by option', () => {
     const companions = multiple('companions[]', ['2'], ['2', '4', '9']);
 

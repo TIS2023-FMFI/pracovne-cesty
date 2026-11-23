@@ -74,10 +74,11 @@ class BusinessTrip extends Model
         return MealDeductions::fromFlags($this->not_reimbursed_meals, $this->durationInDays());
     }
 
-    /** The companion's own trip at the same time, if they entered one. */
+    /** The companion's own trip at the same time, if they entered one (a cancelled one does not count). */
     public function tripOfCompanionAtTheSameTime(User $companion): ?self
     {
         return $companion->businessTrips()
+            ->where('state', '!=', TripState::CANCELLED)
             ->where('datetime_start', '<=', $this->datetime_end)
             ->where('datetime_end', '>=', $this->datetime_start)
             ->orderBy('datetime_start')

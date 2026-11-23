@@ -554,10 +554,7 @@ class BusinessTripController extends Controller
                     $validatedUserData = self::validateUserData($request);
                     $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request)
                         + self::validateInstitution($request, $trip);
-                    $validatedTripData = array_merge($validatedTripData,
-                    $request->validate([
-                        'event_url' => 'nullable|url|max:200',
-                    ]));
+                    $validatedTripData = array_merge($validatedTripData, self::validateEventLink($request, $trip));
                     $companionIds = self::validateCompanions($request, $trip->user);
                     $switchedToWithoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
 
@@ -1462,9 +1459,20 @@ class BusinessTripController extends Controller
     }
 
     /**
-     * @param Request $request
-     * @return array
+     * O20: a trip documents its purpose by a link or a document. A link that is the only such proof cannot be
+     * emptied; older trips with neither stay editable.
      */
+    private static function validateEventLink(Request $request, BusinessTrip $trip): array
+    {
+        $isOnlyProof = $trip->event_url !== null && $trip->event_url !== '' && $trip->upload_name === null;
+
+        return $request->validate([
+            'event_url' => [$isOnlyProof ? 'required' : 'nullable', 'url', 'max:200'],
+        ], [
+            'event_url.required' => self::LINK_OR_DOCUMENT_MESSAGE,
+        ]);
+    }
+
     /**
      * The institution the trip goes to: required for a new trip and once filled in; older trips without it stay editable.
      */
