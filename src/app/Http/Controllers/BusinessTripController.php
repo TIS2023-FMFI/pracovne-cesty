@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Documents\TripFormContent;
 use App\Enums\DocumentType;
 use App\Enums\Meal;
 use App\Enums\PositionTitle;
@@ -15,6 +16,7 @@ use App\Rules\AllowedAttachment;
 use App\Rules\KeepableFileName;
 use App\Rules\LastsAtMostAYear;
 use App\Rules\ValidIban;
+use App\Support\DocumentSettings;
 use App\Support\FormDraft;
 use App\Support\PrintableText;
 use App\Support\SlovakDate;
@@ -1080,7 +1082,7 @@ class BusinessTripController extends Controller
                     'functionalRegion' => $trip->sppSymbol->functional_region ?? "",
                     'financialCentre' => $trip->sppSymbol->financial_centre ?? "",
                     'sppSymbol' => $trip->sppSymbol->spp_symbol ?? "",
-                    'account' => $trip->type === TripType::DOMESTIC ? '631001' : '631002',
+                    'account' => DocumentSettings::current()->value($trip->type === TripType::DOMESTIC ? 'account_domestic' : 'account_foreign'),
                     'grantee' => $grantee_name,
                     'iban' => $trip->iban,
                     'incumbentNameA' => $dean->incumbent_name ?? "",
@@ -1296,6 +1298,13 @@ class BusinessTripController extends Controller
                 ];
                 break;
 
+            case DocumentType::TRIP_FORM:
+                $data = [
+                    'sections' => TripFormContent::of($trip)->sections(),
+                    'printedAt' => SlovakDate::dateTime(now()),
+                ];
+                break;
+
             default:
                 return response()->json(['error' => 'Unknown document type'], 400);
         }
@@ -1304,7 +1313,7 @@ class BusinessTripController extends Controller
             Log::info("Creating PDF object with template view path: " . $templatePath);
 
             return (new LaraTeX($templatePath))
-                ->with(PrintableText::cleanAll($data))
+                ->with(PrintableText::cleanAll($data + DocumentSettings::current()->forTemplates()))
                 ->download(self::downloadFileName($trip, $templateName));
 
         } catch (Exception $e) {

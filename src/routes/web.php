@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BusinessTripController;
+use App\Http\Controllers\DocumentSettingsController;
 use App\Http\Controllers\ExpenseReceiptController;
 use App\Http\Controllers\SPPController;
 use App\Http\Controllers\UserController;
@@ -212,6 +213,16 @@ Route::controller(UserController::class)
 
 
 // SPP management
+// Functionaries and organisation details on the documents (release 1.6)
+Route::controller(DocumentSettingsController::class)
+    ->prefix('document-settings')
+    ->name('document-settings.')
+    ->middleware('role:admin')
+    ->group(static function () {
+        Route::get('/', 'edit')->name('edit');
+        Route::put('/', 'update')->name('update');
+    });
+
 Route::controller(SPPController::class)
     ->prefix('spp')
     ->name('spp.')

@@ -10,6 +10,8 @@ enum DocumentType: int
     case PAYMENT_ORDER = 3;
     case DOMESTIC_REPORT = 4;
     case FOREIGN_REPORT = 5;
+    /** All data of a trip (1.6.4); printed from the current data, never kept. */
+    case TRIP_FORM = 6;
 
     public function fileName(): string
     {
@@ -20,6 +22,7 @@ enum DocumentType: int
             self::PAYMENT_ORDER => 'platobny_prikaz',
             self::DOMESTIC_REPORT => 'sprava_z_tuzemskej_pc',
             self::FOREIGN_REPORT => 'sprava_zo_zahranicnej_pc',
+            self::TRIP_FORM => 'formular_cesty',
         };
     }
 
@@ -32,6 +35,7 @@ enum DocumentType: int
             self::PAYMENT_ORDER => 'Platobný príkaz',
             self::DOMESTIC_REPORT => 'Správa z tuzemskej pracovnej cesty',
             self::FOREIGN_REPORT => 'Správa zo zahraničnej pracovnej cesty',
+            self::TRIP_FORM => 'Formulár cesty',
         };
     }
 }

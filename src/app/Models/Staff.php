@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Staff extends Model
 {
+    protected $fillable = ['position', 'position_name', 'incumbent_name'];
+
     protected $casts = [
         'position' => PositionTitle::class
     ];

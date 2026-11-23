@@ -1,0 +1,133 @@
+<?php
+
+namespace Tests\Feature\Documents;
+
+use App\Enums\DocumentType;
+use App\Enums\PositionTitle;
+use App\Models\BusinessTrip;
+use App\Models\ConferenceFee;
+use App\Models\Staff;
+use App\Models\User;
+use Tests\DatabaseTestCase;
+use Tests\Support\PdfText;
+
+/**
+ * The secretariat keeps the names of the functionaries and the organisation details printed on the documents
+ * (release 1.6, #212, decision of 12. 11. 2026: document content belongs to the secretariat).
+ */
+class DocumentSettingsTest extends DatabaseTestCase
+{
+    private User $secretariat;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->secretariat = User::factory()->admin()->create();
+    }
+
+    public function test_the_secretariat_sees_functionaries_and_organisation_details(): void
+    {
+        $dean = Staff::where('position', PositionTitle::DEAN)->value('incumbent_name');
+
+        $this->actingAs($this->secretariat)->get(route('document-settings.edit'))
+            ->assertOk()
+            ->assertSee($dean)
+            ->assertSee('Univerzita Komenského v Bratislave')
+            ->assertSee('1/2023');
+    }
+
+    public function test_a_traveller_may_not_change_the_document_settings(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $this->actingAs($traveller)->get(route('document-settings.edit'))->assertForbidden();
+        $this->actingAs($traveller)->put(route('document-settings.update'), $this->form())->assertForbidden();
+    }
+
+    public function test_the_secretariat_renames_a_functionary(): void
+    {
+        $this->actingAs($this->secretariat)
+            ->put(route('document-settings.update'), $this->form(['staff' => [PositionTitle::DEAN->value => [
+                'position_name' => 'dekan fakulty', 'incumbent_name' => 'prof. Nový Dekan',
+            ]]]))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('document-settings.edit'));
+
+        $this->assertSame('prof. Nový Dekan', Staff::where('position', PositionTitle::DEAN)->value('incumbent_name'));
+    }
+
+    public function test_a_functionary_needs_a_name(): void
+    {
+        $this->actingAs($this->secretariat)
+            ->put(route('document-settings.update'), $this->form(['staff' => [PositionTitle::DEAN->value => [
+                'position_name' => 'dekan fakulty', 'incumbent_name' => '',
+            ]]]))
+            ->assertSessionHasErrors('staff.'.PositionTitle::DEAN->value.'.incumbent_name');
+    }
+
+    public function test_changed_organisation_details_are_printed(): void
+    {
+        $this->skipWithoutPdfLatex();
+        $this->actingAs($this->secretariat)
+            ->put(route('document-settings.update'), $this->form(['settings' => [
+                'university_name' => 'Univerzita Komenského',
+                'address_street' => 'Ilkovičova 6',
+                'internal_regulation' => '7/2026',
+            ]]))
+            ->assertSessionHasNoErrors();
+        $trip = BusinessTrip::factory()->confirmed()->create(['conference_fee_id' => ConferenceFee::factory()]);
+
+        $order = PdfText::of($this->export($trip, DocumentType::PAYMENT_ORDER));
+        $sheet = PdfText::of($this->export($trip, DocumentType::CONTROL_SHEET));
+
+        $this->assertStringContainsString('Ilkovičova 6', $order);
+        $this->assertStringContainsString('7/2026', $sheet);
+    }
+
+    public function test_documents_print_the_present_values_when_nothing_was_changed(): void
+    {
+        $this->skipWithoutPdfLatex();
+        $trip = BusinessTrip::factory()->confirmed()->create(['conference_fee_id' => ConferenceFee::factory()]);
+
+        $this->assertStringContainsString('Mlynská dolina', PdfText::of($this->export($trip, DocumentType::PAYMENT_ORDER)));
+        $this->assertStringContainsString('1/2023', PdfText::of($this->export($trip, DocumentType::CONTROL_SHEET)));
+    }
+
+    // ----------------------------------------------------------------------------------------------
+
+    /** The whole form as the screen sends it, with the present values unless overridden. */
+    private function form(array $overrides = []): array
+    {
+        $staff = Staff::all()->mapWithKeys(fn (Staff $person) => [$person->position->value => [
+            'position_name' => $person->position_name, 'incumbent_name' => $person->incumbent_name,
+        ]])->all();
+        $settings = [
+            'university_name' => 'Univerzita Komenského v Bratislave',
+            'faculty_name' => 'Fakulta matematiky, fyziky a informatiky',
+            'address_street' => 'Mlynská dolina',
+            'address_city' => '842 48 Bratislava',
+            'internal_regulation' => '1/2023',
+            'account_domestic' => '631001',
+            'account_foreign' => '631002',
+        ];
+
+        return [
+            'staff' => array_replace($staff, $overrides['staff'] ?? []),
+            'settings' => array_replace($settings, $overrides['settings'] ?? []),
+        ];
+    }
+
+    private function export(BusinessTrip $trip, DocumentType $document)
+    {
+        return $this->actingAs($trip->user)
+            ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]))->assertOk();
+    }
+
+    private function skipWithoutPdfLatex(): void
+    {
+        if (! is_executable(config('laratex.binPath'))) {
+            $this->markTestSkipped('pdflatex is not installed at '.config('laratex.binPath'));
+        }
+    }
+}
