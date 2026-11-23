@@ -2,17 +2,18 @@
 
 namespace App\Models;
 
+use App\Casts\NormalizedIban;
 use App\Enums\TripState;
 use App\Enums\TripType;
 use App\ValueObjects\MealDeductions;
+use Carbon\CarbonInterface;
 use Carbon\CarbonPeriod;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Builder;
-use Carbon\CarbonInterface;
 
 class BusinessTrip extends Model
 {
@@ -21,6 +22,7 @@ class BusinessTrip extends Model
     protected $casts = [
         'type' => TripType::class,
         'state' => TripState::class,
+        'iban' => NormalizedIban::class,
 
         'datetime_start' => 'datetime',
         'datetime_end' => 'datetime',

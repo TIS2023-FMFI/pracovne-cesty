@@ -14,6 +14,7 @@ use App\Models\BusinessTrip;
 use App\Rules\AllowedAttachment;
 use App\Rules\KeepableFileName;
 use App\Rules\LastsAtMostAYear;
+use App\Rules\ValidIban;
 use App\Support\FormDraft;
 use App\Support\PrintableText;
 use App\Support\SlovakDate;
@@ -1449,7 +1450,7 @@ class BusinessTripController extends Controller
     private static function validateFixedTripData(Request $request): array
     {
         $validatedData = $request->validate([
-            'iban' => 'exclude_if:'.self::WITHOUT_REIMBURSEMENT.',true|required|string|max:34',
+            'iban' => ['exclude_if:'.self::WITHOUT_REIMBURSEMENT.',true', 'required', 'string', new ValidIban()],
             'country_id' => 'required|exists:countries,id',
             'transport_id' => 'required|exists:transports,id',
             'place' => 'required|string|max:200',
@@ -1507,7 +1508,7 @@ class BusinessTripController extends Controller
                 'organiser_name' => 'required|string|max:100',
                 'ico' => 'nullable|string|max:8',
                 'organiser_address' => 'required|string|max:200',
-                'organiser_iban' => 'required|string|max:34',
+                'organiser_iban' => ['required', 'string', new ValidIban()],
                 'amount' => 'required|string|max:20',
             ]);
 
