@@ -516,16 +516,17 @@ class BusinessTripController extends Controller
 
                 DB::commit();
 
-                if ($correctsClosedTrip) {
-                    self::logClosedTripCorrection($trip, $user, $oldTripData);
-                }
-
             } catch (Exception $e) {
                 DB::rollBack();
                 Log::error('Updating a business trip failed', ['exception' => $e, 'trip_id' => $trip->id]);
                 return redirect()
                     ->route('trip.edit', ['trip' => $trip])
                     ->with('message', 'Údaje o ceste neboli kvôli chybe aktualizované. Skúste to neskôr, prosím.');
+            }
+
+            // Outside the transaction: the correction is saved, a failing log must not report it as lost
+            if ($correctsClosedTrip) {
+                self::logClosedTripCorrection($trip, $user, $oldTripData);
             }
 
         } else { // Non-admin user updating the trip
@@ -1363,7 +1364,9 @@ class BusinessTripController extends Controller
 
     /**
      * Until change auditing (2B.7) a correction of a closed trip leaves at least a trace in the log: who, which
-     * trip and which of its columns changed. Values stay out of the log, they may be personal data.
+     * trip and which of its columns changed. Values stay out of the log, they may be personal data. Changes in
+     * related records (expenses, conference fee, the traveller's data) are not listed; auditing will cover them.
+     * The trip is read again because it went through several updates.
      */
     private static function logClosedTripCorrection(BusinessTrip $trip, User $secretariat, array $attributesBefore): void
     {
