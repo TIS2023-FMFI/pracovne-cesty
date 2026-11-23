@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BusinessTripController;
+use App\Http\Controllers\ExpenseReceiptController;
 use App\Http\Controllers\SPPController;
 use App\Http\Controllers\UserController;
 use App\Models\BusinessTrip;
@@ -94,6 +95,19 @@ Route::controller(BusinessTripController::class)
                 Route::put('/{trip}/attachment', 'replaceAttachment')
                     ->can('replaceAttachment', 'trip')
                     ->name('attachment.replace');
+
+                // Expense receipts (release 1.8): all of a trip as one ZIP, one receipt, removing one
+                Route::controller(ExpenseReceiptController::class)->scopeBindings()->group(static function () {
+                    Route::get('/{trip}/receipts', 'downloadAll')
+                        ->can('view', 'trip')
+                        ->name('receipts');
+                    Route::get('/{trip}/receipts/{receipt}', 'download')
+                        ->can('view', 'trip')
+                        ->name('receipt');
+                    Route::delete('/{trip}/receipts/{receipt}', 'destroy')
+                        ->can('manageReceipts', 'trip')
+                        ->name('receipt.delete');
+                });
 
                 // Route to list all the trips (index route)
                 Route::get('/', 'index')

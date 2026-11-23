@@ -60,6 +60,20 @@ class BusinessTripPolicy
     }
 
     /**
+     * Adding and removing expense receipts: the traveller while filling in the report, the secretariat until the
+     * trip is closed (the same reach as the attachment, but receipts start once the traveller has returned).
+     */
+    public function manageReceipts(User $user, BusinessTrip $businessTrip): bool
+    {
+        if ($businessTrip->state->isFinal() || ! $businessTrip->state->hasTravellerReturned()) {
+            return false;
+        }
+
+        return $user->hasRole('admin')
+            || ($this->view($user, $businessTrip) && $businessTrip->state === TripState::CONFIRMED);
+    }
+
+    /**
      * Determine whether the user can update the model.
     public function update(User $user, BusinessTrip $businessTrip): bool
     {

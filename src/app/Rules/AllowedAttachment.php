@@ -7,7 +7,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
 
 /**
- * An attachment of a trip: one of the agreed file types, judged by its name, and nothing that the server
+ * An attachment or an expense receipt of a trip: one of the agreed file types, judged by its name, and nothing that the server
  * would recognise as a program or a web page by its content.
  *
  * The name decides because the content-based guess is unreliable for office files: Word and Outlook
@@ -16,7 +16,8 @@ use Illuminate\Http\UploadedFile;
  */
 final class AllowedAttachment implements ValidationRule
 {
-    public const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'doc', 'docx', 'odt', 'txt', 'eml', 'msg'];
+    /** Invitations and receipts (O20): PDF, pictures, Word, Excel, OpenDocument, plain text and e-mails. */
+    public const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'doc', 'docx', 'odt', 'xls', 'xlsx', 'ods', 'txt', 'eml', 'msg'];
 
     /** Content types (as the server recognises them) an attachment must never have: programs, scripts, web pages. */
     private const DANGEROUS_CONTENT_TYPES = [

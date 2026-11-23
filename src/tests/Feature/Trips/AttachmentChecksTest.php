@@ -146,8 +146,8 @@ class AttachmentChecksTest extends DatabaseTestCase
     public function test_the_create_form_offers_only_the_allowed_types_and_explains_the_limit(): void
     {
         $this->actingAs(User::factory()->employee()->create())->get(route('trip.create'))
-            ->assertSee('accept=".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx,.odt,.txt,.eml,.msg"', false)
-            ->assertSee('Najviac 10 MB; PDF, obrázok, dokument alebo e-mail.');
+            ->assertSee('accept=".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx,.odt,.xls,.xlsx,.ods,.txt,.eml,.msg"', false)
+            ->assertSee('Najviac 10 MB; PDF, obrázok, dokument, tabuľka alebo e-mail.');
     }
 
     /**
