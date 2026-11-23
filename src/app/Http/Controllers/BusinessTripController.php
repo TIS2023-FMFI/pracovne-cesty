@@ -1027,6 +1027,7 @@ class BusinessTripController extends Controller
 
         $userIdWithoutGrantee = config('cesty.spp_symbol_without_grantee_user_id');
 
+        $settings = DocumentSettings::current();
         $data = [];
         switch ($docType) {
             case DocumentType::FOREIGN_TRIP_AFFIDAVIT:
@@ -1082,7 +1083,7 @@ class BusinessTripController extends Controller
                     'functionalRegion' => $trip->sppSymbol->functional_region ?? "",
                     'financialCentre' => $trip->sppSymbol->financial_centre ?? "",
                     'sppSymbol' => $trip->sppSymbol->spp_symbol ?? "",
-                    'account' => DocumentSettings::current()->value($trip->type === TripType::DOMESTIC ? 'account_domestic' : 'account_foreign'),
+                    'account' => $settings->value($trip->type === TripType::DOMESTIC ? 'account_domestic' : 'account_foreign'),
                     'grantee' => $grantee_name,
                     'iban' => $trip->iban,
                     'incumbentNameA' => $dean->incumbent_name ?? "",
@@ -1299,8 +1300,10 @@ class BusinessTripController extends Controller
                 break;
 
             case DocumentType::TRIP_FORM:
+                $content = TripFormContent::of($trip);
                 $data = [
-                    'sections' => TripFormContent::of($trip)->sections(),
+                    'sections' => $content->sections(),
+                    'longTexts' => $content->longTexts(),
                     'printedAt' => SlovakDate::dateTime(now()),
                 ];
                 break;
@@ -1313,7 +1316,7 @@ class BusinessTripController extends Controller
             Log::info("Creating PDF object with template view path: " . $templatePath);
 
             return (new LaraTeX($templatePath))
-                ->with(PrintableText::cleanAll($data + DocumentSettings::current()->forTemplates()))
+                ->with(PrintableText::cleanAll($data + $settings->forTemplates()))
                 ->download(self::downloadFileName($trip, $templateName));
 
         } catch (Exception $e) {

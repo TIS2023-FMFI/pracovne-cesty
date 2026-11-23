@@ -4,7 +4,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{geometry}
 \usepackage{array}
-\usepackage{tabularx}
+\usepackage{longtable}
 
 \geometry{a4paper,left=20mm,right=20mm,top=18mm,bottom=18mm}
 \setlength\parindent{0pt}
@@ -23,14 +23,22 @@ Vytlačené @latex($printedAt) z aktuálnych údajov v aplikácii Pracovné cest
 \vspace{0.8em}
 {\large\bfseries @latex($title)}
 
-\vspace{0.3em}
-\begin{tabularx}{\linewidth}{|L{0.3\linewidth}|>{\raggedright\arraybackslash}X|}
+% longtable breaks a long section (a long conclusion, many receipts) across pages
+\begin{longtable}{|L{0.28\linewidth}|L{0.64\linewidth}|}
 \hline
 @foreach($rows as $label => $value)
 @latex($label) & @latex($value) \\ \hline
 @endforeach
-\end{tabularx}
-\par
+\end{longtable}
+@endforeach
+
+@foreach($longTexts as $title => $text)
+\vspace{0.8em}
+{\large\bfseries @latex($title)}
+
+\vspace{0.3em}
+@latex($text)
+
 @endforeach
 
 \end{document}
