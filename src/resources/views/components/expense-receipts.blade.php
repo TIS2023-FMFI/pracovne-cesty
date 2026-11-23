@@ -1,36 +1,45 @@
 @use('App\Http\Controllers\BusinessTripController')
+@use('App\Http\Controllers\ExpenseReceiptController')
 @props(['trip', 'kind', 'columns'])
 @php
-    $receipts = $trip->receipts->where('kind', $kind);
+    $receipts = ExpenseReceiptController::listOf($trip, $kind);
     $canManage = Auth::user()->can('manageReceipts', $trip);
-    $inputName = BusinessTripController::RECEIPTS.'['.$kind->value.'][]';
-    $errorKey = BusinessTripController::RECEIPTS.'.'.$kind->value;
-    $error = $errors->first($errorKey) ?: $errors->first($errorKey.'.*');
+    $accept = collect(BusinessTripController::ATTACHMENT_EXTENSIONS)->map(fn ($e) => '.'.$e)->implode(',');
 @endphp
 
-@if($receipts->isNotEmpty() || $canManage)
+@if($receipts !== [] || $canManage)
 <tr class="border-top-0">
     <td colspan="{{ $columns }}" class="pt-0">
-        @foreach($receipts as $receipt)
-            <div class="d-flex align-items-center small mb-1">
-                <i class="fa fa-paperclip mr-2" aria-hidden="true"></i>
-                <a href="{{ route('trip.receipt', [$trip, $receipt]) }}">{{ $receipt->original_name }}</a>
-                @if($canManage)
-                    {{-- belongs to its own form below the main form (forms cannot be nested) --}}
-                    <button type="submit" form="receipt-delete-{{ $receipt->id }}" class="btn btn-link btn-sm text-danger p-0 ml-2"
-                            aria-label="Odstrániť doklad {{ $receipt->original_name }}">Odstrániť</button>
-                @endif
-            </div>
-        @endforeach
-        @if($canManage)
-            <label class="small text-muted mb-1" for="receipts-{{ $kind->value }}">Doklady ({{ mb_strtolower($kind->inSlovak()) }})</label>
-            <input type="file" class="form-control-file @if($error) is-invalid @endif" id="receipts-{{ $kind->value }}"
-                   name="{{ $inputName }}" multiple
-                   accept="{{ collect(BusinessTripController::ATTACHMENT_EXTENSIONS)->map(fn ($e) => '.'.$e)->implode(',') }}">
-            @if($error)
-                <p class="invalid-feedback d-block">{{ $error }}</p>
+        {{-- A receipt is uploaded as soon as it is chosen (public/js/expense-receipts.js); the input has no name,
+             so the trip form never sends it and saving the report does not touch the receipts --}}
+        <div data-expense-receipts
+             data-upload-url="{{ route('trip.receipts.store', $trip) }}"
+             data-kind="{{ $kind->value }}"
+             data-can-manage="{{ $canManage ? '1' : '0' }}">
+            <ul class="list-unstyled small mb-1" data-receipt-list>
+                @foreach($receipts as $receipt)
+                    <li class="d-flex align-items-center mb-1" data-receipt>
+                        <i class="fa fa-paperclip mr-2" aria-hidden="true"></i>
+                        <a href="{{ $receipt['url'] }}">{{ $receipt['name'] }}</a>
+                        @if($canManage)
+                            <button type="button" class="btn btn-link btn-sm text-danger p-0 ml-2"
+                                    data-delete-url="{{ $receipt['deleteUrl'] }}"
+                                    aria-label="Odstrániť doklad {{ $receipt['name'] }}">Odstrániť</button>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+            @if($canManage)
+                <label class="small text-muted mb-1" for="receipts-{{ $kind->value }}">Pridať doklad</label>
+                <input type="file" class="form-control-file" id="receipts-{{ $kind->value }}" multiple
+                       accept="{{ $accept }}" data-receipt-input>
+                <p class="small text-muted mb-0 d-none" data-receipt-status role="status"></p>
+                <p class="invalid-feedback d-block mb-0" data-receipt-error role="alert"></p>
             @endif
-        @endif
+        </div>
     </td>
 </tr>
+@once
+    <script type="module" src="{{ asset('js/expense-receipts.js') }}"></script>
+@endonce
 @endif

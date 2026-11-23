@@ -477,6 +477,8 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                 <x-slot:description>
                     Ak si preplatenie nejakého druhu nákladov nenárokujete, nezabudnite to, prosím, uviesť.
+                    Doklady (bločky, faktúry) sa nahrajú hneď po výbere súboru a pridávajú sa k už nahratým; kým
+                    nepodáte správu, nesprávny doklad môžete odstrániť.
                     @if ($tripType == TripType::FOREIGN)
                     Pri nákladoch v cudzej mene uveďte aj danú menu.
                     @endif
@@ -690,13 +692,6 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         </form>
 
         @can('replaceAttachment', $trip)
-        @foreach($trip->receipts as $receipt)
-            <form id="receipt-delete-{{ $receipt->id }}" method="POST" action="{{ route('trip.receipt.delete', [$trip, $receipt]) }}"
-                  onsubmit="return confirm('Odstrániť doklad?')">
-                @csrf
-                @method('DELETE')
-            </form>
-        @endforeach
         <form id="attachment-form" method="POST" action="{{ route('trip.attachment.replace', $trip) }}" enctype="multipart/form-data">
             @csrf
             @method('PUT')

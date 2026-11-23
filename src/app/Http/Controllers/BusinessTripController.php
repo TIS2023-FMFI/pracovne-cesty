@@ -6,7 +6,6 @@ use App\Enums\DocumentType;
 use App\Enums\Meal;
 use App\Enums\PositionTitle;
 use App\Enums\PritomnostUserStatus;
-use App\Enums\ReceiptKind;
 use App\Enums\TripState;
 use App\Enums\TripType;
 use App\Enums\UserType;
@@ -16,7 +15,6 @@ use App\Rules\AllowedAttachment;
 use App\Rules\KeepableFileName;
 use App\Rules\LastsAtMostAYear;
 use App\Rules\ValidIban;
-use App\Services\ExpenseReceiptStore;
 use App\Support\FormDraft;
 use App\Support\PrintableText;
 use App\Support\SlovakDate;
@@ -36,10 +34,6 @@ use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
-use Closure;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -70,14 +64,6 @@ class BusinessTripController extends Controller
 
     /** The trip is "bez náhrady": no SPP symbol, nothing to reimburse. */
     private const WITHOUT_REIMBURSEMENT = 'without_reimbursement';
-
-    /** Receipt files of the trip form, keyed by ReceiptKind (release 1.8). */
-    public const RECEIPTS = 'receipts';
-
-    public const MAX_RECEIPTS_PER_KIND = 10;
-
-    /** Length of expense_receipts.original_name. */
-    private const MAX_FILE_NAME_LENGTH = 255;
 
     /** Sent by the form when it offers the list of companions (see validateCompanions). */
     public const COMPANIONS_LISTED = 'companions_listed';
@@ -460,7 +446,6 @@ class BusinessTripController extends Controller
             $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request)
                 + self::validateInstitution($request, $trip);
             $companionIds = self::validateCompanions($request, $trip->user);
-            $receiptFiles = self::validateReceipts($request, $trip);
             $validatedTripContributionsData = self::validateTripContributionsData($request);
             $withoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
             [$isReimbursement, $validatedReimbursementData] = $withoutReimbursement ? self::NOTHING_REQUESTED : self::validateReimbursementData($request);
@@ -500,7 +485,6 @@ class BusinessTripController extends Controller
             }
 
             // Start DB transaction before writing
-            $addedReceipts = [];
             DB::beginTransaction();
 
             try {
@@ -537,7 +521,6 @@ class BusinessTripController extends Controller
                 // Update the trip with the provided data
                 $trip->update($validatedTripData);
                 self::syncCompanions($trip, $companionIds);
-                $addedReceipts = app(ExpenseReceiptStore::class)->add($trip, $receiptFiles, Auth::user());
 
                 self::fitMealDeductionsToDuration($trip);
 
@@ -551,8 +534,6 @@ class BusinessTripController extends Controller
 
             } catch (Exception $e) {
                 DB::rollBack();
-                // The records are gone with the rollback; their files must go too
-                app(ExpenseReceiptStore::class)->discardFiles($addedReceipts);
                 Log::error('Updating a business trip failed', ['exception' => $e, 'trip_id' => $trip->id]);
                 return redirect()
                     ->route('trip.edit', ['trip' => $trip])
@@ -567,7 +548,6 @@ class BusinessTripController extends Controller
         } else { // Non-admin user updating the trip
             $switchedToWithoutReimbursement = false;
             $companionIds = null;
-            $receiptFiles = self::validateReceipts($request, $trip);
             // Validate based on trip state
             switch ($tripState) {
                 case TripState::NEW:
@@ -602,7 +582,6 @@ class BusinessTripController extends Controller
             }
 
             // Start DB transaction before writing
-            $addedReceipts = [];
             DB::beginTransaction();
 
             try {
@@ -623,7 +602,6 @@ class BusinessTripController extends Controller
                 // Update the trip with the provided data
                 $trip->update($validatedTripData);
                 self::syncCompanions($trip, $companionIds);
-                $addedReceipts = app(ExpenseReceiptStore::class)->add($trip, $receiptFiles, Auth::user());
                 self::fitMealDeductionsToDuration($trip);
 
                 if ($tripState === TripState::NEW && $switchedToWithoutReimbursement) {
@@ -640,8 +618,6 @@ class BusinessTripController extends Controller
 
             } catch (Exception $e) {
                 DB::rollBack();
-                // The records are gone with the rollback; their files must go too
-                app(ExpenseReceiptStore::class)->discardFiles($addedReceipts);
                 Log::error('Updating a business trip failed', ['exception' => $e, 'trip_id' => $trip->id]);
                 return redirect()
                     ->route('trip.edit', ['trip' => $trip])
@@ -1525,56 +1501,6 @@ class BusinessTripController extends Controller
         ]);
 
         return $validated['companions'] ?? [];
-    }
-
-    /**
-     * Receipt files sent with the trip form, by kind of expense; only who may manage receipts may send them.
-     *
-     * @return array<string, list<\Illuminate\Http\UploadedFile>>
-     */
-    private static function validateReceipts(Request $request, BusinessTrip $trip): array
-    {
-        if (! $request->has(self::RECEIPTS)) {
-            return [];
-        }
-        Gate::authorize('manageReceipts', $trip);
-
-        $request->validate([
-            self::RECEIPTS => ['array:'.implode(',', ReceiptKind::values())],
-            self::RECEIPTS.'.*' => ['array', self::roomForReceipts($trip)],
-            // nullable: an empty file field arrives as null and is simply left out below
-            self::RECEIPTS.'.*.*' => [...self::attachmentRules(), self::keepableFileName()],
-        ], [
-            self::RECEIPTS.'.array' => 'Doklady možno priložiť len k cestovnému, ubytovaniu, vložnému, poisteniu a iným nákladom.',
-        ]);
-
-        // An empty file field arrives as null; only real files go on
-        return array_filter(array_map(
-            static fn ($files) => array_values(array_filter((array) $files)),
-            (array) $request->file(self::RECEIPTS, [])
-        ));
-    }
-
-    /** At most MAX_RECEIPTS_PER_KIND receipts per kind of expense, counting those already kept. */
-    private static function roomForReceipts(BusinessTrip $trip): Closure
-    {
-        return static function (string $attribute, mixed $files, Closure $fail) use ($trip): void {
-            $kind = ReceiptKind::tryFrom(Str::afterLast($attribute, '.'));
-            $kept = $kind ? $trip->receipts()->where('kind', $kind)->count() : 0;
-            if ($kept + count(array_filter((array) $files)) > self::MAX_RECEIPTS_PER_KIND) {
-                $fail('K jednému druhu nákladov možno mať najviac '.self::MAX_RECEIPTS_PER_KIND.' dokladov.');
-            }
-        };
-    }
-
-    /** The original name is kept to name the download; a name longer than its column cannot be kept. */
-    private static function keepableFileName(): Closure
-    {
-        return static function (string $attribute, mixed $file, Closure $fail): void {
-            if ($file instanceof UploadedFile && mb_strlen($file->getClientOriginalName()) > self::MAX_FILE_NAME_LENGTH) {
-                $fail('Názov súboru je príliš dlhý, skráťte ho na najviac '.self::MAX_FILE_NAME_LENGTH.' znakov.');
-            }
-        };
     }
 
     private static function syncCompanions(BusinessTrip $trip, ?array $companionIds): void

@@ -96,8 +96,11 @@ Route::controller(BusinessTripController::class)
                     ->can('replaceAttachment', 'trip')
                     ->name('attachment.replace');
 
-                // Expense receipts (release 1.8): all of a trip as one ZIP, one receipt, removing one
+                // Expense receipts (release 1.8): uploading as soon as chosen, all of a trip as one ZIP, one receipt, removing one
                 Route::controller(ExpenseReceiptController::class)->scopeBindings()->group(static function () {
+                    Route::post('/{trip}/receipts', 'store')
+                        ->can('manageReceipts', 'trip')
+                        ->name('receipts.store');
                     Route::get('/{trip}/receipts', 'downloadAll')
                         ->can('view', 'trip')
                         ->name('receipts');
