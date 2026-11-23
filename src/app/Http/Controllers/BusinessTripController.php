@@ -410,9 +410,6 @@ class BusinessTripController extends Controller
      */
     public static function update(Request $request, BusinessTrip $trip): RedirectResponse
     {
-        if ($trip->state->isFinal()) {
-            throw ValidationException::withMessages(['state' => 'Invalid state for updating.']);
-        }
         // Check if the authenticated user is an admin
         $user = Auth::user();
         if (!$user) {
@@ -420,6 +417,11 @@ class BusinessTripController extends Controller
         }
 
         $isAdmin = $user->hasRole('admin');
+        // A cancelled trip stays as it was; a closed one only the secretariat may still correct (O21)
+        $correctsClosedTrip = $isAdmin && $trip->state === TripState::CLOSED;
+        if ($trip->state->isFinal() && !$correctsClosedTrip) {
+            throw ValidationException::withMessages(['state' => 'Invalid state for updating.']);
+        }
         $tripState = $trip->state;
 
         $oldTripData = $trip->getAttributes();
@@ -513,6 +515,10 @@ class BusinessTripController extends Controller
                 }
 
                 DB::commit();
+
+                if ($correctsClosedTrip) {
+                    self::logClosedTripCorrection($trip, $user, $oldTripData);
+                }
 
             } catch (Exception $e) {
                 DB::rollBack();
@@ -1353,6 +1359,21 @@ class BusinessTripController extends Controller
         // Validate user data
         $validatedUserData = $request->validate($rules);
         return $validatedUserData;
+    }
+
+    /**
+     * Until change auditing (2B.7) a correction of a closed trip leaves at least a trace in the log: who, which
+     * trip and which of its columns changed. Values stay out of the log, they may be personal data.
+     */
+    private static function logClosedTripCorrection(BusinessTrip $trip, User $secretariat, array $attributesBefore): void
+    {
+        $changed = array_keys(array_diff_assoc($trip->fresh()->getAttributes(), $attributesBefore));
+
+        Log::info('Closed trip corrected by the secretariat', [
+            'trip' => $trip->id,
+            'user' => $secretariat->id,
+            'changed' => array_values(array_diff($changed, ['updated_at'])),
+        ]);
     }
 
     /**
