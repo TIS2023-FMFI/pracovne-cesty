@@ -19,6 +19,12 @@ class IbanTest extends TestCase
         $this->assertSame('', (string) Iban::of(''));
     }
 
+    public function test_it_tells_whether_an_account_is_written_as_an_iban(): void
+    {
+        $this->assertTrue(Iban::of('SK31 1200 0000 1987 4263 7542')->looksLikeIban());
+        $this->assertFalse(Iban::of('026009593 1234567')->looksLikeIban());
+    }
+
     public static function validIbans(): array
     {
         return [

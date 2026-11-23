@@ -12,6 +12,8 @@ final class Iban implements Stringable
 {
     private const FORMAT = '/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/';
 
+    private const IBAN_START = '/^[A-Z]{2}[0-9]{2}/';
+
     private const CHECK_MODULUS = 97;
 
     private const VALID_REMAINDER = 1;
@@ -24,6 +26,12 @@ final class Iban implements Stringable
     public static function of(string $typed): self
     {
         return new self(strtoupper(preg_replace('/[\s\x{00A0}]+/u', '', $typed)));
+    }
+
+    /** Country letters and two check digits up front: an account that claims to be an IBAN. */
+    public function looksLikeIban(): bool
+    {
+        return preg_match(self::IBAN_START, $this->value) === 1;
     }
 
     public function hasValidCheckDigits(): bool

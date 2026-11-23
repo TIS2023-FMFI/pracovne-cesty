@@ -1450,7 +1450,7 @@ class BusinessTripController extends Controller
     private static function validateFixedTripData(Request $request): array
     {
         $validatedData = $request->validate([
-            'iban' => ['exclude_if:'.self::WITHOUT_REIMBURSEMENT.',true', 'required', 'string', new ValidIban()],
+            'iban' => ['exclude_if:'.self::WITHOUT_REIMBURSEMENT.',true', 'required', 'string', ValidIban::required()],
             'country_id' => 'required|exists:countries,id',
             'transport_id' => 'required|exists:transports,id',
             'place' => 'required|string|max:200',
@@ -1508,7 +1508,7 @@ class BusinessTripController extends Controller
                 'organiser_name' => 'required|string|max:100',
                 'ico' => 'nullable|string|max:8',
                 'organiser_address' => 'required|string|max:200',
-                'organiser_iban' => ['required', 'string', new ValidIban()],
+                'organiser_iban' => ['required', 'string', ValidIban::orIbanlessAccount()],
                 'amount' => 'required|string|max:20',
             ]);
 

@@ -70,6 +70,18 @@ class IbanTest extends DatabaseTestCase
         $this->assertSame(self::STORED, DB::table('conference_fees')->value('iban'));
     }
 
+    public function test_an_organiser_from_a_country_without_iban_keeps_its_own_account_number(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $fee = ['conference_fee' => 'on', 'organiser_name' => 'ACM', 'organiser_address' => 'New York', 'amount' => 'USD 350'];
+
+        $this->actingAs($traveller)
+            ->post(route('trip.store'), TripForm::filledInFor($traveller, $fee + ['organiser_iban' => '026009593 1234567']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('0260095931234567', DB::table('conference_fees')->value('iban'));
+    }
+
     public function test_editing_a_trip_refuses_a_mistyped_account(): void
     {
         $trip = BusinessTrip::factory()->create();
