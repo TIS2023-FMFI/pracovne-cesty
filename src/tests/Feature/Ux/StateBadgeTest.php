@@ -18,7 +18,7 @@ class StateBadgeTest extends DatabaseTestCase
         BusinessTrip::factory()->create();
         BusinessTrip::factory()->confirmed()->create();
 
-        $html = $this->actingAs($secretariat)->get(route('homepage', ['filter' => 'all']))->getContent();
+        $html = $this->actingAs($secretariat)->get(route('homepage', ['filter' => 'all', 'year' => 'all']))->getContent();
 
         $this->assertMatchesRegularExpression('/>\s*'.TripState::NEW->inSlovak().'\s*</', $html);
         $this->assertMatchesRegularExpression('/>\s*'.TripState::CONFIRMED->inSlovak().'\s*</', $html);
@@ -29,7 +29,7 @@ class StateBadgeTest extends DatabaseTestCase
         $secretariat = User::factory()->admin()->create();
         BusinessTrip::factory()->create();
 
-        $html = $this->actingAs($secretariat)->get(route('homepage', ['filter' => 'all']))->getContent();
+        $html = $this->actingAs($secretariat)->get(route('homepage', ['filter' => 'all', 'year' => 'all']))->getContent();
 
         $this->assertStringContainsString('background-color: '.TripState::NEW->iconColor(), $html);
         $this->assertStringContainsString('color: '.TripState::NEW->labelTextColor(), $html);

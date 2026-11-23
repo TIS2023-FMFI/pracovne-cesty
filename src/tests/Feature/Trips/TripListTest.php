@@ -18,6 +18,9 @@ class TripListTest extends DatabaseTestCase
 {
     private const PAGE_SIZE = 10;
 
+    /** Tests of other features list every year: factory trips may start next year (1.7.9 lists this year by default). */
+    private const ALL_YEARS = ['year' => 'all'];
+
     /** @return array<string, array{string}> */
     public static function listEntryPoints(): array
     {
@@ -33,7 +36,7 @@ class TripListTest extends DatabaseTestCase
         $own = BusinessTrip::factory()->for($traveller)->create();
         $foreign = BusinessTrip::factory()->create();
 
-        $response = $this->actingAs($traveller)->get(route($routeName));
+        $response = $this->actingAs($traveller)->get(route($routeName, self::ALL_YEARS));
 
         $response->assertOk();
         $response->assertViewIs('dashboard');
@@ -48,7 +51,7 @@ class TripListTest extends DatabaseTestCase
         $first = BusinessTrip::factory()->create();
         $second = BusinessTrip::factory()->create();
 
-        $response = $this->asSecretariat()->get(route($routeName));
+        $response = $this->asSecretariat()->get(route($routeName, self::ALL_YEARS));
 
         $response->assertViewIs('dashboard');
         $this->assertEqualsCanonicalizing([$first->id, $second->id], $this->listedIds($response));
@@ -60,7 +63,7 @@ class TripListTest extends DatabaseTestCase
         $adamec = User::factory()->employee()->create(['last_name' => 'Adamec']);
         $mazur = User::factory()->employee()->create(['last_name' => 'Mazur']);
 
-        $response = $this->asSecretariat()->get(route('trip.index'));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS));
 
         $lastNames = $response->viewData('users')->pluck('last_name')->all();
         $this->assertContains('Adamec', $lastNames);
@@ -76,7 +79,7 @@ class TripListTest extends DatabaseTestCase
     {
         $trips = $this->tripsInNewConfirmedAndCompletedState();
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['filter' => 'all']));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['filter' => 'all']));
 
         $this->assertEqualsCanonicalizing($trips->pluck('id')->all(), $this->listedIds($response));
     }
@@ -85,7 +88,7 @@ class TripListTest extends DatabaseTestCase
     {
         $trips = $this->tripsInNewConfirmedAndCompletedState();
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['filter' => 'unconfirmed']));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['filter' => 'unconfirmed']));
 
         $this->assertSame([$trips['new']->id], $this->listedIds($response));
     }
@@ -94,7 +97,7 @@ class TripListTest extends DatabaseTestCase
     {
         $trips = $this->tripsInNewConfirmedAndCompletedState();
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['filter' => 'unaccounted']));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['filter' => 'unaccounted']));
 
         $this->assertSame([$trips['completed']->id], $this->listedIds($response));
     }
@@ -103,7 +106,7 @@ class TripListTest extends DatabaseTestCase
     {
         $trips = $this->tripsInNewConfirmedAndCompletedState();
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['filter' => 'no-such-filter']));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['filter' => 'no-such-filter']));
 
         $this->assertEqualsCanonicalizing($trips->pluck('id')->all(), $this->listedIds($response));
     }
@@ -114,7 +117,7 @@ class TripListTest extends DatabaseTestCase
         $own = BusinessTrip::factory()->for($traveller)->create();
         $foreign = BusinessTrip::factory()->create();
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['user' => $traveller->id]));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['user' => $traveller->id]));
 
         $this->assertSame([$own->id], $this->listedIds($response));
         $this->assertNotNull(BusinessTrip::find($foreign->id));
@@ -126,7 +129,7 @@ class TripListTest extends DatabaseTestCase
         $ownCompleted = BusinessTrip::factory()->for($traveller)->completed()->create();
         $foreignNew = BusinessTrip::factory()->create();
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['filter' => 'unconfirmed', 'user' => $traveller->id]));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['filter' => 'unconfirmed', 'user' => $traveller->id]));
 
         $this->assertSame([$foreignNew->id], $this->listedIds($response));
         $this->assertNotNull(BusinessTrip::find($ownCompleted->id));
@@ -143,7 +146,7 @@ class TripListTest extends DatabaseTestCase
         $first = BusinessTrip::factory()->create();
         $second = BusinessTrip::factory()->create();
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['user' => $user]));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['user' => $user]));
 
         $response->assertOk();
         $listed = $response->viewData('trips')->pluck('id');
@@ -170,9 +173,74 @@ class TripListTest extends DatabaseTestCase
         BusinessTrip::factory()->for($other)->create();
         $query = array_map(static fn ($value) => $value === 'OTHER' ? $other->id : $value, $query);
 
-        $response = $this->actingAs($traveller)->get(route('trip.index', $query));
+        $response = $this->actingAs($traveller)->get(route('trip.index', self::ALL_YEARS + $query));
 
         $this->assertSame([$own->id], $this->listedIds($response));
+    }
+
+    // Year (1.7.9, O29) ---------------------------------------------------------------------------
+
+    public function test_by_default_only_trips_starting_this_year_are_listed(): void
+    {
+        $thisYear = $this->tripStartingIn(now()->year);
+        $this->tripStartingIn(now()->year - 1);
+        $this->tripStartingIn(now()->year + 1);
+
+        $this->assertSame([$thisYear->id], $this->listedIds($this->asSecretariat()->get(route('homepage', ['year' => null]))));
+    }
+
+    public function test_another_year_can_be_chosen(): void
+    {
+        $this->tripStartingIn(now()->year);
+        $lastYear = $this->tripStartingIn(now()->year - 1);
+
+        $response = $this->asSecretariat()->get(route('trip.index', ['year' => now()->year - 1]));
+
+        $this->assertSame([$lastYear->id], $this->listedIds($response));
+        $this->assertSame(now()->year - 1, $response->viewData('selectedYear'));
+    }
+
+    public function test_all_years_can_be_listed_together(): void
+    {
+        $this->tripStartingIn(now()->year);
+        $this->tripStartingIn(now()->year - 3);
+
+        $this->assertCount(2, $this->listedIds($this->asSecretariat()->get(route('trip.index', ['year' => 'all']))));
+    }
+
+    public function test_an_unusable_year_falls_back_to_this_year(): void
+    {
+        $thisYear = $this->tripStartingIn(now()->year);
+        $this->tripStartingIn(now()->year - 1);
+
+        $this->assertSame([$thisYear->id], $this->listedIds($this->asSecretariat()->get(route('trip.index', ['year' => 'abc']))));
+    }
+
+    public function test_the_year_applies_to_the_travellers_own_list_too(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $thisYear = $this->tripStartingIn(now()->year, $traveller);
+        $this->tripStartingIn(now()->year - 1, $traveller);
+
+        $this->assertSame([$thisYear->id], $this->listedIds($this->actingAs($traveller)->get(route('homepage'))));
+    }
+
+    public function test_the_year_switch_offers_the_years_with_trips_and_this_year_newest_first(): void
+    {
+        $this->tripStartingIn(now()->year - 2);
+        $this->tripStartingIn(now()->year + 1);
+
+        $response = $this->asSecretariat()->get(route('homepage'));
+
+        $this->assertSame([now()->year + 1, now()->year, now()->year - 2], $response->viewData('years'));
+        $response->assertSee('name="year"', false);
+    }
+
+    public function test_the_filter_links_keep_the_chosen_year(): void
+    {
+        $html = $this->asSecretariat()->get(route('homepage', ['year' => 2025]))->getContent();
+
+        $this->assertMatchesRegularExpression('/href="[^"]*filter=unconfirmed[^"]*year=2025/', $html);
     }
 
     // Sorting ------------------------------------------------------------------------------------
@@ -183,7 +251,7 @@ class TripListTest extends DatabaseTestCase
         $newest = $this->tripCreatedAt('2026-03-01 10:00:00');
         $middle = $this->tripCreatedAt('2026-02-01 10:00:00');
 
-        $response = $this->asSecretariat()->get(route('trip.index'));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS));
 
         $this->assertSame([$newest->id, $middle->id, $oldest->id], $this->listedIds($response));
     }
@@ -193,7 +261,7 @@ class TripListTest extends DatabaseTestCase
         $oldest = $this->tripCreatedAt('2026-01-01 10:00:00');
         $newest = $this->tripCreatedAt('2026-03-01 10:00:00');
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['sort' => 'date_created']));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['sort' => 'date_created']));
 
         $this->assertSame([$newest->id, $oldest->id], $this->listedIds($response));
     }
@@ -204,7 +272,7 @@ class TripListTest extends DatabaseTestCase
         $early = BusinessTrip::factory()->between(Carbon::parse('2026-12-01 08:00'), Carbon::parse('2026-12-03 18:00'))->create();
         $middle = BusinessTrip::factory()->between(Carbon::parse('2026-12-10 08:00'), Carbon::parse('2026-12-12 18:00'))->create();
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['sort' => 'date_start']));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['sort' => 'date_start']));
 
         $this->assertSame([$early->id, $middle->id, $late->id], $this->listedIds($response));
     }
@@ -215,7 +283,7 @@ class TripListTest extends DatabaseTestCase
         $bratislava = BusinessTrip::factory()->create(['place' => 'Bratislava']);
         $kosice = BusinessTrip::factory()->create(['place' => 'Kosice']);
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['sort' => 'place']));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['sort' => 'place']));
 
         $this->assertSame([$bratislava->id, $kosice->id, $zilina->id], $this->listedIds($response));
     }
@@ -226,7 +294,7 @@ class TripListTest extends DatabaseTestCase
         $hundred = BusinessTrip::factory()->confirmed()->create(['sofia_id' => '100']);
         $ten = BusinessTrip::factory()->confirmed()->create(['sofia_id' => '10']);
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['sort' => 'sofia_id']));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['sort' => 'sofia_id']));
 
         $this->assertSame([$hundred->id, $ten->id, $nine->id], $this->listedIds($response));
     }
@@ -237,7 +305,7 @@ class TripListTest extends DatabaseTestCase
         $newest = $this->tripCreatedAt('2026-03-01 10:00:00');
         $middle = $this->tripCreatedAt('2026-02-01 10:00:00');
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['sort' => 'no-such-sort']));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['sort' => 'no-such-sort']));
 
         $response->assertOk();
         $this->assertSame([$newest->id, $middle->id, $oldest->id], $this->listedIds($response));
@@ -249,7 +317,7 @@ class TripListTest extends DatabaseTestCase
         $new = BusinessTrip::factory()->create();
         BusinessTrip::factory()->confirmed()->create();
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['filter' => 'unconfirmed', 'sort' => 'no-such-sort']));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['filter' => 'unconfirmed', 'sort' => 'no-such-sort']));
 
         $this->assertSame([$new->id], $this->listedIds($response));
     }
@@ -260,7 +328,7 @@ class TripListTest extends DatabaseTestCase
         $zilina = BusinessTrip::factory()->for($traveller)->create(['place' => 'Zilina']);
         $bratislava = BusinessTrip::factory()->for($traveller)->create(['place' => 'Bratislava']);
 
-        $response = $this->actingAs($traveller)->get(route('trip.index', ['sort' => 'place']));
+        $response = $this->actingAs($traveller)->get(route('trip.index', self::ALL_YEARS + ['sort' => 'place']));
 
         $this->assertSame([$bratislava->id, $zilina->id], $this->listedIds($response));
     }
@@ -271,8 +339,8 @@ class TripListTest extends DatabaseTestCase
     {
         BusinessTrip::factory()->count(self::PAGE_SIZE + 1)->create();
 
-        $firstPage = $this->asSecretariat()->get(route('trip.index'));
-        $secondPage = $this->get(route('trip.index', ['page' => 2]));
+        $firstPage = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS));
+        $secondPage = $this->get(route('trip.index', self::ALL_YEARS + ['page' => 2]));
 
         $this->assertCount(self::PAGE_SIZE, $firstPage->viewData('trips')->items());
         $this->assertSame(self::PAGE_SIZE + 1, $firstPage->viewData('trips')->total());
@@ -283,12 +351,12 @@ class TripListTest extends DatabaseTestCase
     {
         BusinessTrip::factory()->count(self::PAGE_SIZE + 1)->create();
 
-        $response = $this->asSecretariat()->get(route('trip.index', ['filter' => 'unconfirmed', 'sort' => 'place']));
+        $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['filter' => 'unconfirmed', 'sort' => 'place']));
 
         $nextPageUrl = $response->viewData('trips')->nextPageUrl();
         $this->assertNotNull($nextPageUrl);
         parse_str(parse_url($nextPageUrl, PHP_URL_QUERY), $query);
-        $this->assertSame(['filter' => 'unconfirmed', 'sort' => 'place', 'page' => '2'], $query);
+        $this->assertSame(['year' => 'all', 'filter' => 'unconfirmed', 'sort' => 'place', 'page' => '2'], $query);
     }
 
     // --------------------------------------------------------------------------------------------
@@ -312,6 +380,15 @@ class TripListTest extends DatabaseTestCase
             'confirmed' => BusinessTrip::factory()->confirmed()->create(),
             'completed' => BusinessTrip::factory()->completed()->create(),
         ]);
+    }
+
+    private function tripStartingIn(int $year, ?User $traveller = null): BusinessTrip
+    {
+        $start = Carbon::create($year, 6, 10, 8);
+        $factory = BusinessTrip::factory();
+
+        return ($traveller ? $factory->for($traveller) : $factory)
+            ->create(['datetime_start' => $start, 'datetime_end' => $start->copy()->addDays(2)]);
     }
 
     private function tripCreatedAt(string $moment): BusinessTrip

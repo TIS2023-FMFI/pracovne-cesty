@@ -100,6 +100,10 @@ class BusinessTripController extends Controller
     private const FILE_NAME_REPLACEMENT = '-';
     private const PREPAID_MARK = ' (PR)';
 
+    public const YEAR_PARAMETER = 'year';
+
+    public const ALL_YEARS = 'all';
+
     /**
      * Returning view with details from all trips
      * @throws Exception
@@ -159,6 +163,13 @@ class BusinessTripController extends Controller
             $users = null;
         }
 
+        // Only the trips starting in the chosen year, this one unless asked otherwise (1.7.9, O29)
+        $years = self::yearsWithTrips($user->hasRole('admin') ? BusinessTrip::query() : $user->businessTrips());
+        $selectedYear = self::listedYear($request);
+        if ($selectedYear !== null) {
+            $trips = $trips->whereYear('datetime_start', $selectedYear);
+        }
+
         // Apply sorting based on the 'sort' parameter
         $trips = match ($sort) {
             'date_start' => $trips->orderBy('datetime_start', 'asc'),
@@ -174,7 +185,32 @@ class BusinessTripController extends Controller
         return view('dashboard', [
             'trips' => $trips,
             'users' => $users,
+            'years' => $years,
+            'selectedYear' => $selectedYear,
         ]);
+    }
+
+    /** The year whose trips the list shows: a year from the query, all of them, or this year when none is usable. */
+    private static function listedYear(Request $request): ?int
+    {
+        $year = $request->query(self::YEAR_PARAMETER);
+        if ($year === self::ALL_YEARS) {
+            return null;
+        }
+
+        return is_string($year) && preg_match('/^\d{4}$/', $year) === 1 ? (int) $year : now()->year;
+    }
+
+    /**
+     * Years in which some of the given trips start, and this year even without trips, newest first.
+     *
+     * @return list<int>
+     */
+    private static function yearsWithTrips($trips): array
+    {
+        return $trips->toBase()->reorder()->selectRaw('DISTINCT YEAR(datetime_start) AS year')->whereNotNull('datetime_start')
+            ->pluck('year')->map(static fn ($year) => (int) $year)
+            ->push(now()->year)->unique()->sortDesc()->values()->all();
     }
 
     /**

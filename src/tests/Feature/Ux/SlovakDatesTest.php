@@ -20,7 +20,7 @@ class SlovakDatesTest extends DatabaseTestCase
         $secretariat = User::factory()->admin()->create();
         BusinessTrip::factory()->between(Carbon::create(2026, 12, 3, 8, 0), Carbon::create(2026, 12, 5, 16, 0))->create();
 
-        $html = $this->actingAs($secretariat)->get(route('homepage', ['filter' => 'all']))->getContent();
+        $html = $this->actingAs($secretariat)->get(route('homepage', ['filter' => 'all', 'year' => 'all']))->getContent();
 
         $this->assertStringContainsString('3. 12. 2026 - 5. 12. 2026', $html);
     }

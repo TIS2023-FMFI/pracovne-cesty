@@ -185,7 +185,7 @@ class TripDestinationTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->confirmed()->create(['user_id' => $this->traveller->id]);
 
-        $this->actingAs($this->traveller)->get(route('homepage'))
+        $this->actingAs($this->traveller)->get(route('homepage', ['year' => 'all']))
             ->assertSee('Správu podať do: ' . SlovakDate::date($trip->datetime_end->copy()->addDays(10)));
     }
 
