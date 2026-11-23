@@ -13,6 +13,7 @@ use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Rules\AllowedAttachment;
 use App\Rules\LastsAtMostAYear;
+use App\Support\FormDraft;
 use App\Support\PrintableText;
 use App\Support\SlovakDate;
 use App\ValueObjects\MealDeductions;
@@ -337,7 +338,8 @@ class BusinessTripController extends Controller
         //Redirecting to the homepage
         return redirect()->route('homepage')
             ->with('warning', $warningMessage)
-            ->with('message', $message);
+            ->with('message', $message)
+            ->with(FormDraft::SAVED_FLASH, true);
     }
 
     /**
@@ -621,16 +623,19 @@ class BusinessTripController extends Controller
                 $status = SynchronizationController::updateSingleBusinessTrip($trip->id);
 
                 if (!$status) {
+                    // The trip itself is saved; only the attendance record is behind
                     return redirect()
                         ->route('trip.edit', ['trip' => $trip])
-                        ->with('message', 'Doplnenú cestu sa nepodarilo zosynchronizovať s dochádzkovým systémom.');
+                        ->with('message', 'Doplnenú cestu sa nepodarilo zosynchronizovať s dochádzkovým systémom.')
+                        ->with(FormDraft::SAVED_FLASH, true);
                 }
             }
         }
 
         return redirect()
             ->route('trip.edit', ['trip' => $trip])
-            ->with('message', 'Údaje o ceste boli úspešne aktualizované.');
+            ->with('message', 'Údaje o ceste boli úspešne aktualizované.')
+            ->with(FormDraft::SAVED_FLASH, true);
     }
 
     private static function removeReimbursement(BusinessTrip $trip): void

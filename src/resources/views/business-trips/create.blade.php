@@ -5,6 +5,7 @@
     use App\Models\Contribution;
     use App\Models\SppSymbol;
     use App\Enums\SppStatus;
+    use App\Support\FormDraft;
 
     $old_country_id = old("country_id");
     $old_transport_id = old("transport_id");
@@ -47,6 +48,7 @@
         <p><span style="color: red;">{{ $message }}</span></p>
         @enderror
         <form method="POST" action="{{ route('trip.store') }}" enctype="multipart/form-data"
+              data-form-draft="{{ FormDraft::newTripKey(Auth::user(), $user) }}"
               x-data="{ withoutReimbursement: {{ old('without_reimbursement') ? 'true' : 'false' }} }">
             @csrf
             <x-simple-input name="target_user" :value="$user->id" hidden/>

@@ -18,9 +18,12 @@
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.3.1/dist/js/bootstrap.min.js" integrity="sha384-JjSmVgyd0p3pXB1rRibZUAYoIIy6OrQ6VrjIEaFf/nJGzIxFDsf4x0xIM+B07jRM" crossOrigin="anonymous"></script>
     <script src="https://kit.fontawesome.com/d99df24710.js" crossOrigin="anonymous"></script>
+    @auth
+    <script type="module" src="{{ asset('js/form-draft.js') }}"></script>
+    @endauth
 </head>
 
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100" @if(session(\App\Support\FormDraft::SAVED_FLASH)) data-form-draft-saved @endif>
     <div class="header-top-panel sticky-top">
         <div class="container d-flex flex-wrap justify-content-between py-2 align-items-center">
                 @auth
@@ -37,7 +40,7 @@
                     </nav>
                     <div class="d-flex align-items-center ml-auto">
                     <span class="text-white mx-2">Prihlásený ako: <b>{{Auth::user()->first_name.' '.Auth::user()->last_name}}</b></span>
-                    <form method="POST" action="{{ route('user.logout') }}">
+                    <form method="POST" action="{{ route('user.logout') }}" data-form-draft-logout>
                         @csrf
                         <button class="btn btn-sm btn-danger">
                             <i class="text-white fa-solid fa-right-to-bracket"></i>

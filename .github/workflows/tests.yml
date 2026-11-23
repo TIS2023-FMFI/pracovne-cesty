@@ -77,6 +77,10 @@ jobs:
       - name: Run tests
         run: php artisan test
 
+      # Browser scripts keep their logic in plain modules tested with Node's own runner (no npm packages).
+      - name: Run JavaScript tests
+        run: node --test tests/js/
+
   style:
     name: Code style of changed files
     if: github.event_name == 'pull_request'

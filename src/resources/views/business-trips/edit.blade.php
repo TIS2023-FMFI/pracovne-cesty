@@ -9,6 +9,7 @@ use App\Enums\TripState;
 use App\Enums\DocumentType;
 use App\Enums\SppStatus;
 use App\Enums\UserType;
+use App\Support\FormDraft;
 use Illuminate\Support\Facades\Auth;
 
 $isAdmin = Auth::user()->hasRole('admin');
@@ -90,6 +91,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         </div>
 
         <form method="POST" action="{{ route('trip.update', ['trip' => $trip->id]) }}" enctype="multipart/form-data"
+              data-form-draft="{{ FormDraft::tripKey($trip, Auth::user()) }}"
               x-data="{ withoutReimbursement: {{ old('without_reimbursement', $trip->without_reimbursement) ? 'true' : 'false' }} }">
             @csrf
             @method('PUT')
@@ -548,13 +550,13 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                             <tr>
                                 <th>Dátum</th>
                                 <th>
-                                    <x-checkbox name="allBreakfast" control="checkBreakfast" label="Raňajky"/>
+                                    <x-checkbox name="allBreakfast" data-form-draft-skip control="checkBreakfast" label="Raňajky"/>
                                 </th>
                                 <th>
-                                    <x-checkbox name="allLunches" control="checkLunch" label="Obed"/>
+                                    <x-checkbox name="allLunches" data-form-draft-skip control="checkLunch" label="Obed"/>
                                 </th>
                                 <th>
-                                    <x-checkbox name="allDinners" control="checkDinner" label="Večera"/>
+                                    <x-checkbox name="allDinners" data-form-draft-skip control="checkDinner" label="Večera"/>
                                 </th>
                             </tr>
                             </thead>
