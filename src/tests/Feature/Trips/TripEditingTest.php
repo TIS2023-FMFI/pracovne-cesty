@@ -459,7 +459,7 @@ class TripEditingTest extends DatabaseTestCase
         $response = $this->actingAs(User::factory()->admin()->create())
             ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '90012345']);
 
-        $response->assertSessionHasErrors(['dochadzka_id' => 'Osobné číslo 90012345 v Dochádzke neexistuje.']);
+        $response->assertSessionHasErrors(['dochadzka_id' => 'Osobné číslo 90012345 v Dochádzke neexistuje. Ak cestujúci v Dochádzke nie je, nechajte pole prázdne.']);
         $this->assertSame(TripState::NEW, $trip->fresh()->state);
         $this->assertNull($student->fresh()->personal_id_dochadzka);
     }

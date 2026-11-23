@@ -800,7 +800,7 @@ class BusinessTripController extends Controller
             'sofia_id' => 'required|string|max:40',
             'dochadzka_id' => $rule,
         ], [
-            'dochadzka_id.exists' => 'Osobné číslo :input v Dochádzke neexistuje.',
+            'dochadzka_id.exists' => 'Osobné číslo :input v Dochádzke neexistuje. Ak cestujúci v Dochádzke nie je, nechajte pole prázdne.',
         ]);
 
         // Check if the sofia_id is a duplicate
