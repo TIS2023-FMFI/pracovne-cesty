@@ -13,7 +13,14 @@ use Throwable;
 
 class TripReportDeadlineReminder extends Command
 {
-    private const DAYS_SINCE_RETURN = 4;
+    /** The report is due this many days after the trip ends, as the Compensation Agreement states. */
+    private const REPORT_DUE_DAYS = 10;
+
+    /**
+     * Sent three days before the deadline, so the traveller still has time to file the report.
+     * The mail says "o N dni": that plural fits 2 to 4 days left; reword it if the gap changes.
+     */
+    private const DAYS_SINCE_RETURN = 7;
 
     /**
      * The name and signature of the console command.
@@ -48,8 +55,11 @@ class TripReportDeadlineReminder extends Command
     private function remind(BusinessTrip $trip): void
     {
         $recipient = $trip->user->email;
-        $message = 'Upozorňujeme Vás, že o 3 dni uplynie termín na podanie správy z pracovnej cesty ukončenej '
-            . SlovakDate::dateTime($trip->datetime_end) . ' na mieste ' . $trip->place . ' .';
+        $deadline = $trip->datetime_end->copy()->addDays(self::REPORT_DUE_DAYS);
+        $daysLeft = self::REPORT_DUE_DAYS - self::DAYS_SINCE_RETURN;
+        $message = 'Upozorňujeme Vás, že o ' . $daysLeft . ' dni, ' . SlovakDate::date($deadline)
+            . ', uplynie termín na podanie správy z pracovnej cesty ukončenej '
+            . SlovakDate::dateTime($trip->datetime_end) . ' na mieste ' . $trip->place . '.';
         $viewTemplate = 'emails.trip_report_reminder_user';
 
         $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - blížiaci sa termín na podanie správy', route('trip.edit', $trip));

@@ -5,6 +5,7 @@ namespace Tests\Feature\Console;
 use App\Enums\TripState;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
+use App\Support\SlovakDate;
 use Database\Factories\BusinessTripFactory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -86,9 +87,9 @@ class TripReportRemindersTest extends DatabaseTestCase
     public function test_a_trip_that_cannot_be_reminded_does_not_stop_the_deadline_reminders_for_others(): void
     {
         Log::spy();
-        $orphaned = $this->tripThatEnded(4)->confirmed()->create();
+        $orphaned = $this->tripThatEnded(7)->confirmed()->create();
         $orphaned->user->delete();
-        $trip = $this->tripThatEnded(4)->confirmed()->create();
+        $trip = $this->tripThatEnded(7)->confirmed()->create();
 
         $this->artisan(self::DEADLINE_REMINDER)->assertSuccessful();
 
@@ -98,18 +99,39 @@ class TripReportRemindersTest extends DatabaseTestCase
             ->once();
     }
 
-    public function test_deadline_reminder_goes_to_the_traveller_whose_confirmed_trip_ended_four_days_ago(): void
+    public function test_deadline_reminder_goes_to_the_traveller_whose_confirmed_trip_ended_seven_days_ago(): void
     {
-        $trip = $this->tripThatEnded(4)->confirmed()->create();
+        $trip = $this->tripThatEnded(7)->confirmed()->create();
 
         $this->artisan(self::DEADLINE_REMINDER);
 
         $this->assertReminded($trip);
     }
 
-    public function test_deadline_reminder_is_not_sent_for_a_completed_trip_that_ended_four_days_ago(): void
+    public function test_deadline_reminder_names_the_report_deadline_ten_days_after_the_trip_ended(): void
     {
-        $trip = $this->tripThatEnded(4)->completed()->create();
+        $trip = $this->tripThatEnded(7)->confirmed()->create();
+        $deadline = SlovakDate::date($trip->datetime_end->copy()->addDays(10));
+
+        $this->artisan(self::DEADLINE_REMINDER);
+
+        Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($trip->user->email)
+            && str_contains($mail->messageText, 'o 3 dni')
+            && str_contains($mail->messageText, $deadline));
+    }
+
+    public function test_deadline_reminder_is_not_sent_four_days_after_the_trip_ended(): void
+    {
+        $trip = $this->tripThatEnded(4)->confirmed()->create();
+
+        $this->artisan(self::DEADLINE_REMINDER);
+
+        $this->assertNotReminded($trip);
+    }
+
+    public function test_deadline_reminder_is_not_sent_for_a_completed_trip_that_ended_seven_days_ago(): void
+    {
+        $trip = $this->tripThatEnded(7)->completed()->create();
 
         $this->artisan(self::DEADLINE_REMINDER);
 

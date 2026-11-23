@@ -107,8 +107,8 @@ class MailLinksTest extends DatabaseTestCase
     {
         $this->travelTo(Carbon::now()->setTime(12, 0));
         $trip = BusinessTrip::factory()->confirmed()->create([
-            'datetime_start' => Carbon::now()->subDays(6)->setTime(8, 0),
-            'datetime_end' => Carbon::now()->subDays(4)->setTime(16, 0),
+            'datetime_start' => Carbon::now()->subDays(9)->setTime(8, 0),
+            'datetime_end' => Carbon::now()->subDays(7)->setTime(16, 0),
         ]);
 
         $this->artisan('trip-reports:send-deadline-reminders');
