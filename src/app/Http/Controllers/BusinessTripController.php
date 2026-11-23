@@ -7,8 +7,8 @@ use App\Enums\DocumentType;
 use App\Enums\Meal;
 use App\Enums\PositionTitle;
 use App\Enums\PritomnostUserStatus;
-use App\Enums\TripState;
 use App\Enums\ReceiptKind;
+use App\Enums\TripState;
 use App\Enums\TripType;
 use App\Enums\UserType;
 use App\Mail\SimpleMail;
@@ -35,6 +35,7 @@ use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use DateTime;
 use Exception;
+use Throwable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -268,7 +269,8 @@ class BusinessTripController extends Controller
             return redirect()->back()->withInput()->withErrors(["duplicate" => "Cesta s rovnakými údajmi už v systéme existuje a preto táto cesta nebola uložená."]);
         }
 
-        $feeInvoiceFiles = self::validateFeeInvoices($request);
+        // Invoices only come with a requested fee; the hidden fee section still sends its file input
+        $feeInvoiceFiles = $isConferenceFee ? self::validateFeeInvoices($request) : [];
         $feeInvoices = [];
 
         // Start DB transaction before writing
@@ -316,7 +318,7 @@ class BusinessTripController extends Controller
             // Save changes
             DB::commit();
 
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             // Rollback in case something went wrong
             DB::rollBack();
             app(ExpenseReceiptStore::class)->discardFiles($feeInvoices);
@@ -682,6 +684,8 @@ class BusinessTripController extends Controller
     {
         $trip->conferenceFee()->delete();
         $trip->update(['conference_fee_id' => null]);
+        // Its invoices would be left where nobody can see or remove them (O49)
+        app(ExpenseReceiptStore::class)->removeAllOf($trip, ReceiptKind::FEE_INVOICE);
     }
 
     /**
@@ -1425,7 +1429,7 @@ class BusinessTripController extends Controller
     {
         $request->validate([
             'fee_invoices' => ['nullable', 'array', 'max:'.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND],
-            'fee_invoices.*' => self::attachmentRules(),
+            'fee_invoices.*' => [...self::attachmentRules(), ExpenseReceiptController::keepableFileName()],
         ], [
             'fee_invoices.max' => 'Faktúr k vložnému môže byť najviac '.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND.'.',
         ]);

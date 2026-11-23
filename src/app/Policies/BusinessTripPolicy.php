@@ -81,7 +81,7 @@ class BusinessTripPolicy
     {
         return $businessTrip->conference_fee_id !== null
             && ! $businessTrip->state->isFinal()
-            && ($user->hasRole('admin') || $this->view($user, $businessTrip));
+            && $this->view($user, $businessTrip);
     }
 
     /**

@@ -108,7 +108,61 @@ class ConferenceFeeInvoiceTest extends DatabaseTestCase
             ->assertSee('data-kind="'.ReceiptKind::FEE_INVOICE->value.'"', false);
     }
 
+    public function test_removing_the_fee_removes_its_invoices(): void
+    {
+        $trip = $this->tripWithFee(TripState::NEW);
+        $this->upload($trip, $trip->user)->assertCreated();
+        $invoice = ExpenseReceipt::sole();
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->put(route('trip.update', $trip), $this->editFormWithoutFee($trip))
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($trip->fresh()->conference_fee_id);
+        $this->assertSame(0, ExpenseReceipt::count());
+        Storage::disk('uploads')->assertMissing($invoice->stored_path);
+    }
+
+    public function test_an_invoice_with_a_name_too_long_to_keep_is_refused_with_the_new_trip(): void
+    {
+        $traveller = User::factory()->employee()->create();
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, self::FEE + [
+            'fee_invoices' => [$this->pdf(str_repeat('f', 252).'.pdf')],
+        ]))->assertSessionHasErrors('fee_invoices.0');
+
+        $this->assertSame(0, BusinessTrip::count());
+    }
+
+    public function test_invoices_are_ignored_when_no_fee_is_requested(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $notAllowed = UploadedFile::fake()->create('program.exe', 5);
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'fee_invoices' => [$notAllowed],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame(1, BusinessTrip::count());
+        $this->assertSame(0, ExpenseReceipt::count());
+    }
+
     // ----------------------------------------------------------------------------------------------
+
+    /** The trip form as the secretariat sends it, with the conference fee box left unchecked. */
+    private function editFormWithoutFee(BusinessTrip $trip): array
+    {
+        return TripForm::filledInFor($trip->user, [
+            'country_id' => $trip->country_id,
+            'place' => $trip->place,
+            'datetime_start' => $trip->datetime_start->format(TripForm::DATETIME_LOCAL_FORMAT),
+            'datetime_end' => $trip->datetime_end->format(TripForm::DATETIME_LOCAL_FORMAT),
+            'transport_id' => $trip->transport_id,
+            'trip_purpose_id' => $trip->trip_purpose_id,
+            'spp_symbol_id' => $trip->spp_symbol_id,
+            'sofia_id' => $trip->sofia_id,
+        ]);
+    }
 
     private function tripWithFee(TripState $state): BusinessTrip
     {

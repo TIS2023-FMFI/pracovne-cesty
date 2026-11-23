@@ -8,6 +8,7 @@ use App\Models\ExpenseReceipt;
 use App\Models\User;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
@@ -72,6 +73,18 @@ final class ExpenseReceiptStore
     {
         $receipt->delete();
         $this->disk()->delete($receipt->stored_path);
+    }
+
+    /**
+     * Removes every receipt of one kind, e.g. the invoices when the conference fee is no longer requested.
+     * The files go only once the surrounding transaction is committed, so a rolled-back save keeps them.
+     */
+    public function removeAllOf(BusinessTrip $trip, ReceiptKind $kind): void
+    {
+        $receipts = $trip->receipts()->where('kind', $kind)->get();
+        $trip->receipts()->where('kind', $kind)->delete();
+
+        DB::afterCommit(fn () => $this->discardFiles($receipts->all()));
     }
 
     public function exists(ExpenseReceipt $receipt): bool

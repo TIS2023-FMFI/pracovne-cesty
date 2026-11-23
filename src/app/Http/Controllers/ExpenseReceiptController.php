@@ -43,7 +43,7 @@ class ExpenseReceiptController extends Controller
             'files' => ['required', 'array', 'min:1', self::roomForReceipts($trip, $request)],
             'files.*' => [...BusinessTripController::attachmentRules(), self::keepableFileName()],
         ], [
-            'kind.*' => 'Doklady možno priložiť len k cestovnému, ubytovaniu, vložnému, poisteniu, iným nákladom a k úhrade vložného.',
+            'kind.*' => 'Doklady možno priložiť len k cestovnému, ubytovaniu, vložnému, poisteniu, iným nákladom a k faktúre k vložnému.',
             'files.required' => 'Vyberte súbor s dokladom.',
         ]);
         $kind = ReceiptKind::from($validated['kind']);
@@ -118,7 +118,7 @@ class ExpenseReceiptController extends Controller
     }
 
     /** The original name is kept to name the download; a name longer than its column cannot be kept. */
-    private static function keepableFileName(): Closure
+    public static function keepableFileName(): Closure
     {
         return static function (string $attribute, mixed $file, Closure $fail): void {
             if ($file instanceof UploadedFile && mb_strlen($file->getClientOriginalName()) > self::MAX_FILE_NAME_LENGTH) {
