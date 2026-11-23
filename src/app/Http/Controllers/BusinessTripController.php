@@ -1038,9 +1038,7 @@ class BusinessTripController extends Controller
                     . ' -- '
                     . $trip->datetime_end->format('d.m.Y');
 
-                $name = ($trip->user->academic_degrees ?? '')
-                    . ' ' . $trip->user->first_name
-                    . ' ' . $trip->user->last_name;
+                $name = $trip->user->nameWithDegrees();
 
                 $data = [
                     'orderNumber' => $trip->sofia_id,
@@ -1066,7 +1064,7 @@ class BusinessTripController extends Controller
                 $data = [
                     'firstName' => $trip->user->first_name,
                     'lastName' => $trip->user->last_name,
-                    'academicDegree' => $trip->user->academic_degrees,
+                    'academicDegree' => $trip->user->degrees(),
                     'address' => $trip->user->address,
                     'contributionA' => $contributions->contains('id', 1) ? '\checkmark\ ' : '',
                     'contributionB' => $contributions->contains('id', 2) ? '\checkmark\ ' : '',
@@ -1115,7 +1113,7 @@ class BusinessTripController extends Controller
 
                 $data = [
                     'amount' => $trip->conferenceFee->amount ?? "",
-                    'source' => "",
+                    'source' => self::fundingSource($trip, $settings),
                     'sppSymbol' => $trip->sppSymbol->spp_symbol ?? "",
                     'functionalRegion' => $trip->sppSymbol->functional_region ?? "",
                     'financialCentre' => $trip->sppSymbol->financial_centre ?? "",
@@ -1138,7 +1136,7 @@ class BusinessTripController extends Controller
                     // ! rename fields PDF template
                     'amount' => $trip->conferenceFee->amount ?? "Žiadne",
                     'grantee' => $trip->conferenceFee->organiser_name ?? "---",
-                    'source' => "",
+                    'source' => self::fundingSource($trip, $settings),
                     'address' => $trip->conferenceFee->organiser_address ?? "---",
                     'functionalRegion' => $trip->sppSymbol->functional_region ?? "",
                     'sppSymbol' => $trip->sppSymbol->spp_symbol ?? "",
@@ -1157,9 +1155,7 @@ class BusinessTripController extends Controller
                         403
                     );
                 }
-                $name = ($trip->user->academic_degrees ?? '')
-                    . ' ' . $trip->user->first_name
-                    . ' ' . $trip->user->last_name;
+                $name = $trip->user->nameWithDegrees();
 
                 $mealsReimbursementText = $trip->meals_reimbursement
                     ? 'Mám záujem'
@@ -1378,6 +1374,7 @@ class BusinessTripController extends Controller
             'first_name' => 'required|string|max:50',
             'last_name' => 'required|string|max:50',
             'academic_degrees' => 'nullable|string|max:30',
+            'academic_degrees_after' => 'nullable|string|max:30',
             'department' => 'required|string|max:10',
             'address' => $rule . '|string|max:200',
         ];
@@ -1408,6 +1405,14 @@ class BusinessTripController extends Controller
             'user' => $secretariat->id,
             'changed' => array_values(array_diff($changed, ['updated_at'])),
         ]);
+    }
+
+    /** The source printed in the budget table of the control sheet and the payment order (task 1.6.5). */
+    private static function fundingSource(BusinessTrip $trip, DocumentSettings $settings): string
+    {
+        $usualSource = $settings->value('funding_source');
+
+        return $trip->sppSymbol?->fundingSource($usualSource) ?? $usualSource;
     }
 
     /**

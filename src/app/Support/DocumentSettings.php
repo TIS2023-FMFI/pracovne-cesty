@@ -21,6 +21,16 @@ final class DocumentSettings
         'internal_regulation' => ['Vnútorný predpis (Kontrolný list)', '1/2023'],
         'account_domestic' => ['Účet – tuzemská cesta (Dohoda)', '631001'],
         'account_foreign' => ['Účet – zahraničná cesta (Dohoda)', '631002'],
+        'funding_source' => ['Zdroj financovania (ak ho ŠPP prvok nemá vlastný)', '111'],
+        'vat_rate' => ['Sadzba DPH v % (Kontrolný list)', '23'],
+        'organisational_unit' => ['Organizačný útvar (Platobný príkaz)', 'Katedra aplikovanej informatiky'],
+    ];
+
+    private const TEXT_RULE = 'required|string|max:255';
+
+    /** Settings that are not free text; a VAT rate typed as "23 %" would print "23 % % DPH". */
+    private const RULES = [
+        'vat_rate' => 'required|numeric|between:0,100',
     ];
 
     private const LABEL = 0;
@@ -46,6 +56,11 @@ final class DocumentSettings
         foreach (array_intersect_key($values, self::FIELDS) as $key => $value) {
             DocumentSetting::updateOrCreate(['key' => $key], ['value' => $value]);
         }
+    }
+
+    public static function rule(string $key): string
+    {
+        return self::RULES[$key] ?? self::TEXT_RULE;
     }
 
     public static function label(string $key): string

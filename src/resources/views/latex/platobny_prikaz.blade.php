@@ -48,7 +48,7 @@
 
 Číslo: \hspace*{0.27\linewidth} Za účet: \textbf{dotačnej činnosti/nedotačnej činnosti/podnikateľskej činnosti*}
 
-Vystavený organizačným útvarom RUK/fakulty:
+Vystavený organizačným útvarom RUK/fakulty: \textbf{@latex($organisationalUnit)}
 
 \bgroup
 \def\arraystretch{2}

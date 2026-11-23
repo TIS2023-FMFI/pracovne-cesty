@@ -63,6 +63,31 @@ class SppSymbolManagementTest extends DatabaseTestCase
 
     // Creating -----------------------------------------------------------------------------------
 
+    public function test_a_symbol_keeps_its_own_funding_source_and_empty_means_the_default(): void
+    {
+        $this->asSecretariat()->post(route('spp.store'), $this->validForm(['source' => '1AC1']))->assertSessionHasNoErrors();
+        $this->asSecretariat()->post(route('spp.store'), $this->validForm(['spp_symbol' => self::OTHER_SYMBOL, 'source' => '']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('1AC1', SppSymbol::where('spp_symbol', self::SYMBOL)->value('source'));
+        $this->assertNull(SppSymbol::where('spp_symbol', self::OTHER_SYMBOL)->value('source'));
+    }
+
+    public function test_the_form_names_the_default_funding_source(): void
+    {
+        $this->asSecretariat()->get(route('spp.manage'))->assertViewHas('default_funding_source', '111');
+    }
+
+    public function test_the_funding_source_of_a_symbol_can_be_changed(): void
+    {
+        $symbol = SppSymbol::factory()->active()->create(['spp_symbol' => self::SYMBOL]);
+
+        $this->asSecretariat()->put(route('spp.update', $symbol->id), $this->validForm(['source' => '131L']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('131L', $symbol->fresh()->source);
+    }
+
     public function test_secretariat_creates_a_symbol_that_is_active_from_the_start(): void
     {
         $grantee = User::factory()->employee()->create();

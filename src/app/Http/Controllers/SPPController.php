@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SppSymbol;
 use App\Models\User;
+use App\Support\DocumentSettings;
 use App\Enums\SppStatus;
 use Illuminate\Http\Request;
 use \Illuminate\Http\RedirectResponse;
@@ -24,6 +25,7 @@ class SPPController extends Controller
             'deactivated_symbols' =>
                 SppSymbol::where('status', SppStatus::DEACTIVATED)
                     ->pluck('spp_symbol', 'id'),
+            'default_funding_source' => DocumentSettings::current()->value('funding_source'),
             'all_users' => User::select('id', 'first_name', 'last_name', 'academic_degrees')
                 ->get()]);
     }
@@ -51,6 +53,7 @@ class SPPController extends Controller
             'spp' => 'ŠPP prvok',
             'agency' => 'Agentúra',
             'acronym' => 'Akronym projektu',
+            'source' => 'zdroj financovania',
         ];
         $validatedData = $request->validate([
             'spp_symbol' => 'required|string|max:30|unique:spp_symbols,spp_symbol',
@@ -59,6 +62,7 @@ class SPPController extends Controller
             'grantee' => 'required|exists:users,id',
             'agency' => 'required|max:100',
             'acronym' => 'required|max:10',
+            'source' => 'nullable|string|max:10',
         ],$customMessages, $customAttributes);
 
         SppSymbol::create($validatedData);
@@ -81,6 +85,7 @@ class SPPController extends Controller
             'deactivated_symbols' => SppSymbol::where('status', SppStatus::DEACTIVATED)
                 ->pluck('spp_symbol', 'id'),
             'editing_spp' => $sppSymbol, // Pass selected SPP Symbol for editing
+            'default_funding_source' => DocumentSettings::current()->value('funding_source'),
             'all_users' => User::select('id', 'first_name', 'last_name', 'academic_degrees')
                 ->get(),
         ]);
@@ -101,6 +106,7 @@ class SPPController extends Controller
             'grantee' => 'príjemca',
             'agency' => 'Agentúra',
             'acronym' => 'Akronym projektu',
+            'source' => 'zdroj financovania',
         ];
 
         $validatedData = $request->validate([
@@ -110,6 +116,7 @@ class SPPController extends Controller
             'grantee' => 'required|exists:users,id',
             'agency' => 'required|max:100',
             'acronym' => 'required|max:10',
+            'source' => 'nullable|string|max:10',
         ], $customMessages, $customAttributes);
 
         // Retrieve and update the SPP symbol

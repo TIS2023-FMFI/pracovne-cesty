@@ -66,6 +66,13 @@ class DocumentSettingsTest extends DatabaseTestCase
             ->assertSessionHasErrors('staff.'.PositionTitle::DEAN->value.'.incumbent_name');
     }
 
+    public function test_the_vat_rate_is_a_number(): void
+    {
+        $this->actingAs($this->secretariat)
+            ->put(route('document-settings.update'), $this->form(['settings' => ['vat_rate' => '23 %']]))
+            ->assertSessionHasErrors('settings.vat_rate');
+    }
+
     public function test_changed_organisation_details_are_printed(): void
     {
         $this->skipWithoutPdfLatex();
@@ -110,6 +117,9 @@ class DocumentSettingsTest extends DatabaseTestCase
             'internal_regulation' => '1/2023',
             'account_domestic' => '631001',
             'account_foreign' => '631002',
+            'funding_source' => '111',
+            'vat_rate' => '23',
+            'organisational_unit' => 'Katedra aplikovanej informatiky',
         ];
 
         return [
