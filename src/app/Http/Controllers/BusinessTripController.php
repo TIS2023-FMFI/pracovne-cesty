@@ -37,6 +37,8 @@ use DateTime;
 use Exception;
 use Throwable;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -164,8 +166,8 @@ class BusinessTripController extends Controller
         }
 
         // Only the trips starting in the chosen year, this one unless asked otherwise (1.7.9, O29)
-        $years = self::yearsWithTrips($user->hasRole('admin') ? BusinessTrip::query() : $user->businessTrips());
         $selectedYear = self::listedYear($request);
+        $years = self::yearsToChoose($user->hasRole('admin') ? BusinessTrip::query() : $user->businessTrips(), $selectedYear);
         if ($selectedYear !== null) {
             $trips = $trips->whereYear('datetime_start', $selectedYear);
         }
@@ -202,15 +204,15 @@ class BusinessTripController extends Controller
     }
 
     /**
-     * Years in which some of the given trips start, and this year even without trips, newest first.
+     * Years in which some of the given trips start, this year and the chosen one even without trips, newest first.
      *
      * @return list<int>
      */
-    private static function yearsWithTrips($trips): array
+    private static function yearsToChoose(Builder|HasMany $trips, ?int $selectedYear): array
     {
-        return $trips->toBase()->reorder()->selectRaw('DISTINCT YEAR(datetime_start) AS year')->whereNotNull('datetime_start')
+        return $trips->toBase()->selectRaw('DISTINCT YEAR(datetime_start) AS year')->whereNotNull('datetime_start')
             ->pluck('year')->map(static fn ($year) => (int) $year)
-            ->push(now()->year)->unique()->sortDesc()->values()->all();
+            ->push(now()->year, $selectedYear)->filter()->unique()->sortDesc()->values()->all();
     }
 
     /**

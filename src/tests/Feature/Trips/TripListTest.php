@@ -236,6 +236,14 @@ class TripListTest extends DatabaseTestCase
         $response->assertSee('name="year"', false);
     }
 
+    public function test_a_chosen_year_without_trips_is_still_offered_and_selected(): void
+    {
+        $response = $this->asSecretariat()->get(route('trip.index', ['year' => 1999]));
+
+        $this->assertContains(1999, $response->viewData('years'));
+        $response->assertSee('<option value="1999" selected>', false);
+    }
+
     public function test_the_filter_links_keep_the_chosen_year(): void
     {
         $html = $this->asSecretariat()->get(route('homepage', ['year' => 2025]))->getContent();

@@ -97,7 +97,7 @@
                     <input type="hidden" name="filter" value="{{ request('filter') }}">
                     <input type="hidden" name="user" value="{{ request('user') }}">
                     <input type="hidden" name="inactive" value="{{ request('inactive') }}">
-                    <x-content-section title="Usporiadať cesty podľa">
+                    <x-content-section title="Zobraziť a usporiadať cesty">
                         <div class="form-row">
                             <div class="col-md-6 col-12 mb-2">
                                 <label class="sr-only" for="year">Rok začiatku cesty</label>
