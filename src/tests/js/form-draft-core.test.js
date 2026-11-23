@@ -41,15 +41,32 @@ test('leaves out files, passwords, hidden and disabled fields and nameless ones'
     assert.deepEqual(captureFields(fields), { place: 'Brno' });
 });
 
-test('leaves out elements whose value it cannot keep: multiple selects, fieldsets, outputs', () => {
+test('leaves out elements without a value of their own: fieldsets and outputs', () => {
     const fields = [
-        { name: 'companions', type: 'select-multiple', value: '4', disabled: false },
         { name: 'section', type: 'fieldset', value: undefined, disabled: false },
         { name: 'total', type: 'output', value: '10', disabled: false },
         text('place', 'Brno'),
     ];
 
     assert.deepEqual(captureFields(fields), { place: 'Brno' });
+});
+
+const multiple = (name, chosen, all) => ({
+    name, type: 'select-multiple', disabled: false,
+    options: all.map((value) => ({ value, selected: chosen.includes(value) })),
+});
+
+test('a multiple choice (companions) is remembered as the list of chosen values', () => {
+    assert.deepEqual(captureFields([multiple('companions[]', ['4', '9'], ['2', '4', '9'])]), { 'companions[]': ['4', '9'] });
+    assert.deepEqual(captureFields([multiple('companions[]', [], ['2'])]), { 'companions[]': [] });
+});
+
+test('a multiple choice is restored option by option', () => {
+    const companions = multiple('companions[]', ['2'], ['2', '4', '9']);
+
+    assert.deepEqual(applyFields([companions], { 'companions[]': ['4', '9'] }), [companions]);
+    assert.deepEqual(companions.options.map((option) => option.selected), [false, true, true]);
+    assert.equal(differsFrom([companions], { 'companions[]': ['4', '9'] }), false);
 });
 
 test('leaves out helper fields the page marks as not worth remembering', () => {
