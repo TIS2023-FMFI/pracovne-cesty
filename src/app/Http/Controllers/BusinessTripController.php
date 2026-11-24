@@ -36,6 +36,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use DateTime;
+use Closure;
 use Exception;
 use Throwable;
 use Illuminate\Http\JsonResponse;
@@ -1167,7 +1168,7 @@ class BusinessTripController extends Controller
                 }
 
                 // A Word document from the secretariat's template (1.6.6), no longer a TeX one
-                return self::wordDocument($trip, $templateName, ControlSheetContent::of($trip, $settings)->values());
+                return self::wordDocument($trip, $templateName, fn () => ControlSheetContent::of($trip, $settings)->values());
 
             case DocumentType::PAYMENT_ORDER:
                 if ($trip->without_reimbursement) {
@@ -1376,11 +1377,11 @@ class BusinessTripController extends Controller
         return $amount === null ? null : $amount . self::PREPAID_MARK;
     }
 
-    /** @param array<string, string> $values mark => text */
-    private static function wordDocument(BusinessTrip $trip, string $templateName, array $values): JsonResponse|BinaryFileResponse
+    /** @param Closure(): array<string, string> $values mark => text, gathered inside the error handling */
+    private static function wordDocument(BusinessTrip $trip, string $templateName, Closure $values): JsonResponse|BinaryFileResponse
     {
         try {
-            $path = WordTemplate::named($templateName)->filledWith($values);
+            $path = WordTemplate::named($templateName)->filledWith($values());
         } catch (Throwable $e) {
             Log::error('Printing a document failed', ['exception' => $e, 'trip_id' => $trip->id]);
             return response()->json(['error' => self::PRINTING_FAILED_MESSAGE], 500);
