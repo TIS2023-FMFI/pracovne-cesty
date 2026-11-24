@@ -10,7 +10,8 @@ use App\Support\AmountInWords;
  */
 final class FeeAmount
 {
-    private const PLAIN = '/^(\d+)(?:[.,](\d{1,2}))?$/';
+    /** Up to nine digits of euros: a longer number is surely a typo, printed as typed rather than miscounted. */
+    private const PLAIN = '/^(\d{1,9})(?:[.,](\d{1,2}))?$/';
 
     private function __construct(private readonly string $typed, private readonly ?int $euros, private readonly int $cents)
     {

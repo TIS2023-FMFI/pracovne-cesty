@@ -98,6 +98,20 @@ class PaymentOrderDocumentTest extends DatabaseTestCase
         $this->assertStringNotContainsString('Štyristo', $text);
     }
 
+    public function test_a_typed_text_that_looks_like_a_mark_is_printed_as_it_is(): void
+    {
+        $this->trip->conferenceFee->update(['organiser_name' => 'Konferencia ${iban}']);
+
+        $this->assertStringContainsString('Konferencia ${iban}', XlsxText::of($this->export()));
+    }
+
+    public function test_an_amount_too_long_to_be_a_number_is_printed_as_typed(): void
+    {
+        $this->trip->conferenceFee->update(['amount' => '12345678901234567890']);
+
+        $this->assertStringContainsString('12345678901234567890', XlsxText::of($this->export()));
+    }
+
     public function test_the_trip_page_shows_it_as_an_excel_workbook(): void
     {
         $this->actingAs($this->trip->user)->get(route('trip.edit', $this->trip))

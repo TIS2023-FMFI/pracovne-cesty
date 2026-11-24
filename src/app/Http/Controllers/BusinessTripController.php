@@ -112,7 +112,6 @@ class BusinessTripController extends Controller
 
     public const ALL_YEARS = 'all';
 
-
     /** Filters of the secretariat's lists of trips that still need work. */
     private const WORK_QUEUES = ['unconfirmed', 'unaccounted'];
 

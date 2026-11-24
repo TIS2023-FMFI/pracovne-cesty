@@ -26,21 +26,41 @@ final class SpreadsheetTemplate implements FillableTemplate
     public function filledWith(array $values): string
     {
         $path = tempnam(sys_get_temp_dir(), 'cesty-xlsx');
-        if ($path === false || ! copy($this->templatePath, $path)) {
-            throw new RuntimeException("The template {$this->templatePath} could not be copied.");
+        if ($path === false) {
+            throw new RuntimeException('No temporary file for the workbook.');
         }
 
-        $zip = new ZipArchive();
-        if ($zip->open($path) !== true) {
-            throw new RuntimeException("The template {$this->templatePath} is not a workbook.");
+        try {
+            $this->fillInto($path, $values);
+        } catch (RuntimeException $e) {
+            @unlink($path);
+            throw $e;
         }
-        $strings = $zip->getFromName(self::STRINGS);
-        $marks = array_map(static fn (string $mark) => '${'.$mark.'}', array_keys($values));
-        $texts = array_map(static fn (string $text) => htmlspecialchars($text, ENT_XML1 | ENT_QUOTES, 'UTF-8'), array_values($values));
-        $zip->addFromString(self::STRINGS, str_replace($marks, $texts, (string) $strings));
-        $zip->close();
 
         return $path;
+    }
+
+    /** @param array<string, string> $values */
+    private function fillInto(string $path, array $values): void
+    {
+        $zip = new ZipArchive();
+        if (! copy($this->templatePath, $path) || $zip->open($path) !== true) {
+            throw new RuntimeException("The template {$this->templatePath} could not be opened.");
+        }
+        $strings = $zip->getFromName(self::STRINGS);
+        if ($strings === false) {
+            $zip->close();
+            throw new RuntimeException("The template {$this->templatePath} has no shared strings.");
+        }
+
+        // In one pass, so a typed text that looks like a mark is not replaced by a later one
+        $replacements = [];
+        foreach ($values as $mark => $text) {
+            $replacements['${'.$mark.'}'] = htmlspecialchars($text, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        }
+        if (! $zip->addFromString(self::STRINGS, strtr($strings, $replacements)) || ! $zip->close()) {
+            throw new RuntimeException('The filled workbook could not be written.');
+        }
     }
 
     public function extension(): string
