@@ -34,6 +34,12 @@ final class Iban implements Stringable
         return preg_match(self::IBAN_START, $this->value) === 1;
     }
 
+    /** For reading on paper: an IBAN in groups of four ("SK31 1200 …"), any other account number as it is. */
+    public function grouped(): string
+    {
+        return $this->looksLikeIban() ? implode(' ', str_split($this->value, 4)) : $this->value;
+    }
+
     public function hasValidCheckDigits(): bool
     {
         if (preg_match(self::FORMAT, $this->value) !== 1) {

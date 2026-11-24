@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Documents\ControlSheetContent;
 use App\Documents\TripFormContent;
+use App\Documents\WordTemplate;
 use App\Enums\DocumentType;
 use App\Enums\Meal;
 use App\Enums\PositionTitle;
@@ -105,6 +107,10 @@ class BusinessTripController extends Controller
     public const YEAR_PARAMETER = 'year';
 
     public const ALL_YEARS = 'all';
+
+    private const WORD_EXTENSION = 'docx';
+
+    private const WORD_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
     /** Filters of the secretariat's lists of trips that still need work. */
     private const WORK_QUEUES = ['unconfirmed', 'unaccounted'];
@@ -1160,28 +1166,8 @@ class BusinessTripController extends Controller
                     return response()->json(['error' => 'Conference fee not requested.'], 403);
                 }
 
-                $dai_chair = Staff::where('position', PositionTitle::DAI_CHAIR)->first();
-                $fin_director = Staff::where('position', PositionTitle::FINANCIAL_DIRECTOR)->first();
-                $secretary = Staff::where('position', PositionTitle::SECRETARY)->first();
-
-        $grantee_id = $trip->sppSymbol?->grantee;
-                $grantee_name = "";
-        if ($grantee_id !== null && $grantee_id != $userIdWithoutGrantee) // this user is the grantee of SPP symbols whose field is left empty to be filled in manually
-            $grantee_name = User::getFullNameOfUserWithID($grantee_id);
-
-                $data = [
-                    'amount' => $trip->conferenceFee->amount ?? "",
-                    'source' => self::fundingSource($trip, $settings),
-                    'sppSymbol' => $trip->sppSymbol->spp_symbol ?? "",
-                    'functionalRegion' => $trip->sppSymbol->functional_region ?? "",
-                    'financialCentre' => $trip->sppSymbol->financial_centre ?? "",
-                    'purposeDetails' => 'Úhrada vložného',
-                    'daiChair' => $dai_chair->incumbent_name ?? "",
-                    'finDirector' => $fin_director->incumbent_name ?? "",
-                    'secretary' => $secretary->incumbent_name ?? "",
-                    'pi' => $grantee_name
-                ];
-                break;
+                // A Word document from the secretariat's template (1.6.6), no longer a TeX one
+                return self::wordDocument($trip, $templateName, ControlSheetContent::of($trip, $settings)->values());
 
             case DocumentType::PAYMENT_ORDER:
                 if ($trip->without_reimbursement) {
@@ -1390,12 +1376,27 @@ class BusinessTripController extends Controller
         return $amount === null ? null : $amount . self::PREPAID_MARK;
     }
 
+    /** @param array<string, string> $values mark => text */
+    private static function wordDocument(BusinessTrip $trip, string $templateName, array $values): JsonResponse|BinaryFileResponse
+    {
+        try {
+            $path = WordTemplate::named($templateName)->filledWith($values);
+        } catch (Throwable $e) {
+            Log::error('Printing a document failed', ['exception' => $e, 'trip_id' => $trip->id]);
+            return response()->json(['error' => self::PRINTING_FAILED_MESSAGE], 500);
+        }
+
+        return response()->download($path, self::downloadFileName($trip, $templateName, self::WORD_EXTENSION), [
+            'Content-Type' => self::WORD_CONTENT_TYPE,
+        ])->deleteFileAfterSend();
+    }
+
     /**
      * Characters that are not allowed in a file name (identifiers look like 2026/0457) become dashes.
      */
-    private static function downloadFileName(BusinessTrip $trip, string $templateName): string
+    private static function downloadFileName(BusinessTrip $trip, string $templateName, string $extension = 'pdf'): string
     {
-        $name = "{$trip->sofia_id}_{$trip->user->last_name}_{$templateName}.pdf";
+        $name = "{$trip->sofia_id}_{$trip->user->last_name}_{$templateName}.{$extension}";
 
         return str_replace(self::FILE_NAME_SEPARATORS, self::FILE_NAME_REPLACEMENT, $name);
     }

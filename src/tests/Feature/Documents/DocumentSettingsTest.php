@@ -9,6 +9,7 @@ use App\Models\ConferenceFee;
 use App\Models\Staff;
 use App\Models\User;
 use Tests\DatabaseTestCase;
+use Tests\Support\DocxText;
 use Tests\Support\PdfText;
 
 /**
@@ -86,7 +87,7 @@ class DocumentSettingsTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->confirmed()->create(['conference_fee_id' => ConferenceFee::factory()]);
 
         $order = PdfText::of($this->export($trip, DocumentType::PAYMENT_ORDER));
-        $sheet = PdfText::of($this->export($trip, DocumentType::CONTROL_SHEET));
+        $sheet = DocxText::of($this->export($trip, DocumentType::CONTROL_SHEET));
 
         $this->assertStringContainsString('Ilkovičova 6', $order);
         $this->assertStringContainsString('7/2026', $sheet);
@@ -98,7 +99,7 @@ class DocumentSettingsTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->confirmed()->create(['conference_fee_id' => ConferenceFee::factory()]);
 
         $this->assertStringContainsString('Mlynská dolina', PdfText::of($this->export($trip, DocumentType::PAYMENT_ORDER)));
-        $this->assertStringContainsString('1/2023', PdfText::of($this->export($trip, DocumentType::CONTROL_SHEET)));
+        $this->assertStringContainsString('1/2023', DocxText::of($this->export($trip, DocumentType::CONTROL_SHEET)));
     }
 
     // ----------------------------------------------------------------------------------------------

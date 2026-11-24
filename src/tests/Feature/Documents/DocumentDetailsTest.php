@@ -9,6 +9,7 @@ use App\Models\SppSymbol;
 use App\Models\User;
 use App\Support\DocumentSettings;
 use Tests\DatabaseTestCase;
+use Tests\Support\DocxText;
 use Tests\Support\PdfText;
 use Tests\Support\TripForm;
 
@@ -95,7 +96,7 @@ class DocumentDetailsTest extends DatabaseTestCase
         $this->skipWithoutPdfTools();
         $trip = $this->tripWithFee(SppSymbol::factory()->active()->create());
 
-        $this->assertStringContainsString('vrátane 23 % DPH', $this->text($trip, DocumentType::CONTROL_SHEET));
+        $this->assertStringContainsString('vrátane 23% DPH', $this->text($trip, DocumentType::CONTROL_SHEET));
     }
 
     // ----------------------------------------------------------------------------------------------
@@ -109,8 +110,11 @@ class DocumentDetailsTest extends DatabaseTestCase
 
     private function text(BusinessTrip $trip, DocumentType $document): string
     {
-        return PdfText::of($this->actingAs($trip->user)
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]))->assertOk());
+        $response = $this->actingAs($trip->user)
+            ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]))->assertOk();
+
+        // The control sheet is a Word document since 1.6.6
+        return $document === DocumentType::CONTROL_SHEET ? DocxText::of($response) : PdfText::of($response);
     }
 
     private function skipWithoutPdfTools(): void
