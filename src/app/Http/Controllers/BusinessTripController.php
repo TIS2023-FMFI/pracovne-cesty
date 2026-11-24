@@ -106,6 +106,9 @@ class BusinessTripController extends Controller
 
     public const ALL_YEARS = 'all';
 
+    /** Filters of the secretariat's lists of trips that still need work. */
+    private const WORK_QUEUES = ['unconfirmed', 'unaccounted'];
+
     /**
      * Returning view with details from all trips
      * @throws Exception
@@ -192,11 +195,16 @@ class BusinessTripController extends Controller
         ]);
     }
 
-    /** The year whose trips the list shows: a year from the query, all of them, or this year when none is usable. */
+    /**
+     * The year whose trips the list shows: a year from the query, all of them, or this year when none is usable.
+     * The secretariat's work queues list every year unless a year is chosen (Peter, 24. 11.): a trip from
+     * December still waits for confirmation or accounting in January.
+     */
     private static function listedYear(Request $request): ?int
     {
         $year = $request->query(self::YEAR_PARAMETER);
-        if ($year === self::ALL_YEARS) {
+        $isWorkQueue = in_array($request->query('filter'), self::WORK_QUEUES, true);
+        if ($year === self::ALL_YEARS || ($year === null && $isWorkQueue)) {
             return null;
         }
 

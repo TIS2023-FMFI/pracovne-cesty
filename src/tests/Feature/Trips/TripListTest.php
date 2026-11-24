@@ -236,6 +236,25 @@ class TripListTest extends DatabaseTestCase
         $response->assertSee('name="year"', false);
     }
 
+    public static function workQueues(): array
+    {
+        return ['unconfirmed' => ['unconfirmed', 'create'], 'unaccounted' => ['unaccounted', 'completed']];
+    }
+
+    #[DataProvider('workQueues')]
+    public function test_the_work_queues_list_every_year_unless_a_year_is_chosen(string $filter, string $state): void
+    {
+        $lastYear = $this->tripStartingIn(now()->year - 1, null, $state);
+        $thisYear = $this->tripStartingIn(now()->year, null, $state);
+
+        $queue = $this->asSecretariat()->get(route('homepage', ['filter' => $filter]));
+        $chosen = $this->get(route('homepage', ['filter' => $filter, 'year' => now()->year]));
+
+        $this->assertEqualsCanonicalizing([$lastYear->id, $thisYear->id], $this->listedIds($queue));
+        $this->assertNull($queue->viewData('selectedYear'));
+        $this->assertSame([$thisYear->id], $this->listedIds($chosen));
+    }
+
     public function test_a_chosen_year_without_trips_is_still_offered_and_selected(): void
     {
         $response = $this->asSecretariat()->get(route('trip.index', ['year' => 1999]));
@@ -390,10 +409,10 @@ class TripListTest extends DatabaseTestCase
         ]);
     }
 
-    private function tripStartingIn(int $year, ?User $traveller = null): BusinessTrip
+    private function tripStartingIn(int $year, ?User $traveller = null, string $state = 'create'): BusinessTrip
     {
         $start = Carbon::create($year, 6, 10, 8);
-        $factory = BusinessTrip::factory();
+        $factory = $state === 'create' ? BusinessTrip::factory() : BusinessTrip::factory()->{$state}();
 
         return ($traveller ? $factory->for($traveller) : $factory)
             ->create(['datetime_start' => $start, 'datetime_end' => $start->copy()->addDays(2)]);
