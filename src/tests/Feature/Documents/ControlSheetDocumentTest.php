@@ -74,7 +74,7 @@ class ControlSheetDocumentTest extends DatabaseTestCase
             'Úhrada vložného – Ďurikovič - 72600840;',
             'vrátane 23% DPH',
             '=350,-€',
-            'Pobočka SES, Liptovský Mikuláš, IČO: 12345678, IBAN: SK31 1200 0000 1987 4263 7541',
+            'Pobočka SES, Liptovský Mikuláš, IČO: 12345678, IBAN: SK3112000000198742637541',
             'doc. RNDr. Tatiana Jajcayová, PhD.',
             'Dátum: 27.07.2026',
             '111', '09413', '0771100', '107240',

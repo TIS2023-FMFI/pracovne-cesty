@@ -10,7 +10,7 @@ use App\Models\Staff;
 use App\Models\User;
 use Tests\DatabaseTestCase;
 use Tests\Support\DocxText;
-use Tests\Support\PdfText;
+use Tests\Support\XlsxText;
 
 /**
  * The secretariat keeps the names of the functionaries and the organisation details printed on the documents
@@ -86,7 +86,7 @@ class DocumentSettingsTest extends DatabaseTestCase
             ->assertSessionHasNoErrors();
         $trip = BusinessTrip::factory()->confirmed()->create(['conference_fee_id' => ConferenceFee::factory()]);
 
-        $order = PdfText::of($this->export($trip, DocumentType::PAYMENT_ORDER));
+        $order = XlsxText::of($this->export($trip, DocumentType::PAYMENT_ORDER));
         $sheet = DocxText::of($this->export($trip, DocumentType::CONTROL_SHEET));
 
         $this->assertStringContainsString('Ilkovičova 6', $order);
@@ -98,7 +98,7 @@ class DocumentSettingsTest extends DatabaseTestCase
         $this->skipWithoutPdfLatex();
         $trip = BusinessTrip::factory()->confirmed()->create(['conference_fee_id' => ConferenceFee::factory()]);
 
-        $this->assertStringContainsString('Mlynská dolina', PdfText::of($this->export($trip, DocumentType::PAYMENT_ORDER)));
+        $this->assertStringContainsString('Mlynská dolina', XlsxText::of($this->export($trip, DocumentType::PAYMENT_ORDER)));
         $this->assertStringContainsString('1/2023', DocxText::of($this->export($trip, DocumentType::CONTROL_SHEET)));
     }
 

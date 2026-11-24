@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
+use Tests\Support\XlsxText;
 use Tests\Support\PdfText;
 
 /**
@@ -221,7 +222,8 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
             'conference_fee_id' => ConferenceFee::factory()->state(['iban' => '', 'ico' => null]),
         ]);
 
-        $this->assertPdf($this->export($trip, DocumentType::PAYMENT_ORDER));
+        // An Excel workbook since 1.6.3; the account is simply left empty
+        $this->assertStringContainsString('Vyplatiť komu', XlsxText::of($this->export($trip, DocumentType::PAYMENT_ORDER)->assertOk()));
     }
 
     // --------------------------------------------------------------------------------------------

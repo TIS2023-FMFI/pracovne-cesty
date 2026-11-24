@@ -12,6 +12,7 @@ use Tests\DatabaseTestCase;
 use Tests\Support\DocxText;
 use Tests\Support\PdfText;
 use Tests\Support\TripForm;
+use Tests\Support\XlsxText;
 
 /**
  * Details the new control sheet and payment order need (task 1.6.5): titles after the name, the funding
@@ -113,8 +114,12 @@ class DocumentDetailsTest extends DatabaseTestCase
         $response = $this->actingAs($trip->user)
             ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]))->assertOk();
 
-        // The control sheet is a Word document since 1.6.6
-        return $document === DocumentType::CONTROL_SHEET ? DocxText::of($response) : PdfText::of($response);
+        // The control sheet is a Word document since 1.6.6, the payment order an Excel workbook since 1.6.3
+        return match ($document) {
+            DocumentType::CONTROL_SHEET => DocxText::of($response),
+            DocumentType::PAYMENT_ORDER => XlsxText::of($response),
+            default => PdfText::of($response),
+        };
     }
 
     private function skipWithoutPdfTools(): void

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\DatabaseTestCase;
 use Tests\Support\PdfText;
+use Tests\Support\XlsxText;
 use Tests\Support\TripForm;
 
 /**
@@ -120,6 +121,6 @@ class IbanTest extends DatabaseTestCase
             ->get(route('trip.export', ['trip' => $prepaid, 'fileType' => DocumentType::PAYMENT_ORDER->value]));
 
         $this->assertStringContainsString(self::STORED, PdfText::of($report));
-        $this->assertStringContainsString(self::STORED, PdfText::of($order));
+        $this->assertStringContainsString(self::STORED, XlsxText::of($order));
     }
 }
