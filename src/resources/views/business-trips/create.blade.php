@@ -117,6 +117,8 @@
                         class="col-md col-12">
                         <x-simple-input name="place_end" label="Miesto"/>
                         <x-date-time-input name="datetime_end" label="Dátum a čas" default-time="18:00" accessible-name="Koniec cesty"/>
+                        <p class="small text-muted d-none" data-end-date-hint role="status">Dátum je predvyplnený podľa začiatku cesty. Pri viacdňovej ceste ho zmeňte.</p>
+                        <script type="module" src="{{ asset('js/trip-dates.js') }}"></script>
                     </x-content-section>
                 </div>
 

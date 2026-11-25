@@ -60,4 +60,11 @@ class DefaultTripTimesTest extends DatabaseTestCase
         $response->assertSee('aria-label="Začiatok cesty – dátum"', false);
         $response->assertSee('aria-label="Začiatok cesty – čas"', false);
     }
+
+    public function test_the_new_trip_form_suggests_the_end_date_from_the_start(): void
+    {
+        $this->actingAs(User::factory()->employee()->create())->get(route('trip.create'))
+            ->assertSee('js/trip-dates.js', false)
+            ->assertSee('data-end-date-hint', false);
+    }
 }
