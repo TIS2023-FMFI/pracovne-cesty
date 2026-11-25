@@ -234,7 +234,7 @@ return [
         'year'                     => 'rok',
         'academic_degrees' => 'akademický titul',
         'department' => 'pracovisko',
-        'personal_id' => 'osobné číslo',
+        'personal_number' => 'osobné číslo',
         'country_id' => 'štát',
         'transport_id' => 'dopravný prostriedok',
         'upload_name' => 'príloha',

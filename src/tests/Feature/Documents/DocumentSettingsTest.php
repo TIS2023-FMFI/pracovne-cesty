@@ -74,6 +74,13 @@ class DocumentSettingsTest extends DatabaseTestCase
             ->assertSessionHasErrors('settings.vat_rate');
     }
 
+    public function test_a_personal_number_fits_the_trip_form(): void
+    {
+        $this->actingAs($this->secretariat)
+            ->put(route('document-settings.update'), $this->form(['settings' => ['personal_number_student' => '12345678901']]))
+            ->assertSessionHasErrors('settings.personal_number_student');
+    }
+
     public function test_changed_organisation_details_are_printed(): void
     {
         $this->skipWithoutPdfLatex();
@@ -121,6 +128,8 @@ class DocumentSettingsTest extends DatabaseTestCase
             'funding_source' => '111',
             'vat_rate' => '23',
             'organisational_unit' => 'Katedra aplikovanej informatiky',
+            'personal_number_student' => '10790002',
+            'personal_number_extern' => '10790004',
         ];
 
         return [
