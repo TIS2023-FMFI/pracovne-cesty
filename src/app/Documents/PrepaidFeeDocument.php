@@ -43,7 +43,7 @@ abstract class PrepaidFeeDocument
             'veduci_utvaru' => self::functionary(PositionTitle::DAI_CHAIR),
             'rozpoctar' => self::functionary(PositionTitle::FINANCIAL_DIRECTOR),
             'vyjadrenie_veduceho' => self::functionary(PositionTitle::SECRETARY),
-            'datum' => $this->requestDate(),
+            'datum' => self::today(),
         ];
     }
 
@@ -57,9 +57,9 @@ abstract class PrepaidFeeDocument
         return Staff::where('position', $position)->value('incumbent_name') ?? '';
     }
 
-    /** When the fee was requested (Peter, 24. 11., to be confirmed in O52); older fees fall back to the trip. */
-    private function requestDate(): string
+    /** The day the document is made (Peter, 25. 11., O52). */
+    private static function today(): string
     {
-        return ($this->trip->conferenceFee->created_at ?? $this->trip->created_at)->format('d.m.Y');
+        return now()->format('d.m.Y');
     }
 }

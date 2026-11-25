@@ -40,7 +40,7 @@ class PaymentOrderDocumentTest extends DatabaseTestCase
             'organiser_name' => 'Katedra elektroniky & spol.', 'organiser_address' => 'Demänová 393, 031 01 Liptovský Mikuláš',
             'iban' => 'SK8409000000000056716622', 'amount' => '350',
         ]);
-        $fee->forceFill(['created_at' => Carbon::create(2026, 7, 27, 9)])->save();
+        $fee->forceFill(['created_at' => Carbon::create(2026, 7, 20, 9)])->save();
         $this->trip = BusinessTrip::factory()->confirmed()->for($traveller)->create([
             'spp_symbol_id' => $symbol->id, 'conference_fee_id' => $fee->id,
         ]);
@@ -68,7 +68,6 @@ class PaymentOrderDocumentTest extends DatabaseTestCase
             'Demänová 393, 031 01 Liptovský Mikuláš',
             'SK8409000000000056716622',
             'prof. RNDr. Roman Ďurikovič, PhD.',
-            'Dátum: 27.07.2026',
             '111', '09413', '0771100', '107240',
             Staff::where('position', PositionTitle::DAI_CHAIR)->value('incumbent_name'),
             Staff::where('position', PositionTitle::FINANCIAL_DIRECTOR)->value('incumbent_name'),
@@ -76,6 +75,16 @@ class PaymentOrderDocumentTest extends DatabaseTestCase
         ] as $expected) {
             $this->assertStringContainsString($expected, $text);
         }
+    }
+
+    public function test_the_date_is_the_day_the_document_is_made(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 27, 9));
+
+        $text = XlsxText::of($this->export());
+
+        $this->assertStringContainsString('Dátum: 27.07.2026', $text);
+        $this->assertStringNotContainsString('20.07.2026', $text);
     }
 
     public function test_an_amount_with_cents_is_written_out_with_them(): void
