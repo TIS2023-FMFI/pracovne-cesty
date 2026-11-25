@@ -1367,12 +1367,13 @@ class BusinessTripController extends Controller
      * trip and which of its columns changed. Values stay out of the log, they may be personal data. Changes in
      * related records (expenses, conference fee, the traveller's data) are not listed; auditing will cover them.
      * The trip is read again because it went through several updates.
+     * A warning, because production logs nothing below that level (LOG_LEVEL, task 1.4.6).
      */
     private static function logClosedTripCorrection(BusinessTrip $trip, User $secretariat, array $attributesBefore): void
     {
         $changed = array_keys(array_diff_assoc($trip->fresh()->getAttributes(), $attributesBefore));
 
-        Log::info('Closed trip corrected by the secretariat', [
+        Log::warning('Closed trip corrected by the secretariat', [
             'trip' => $trip->id,
             'user' => $secretariat->id,
             'changed' => array_values(array_diff($changed, ['updated_at'])),

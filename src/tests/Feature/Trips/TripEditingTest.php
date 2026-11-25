@@ -336,7 +336,7 @@ class TripEditingTest extends DatabaseTestCase
 
         $this->assertSame('Opravené po spracovaní', $trip->fresh()->place_start);
         $this->assertSame(TripState::CLOSED, $trip->fresh()->state);
-        Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context) => $message === 'Closed trip corrected by the secretariat'
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'Closed trip corrected by the secretariat'
             && $context['trip'] === $trip->id && $context['user'] === $secretariat->id
             && in_array('place_start', $context['changed'], true))->once();
     }
