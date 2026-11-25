@@ -1,0 +1,34 @@
+@use('App\Http\Controllers\BusinessTripController')
+@props(['trip'])
+@php
+    $limitKilobytes = BusinessTripController::ATTACHMENT_MAX_KILOBYTES;
+    $accept = collect(BusinessTripController::ATTACHMENT_EXTENSIONS)->map(fn ($e) => '.'.$e)->implode(',');
+    $limitMegabytes = intdiv($limitKilobytes, 1024);
+    $replaceLabel = 'Nahrať nový súbor (nahradí doterajší)';
+@endphp
+{{-- Looks like the receipts; the input has no name, so the trip form never sends the file (public/js/trip-attachment.js) --}}
+<div @can('replaceAttachment', $trip)
+     data-attachment-url="{{ route('trip.attachment.replace', $trip) }}"
+     data-max-bytes="{{ $limitKilobytes * 1024 }}"
+     data-too-large="Príloha nemôže mať viac ako {{ $limitMegabytes }} MB."
+     data-replace-label="{{ $replaceLabel }}"
+     @endcan>
+    <ul class="list-unstyled small mb-1" data-attachment-list>
+        <li class="d-flex align-items-center mb-1">
+            @if($trip->hasAttachment())
+                <i class="fa fa-paperclip mr-2" aria-hidden="true"></i>
+                <a href="{{ route('trip.attachment', $trip) }}">{{ $trip->attachmentLabel() }}</a>
+            @else
+                <span class="text-muted">Žiadny súbor nebol nahraný</span>
+            @endif
+        </li>
+    </ul>
+    @can('replaceAttachment', $trip)
+        <label class="small text-muted mb-1" for="trip-attachment" data-attachment-label>{{ $trip->hasAttachment() ? $replaceLabel : 'Pridať súbor' }}</label>
+        <input type="file" class="form-control-file" id="trip-attachment" accept="{{ $accept }}" data-attachment-input>
+        <small class="form-text text-muted">Najviac {{ $limitMegabytes }} MB; PDF, obrázok, dokument, tabuľka alebo e-mail.</small>
+        <p class="small text-muted mb-0 d-none" data-attachment-status role="status"></p>
+        <p class="invalid-feedback d-block mb-0" data-attachment-error role="alert"></p>
+        <script type="module" src="{{ asset('js/trip-attachment.js') }}"></script>
+    @endcan
+</div>

@@ -12,8 +12,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
 
 /**
- * Adding or replacing the attachment of a trip that already exists (#205). It has its own small form,
- * so a file can be added without saving or filing anything else, and an error elsewhere never loses it.
+ * Adding or replacing the attachment of a trip that already exists (#205). It has its own
+ * request, sent as soon as a file is chosen, so nothing else is saved or filed with it. A saved attachment
+ * is never removed, only replaced by a new one.
  */
 class AttachmentAfterCreationTest extends DatabaseTestCase
 {
@@ -31,7 +32,10 @@ class AttachmentAfterCreationTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->create();
 
-        $this->attach($trip, $trip->user)->assertRedirect(route('trip.edit', $trip))->assertSessionHasNoErrors();
+        $this->attach($trip, $trip->user)->assertOk()->assertExactJson([
+            'url' => route('trip.attachment', $trip),
+            'name' => 'new.pdf',
+        ]);
 
         $this->assertNotNull($trip->fresh()->upload_name);
         Storage::disk('uploads')->assertExists($trip->fresh()->upload_name);
@@ -85,11 +89,61 @@ class AttachmentAfterCreationTest extends DatabaseTestCase
         $this->actingAs($trip->user)->put(route('trip.attachment.replace', $trip), [])->assertSessionHasErrors('upload_name');
     }
 
-    public function test_the_edit_page_shows_the_original_name_of_the_attachment(): void
+    public static function statesInWhichTheTravellerCannotChangeIt(): array
+    {
+        return ['COMPLETED' => [TripState::COMPLETED], 'CLOSED' => [TripState::CLOSED], 'CANCELLED' => [TripState::CANCELLED]];
+    }
+
+    #[DataProvider('statesInWhichTheTravellerCannotChangeIt')]
+    public function test_the_traveller_cannot_change_it_once_the_report_is_filed(TripState $state): void
+    {
+        $trip = BusinessTrip::factory()->inState($state)->create();
+
+        $this->attach($trip, $trip->user)->assertForbidden();
+
+        $this->assertNull($trip->fresh()->upload_name);
+    }
+
+    public static function finalStates(): array
+    {
+        return ['CLOSED' => [TripState::CLOSED], 'CANCELLED' => [TripState::CANCELLED]];
+    }
+
+    #[DataProvider('finalStates')]
+    public function test_nobody_changes_it_on_a_closed_or_cancelled_trip(TripState $state): void
+    {
+        $trip = BusinessTrip::factory()->inState($state)->create();
+
+        $this->attach($trip, User::factory()->admin()->create())->assertForbidden();
+    }
+
+    public function test_nobody_changes_the_attachment_of_somebody_elses_trip(): void
+    {
+        $trip = BusinessTrip::factory()->create();
+
+        $this->attach($trip, User::factory()->employee()->create())->assertForbidden();
+    }
+
+    public function test_the_edit_page_offers_the_upload_only_when_it_can_be_used(): void
+    {
+        $new = BusinessTrip::factory()->create();
+        $completed = BusinessTrip::factory()->completed()->create();
+
+        $this->actingAs($new->user)->get(route('trip.edit', $new))
+            ->assertSee('data-attachment-url="'.route('trip.attachment.replace', $new).'"', false);
+        $this->actingAs($completed->user)->get(route('trip.edit', $completed))
+            ->assertDontSee('data-attachment-input', false);
+    }
+
+    public function test_the_edit_page_links_the_saved_attachment_and_offers_no_removal(): void
     {
         $trip = $this->tripWithOldAttachment();
 
-        $this->actingAs($trip->user)->get(route('trip.edit', $trip))->assertSee(self::OLD_NAME);
+        $this->actingAs($trip->user)->get(route('trip.edit', $trip))
+            ->assertSee('href="'.route('trip.attachment', $trip).'"', false)
+            ->assertSee('Pozvánka Brno.pdf')
+            ->assertSee('Nahrať nový súbor')
+            ->assertDontSee('data-attachment-remove', false);
     }
 
     public function test_an_attachment_stored_without_its_name_is_shown_by_its_kind(): void
@@ -128,62 +182,25 @@ class AttachmentAfterCreationTest extends DatabaseTestCase
         $this->assertNull($trip->fresh()->upload_name);
     }
 
-    public static function statesInWhichTheTravellerCannotChangeIt(): array
+    public function test_the_edit_page_says_when_there_is_no_attachment(): void
     {
-        return ['COMPLETED' => [TripState::COMPLETED], 'CLOSED' => [TripState::CLOSED], 'CANCELLED' => [TripState::CANCELLED]];
+        $trip = BusinessTrip::factory()->completed()->create();
+
+        $this->actingAs($trip->user)->get(route('trip.edit', $trip))->assertSee('Žiadny súbor nebol nahraný');
     }
 
-    #[DataProvider('statesInWhichTheTravellerCannotChangeIt')]
-    public function test_the_traveller_cannot_change_it_once_the_report_is_filed(TripState $state): void
-    {
-        $trip = BusinessTrip::factory()->inState($state)->create();
-
-        $this->attach($trip, $trip->user)->assertForbidden();
-
-        $this->assertNull($trip->fresh()->upload_name);
-    }
-
-    public static function finalStates(): array
-    {
-        return ['CLOSED' => [TripState::CLOSED], 'CANCELLED' => [TripState::CANCELLED]];
-    }
-
-    #[DataProvider('finalStates')]
-    public function test_nobody_changes_it_on_a_closed_or_cancelled_trip(TripState $state): void
-    {
-        $trip = BusinessTrip::factory()->inState($state)->create();
-
-        $this->attach($trip, User::factory()->admin()->create())->assertForbidden();
-    }
-
-    public function test_nobody_changes_the_attachment_of_somebody_elses_trip(): void
+    public function test_the_main_form_does_not_carry_the_file(): void
     {
         $trip = BusinessTrip::factory()->create();
 
-        $this->attach($trip, User::factory()->employee()->create())->assertForbidden();
+        $this->actingAs($trip->user)->get(route('trip.edit', $trip))->assertDontSee('name="upload_name"', false);
     }
 
-    public function test_the_edit_page_offers_the_attachment_form_only_when_it_can_be_used(): void
+    public function test_the_new_trip_form_lets_the_chosen_file_be_removed_before_saving(): void
     {
-        $new = BusinessTrip::factory()->create();
-        $completed = BusinessTrip::factory()->completed()->create();
-
-        $this->actingAs($new->user)->get(route('trip.edit', $new))
-            ->assertSee('action="'.route('trip.attachment.replace', $new).'"', false);
-        $this->actingAs($completed->user)->get(route('trip.edit', $completed))
-            ->assertDontSee('action="'.route('trip.attachment.replace', $completed).'"', false);
-    }
-
-    public function test_the_main_form_no_longer_carries_the_file(): void
-    {
-        $trip = BusinessTrip::factory()->create();
-
-        $html = $this->actingAs($trip->user)->get(route('trip.edit', $trip))->getContent();
-
-        // the file input belongs to the attachment form even though it is shown inside the page's main form
-        $fileInput = substr($html, strpos($html, 'name="upload_name"'));
-        $fileInput = substr($fileInput, 0, strpos($fileInput, '/>'));
-        $this->assertStringContainsString('form="attachment-form"', $fileInput);
+        $this->actingAs(User::factory()->employee()->create())->get(route('trip.create'))
+            ->assertSee('name="upload_name"', false)
+            ->assertSee('data-attachment-remove', false);
     }
 
     private function attach(BusinessTrip $trip, User $actor, ?UploadedFile $file = null): TestResponse

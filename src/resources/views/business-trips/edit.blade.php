@@ -267,30 +267,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                         <p>Link na udalosť: <a href="{{$trip->event_url ?? ''}}">{{$trip->event_url ?? ''}}</a></p>
                     </div>
                 </div>
-                @php
-                $hasFile = $trip->hasAttachment();
-                @endphp
-                <div class="form-row">
-                    <div class="col-md-6 col-12">
-                        <div class="card">
-                            <div>
-                                <a {{ $hasFile ? 'href=' . route('trip.attachment', ['trip' => $trip->id]) : ''}} class="btn">
-                                <i class="fa fa-download mr-2"></i>
-                                {{ $hasFile ? $trip->attachmentLabel() : 'Žiadny súbor nebol nahraný' }}
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                @can('replaceAttachment', $trip)
-                {{-- belongs to the separate attachment form below the main form (forms cannot be nested) --}}
-                <div class="form-row">
-                    <div class="col-md-6 col-12">
-                        <x-attachment-input label="{{ $hasFile ? 'Nahradiť súbor' : 'Pridať súbor' }}" form="attachment-form"/>
-                        <div class="mt-2"><x-button color="outline-dark" form="attachment-form">Nahrať prílohu</x-button></div>
-                    </div>
-                </div>
-                @endcan
+                <x-trip-attachment :trip="$trip"/>
             </x-content-section>
 
             @if($tripUserType->isExternal())
@@ -701,13 +678,6 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             </div>
 
         </form>
-
-        @can('replaceAttachment', $trip)
-        <form id="attachment-form" method="POST" action="{{ route('trip.attachment.replace', $trip) }}" enctype="multipart/form-data">
-            @csrf
-            @method('PUT')
-        </form>
-        @endcan
     </x-content-box>
 
     <x-content-box title="Ďalšie možnosti">

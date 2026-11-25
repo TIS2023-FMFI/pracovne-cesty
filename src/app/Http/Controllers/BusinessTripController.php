@@ -753,7 +753,7 @@ class BusinessTripController extends Controller
      * Adds or replaces the attachment of an existing trip (#205), on its own so that nothing else has to be
      * saved or filed with it. The old file is deleted only after the trip points to the new one.
      */
-    public static function replaceAttachment(Request $request, BusinessTrip $trip): RedirectResponse
+    public static function replaceAttachment(Request $request, BusinessTrip $trip): JsonResponse
     {
         $rules = array_filter(self::attachmentRules(), static fn ($rule) => $rule !== 'nullable');
         $request->validate(['upload_name' => ['required', ...$rules, new KeepableFileName()]]);
@@ -773,7 +773,7 @@ class BusinessTripController extends Controller
             Storage::disk('uploads')->delete($previous);
         }
 
-        return redirect()->route('trip.edit', $trip)->with('message', 'Príloha bola uložená.');
+        return response()->json(['url' => route('trip.attachment', $trip), 'name' => $trip->attachmentLabel()]);
     }
 
     private static function isSyncRequired(array $oldTripData, array $tripData): bool {
@@ -1468,7 +1468,7 @@ class BusinessTripController extends Controller
     {
         $request->validate([
             'fee_invoices' => ['nullable', 'array', 'max:'.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND],
-            'fee_invoices.*' => [...self::attachmentRules(), ExpenseReceiptController::keepableFileName()],
+            'fee_invoices.*' => [...self::attachmentRules(), new KeepableFileName()],
         ], [
             'fee_invoices.max' => 'Faktúr k vložnému môže byť najviac '.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND.'.',
         ]);

@@ -4,42 +4,17 @@
  * the state of the trip does not change. Each block is marked data-expense-receipts by the page.
  */
 
-const csrfToken = () => document.querySelector('input[name="_token"]')?.value ?? '';
+import { send, messageOf, fileItem } from './file-upload.js';
 
-async function send(url, options) {
-    const response = await fetch(url, {
-        ...options,
-        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken(), ...(options.headers ?? {}) },
-        credentials: 'same-origin',
-    });
-    const body = response.status === 204 ? null : await response.json().catch(() => null);
-    return { ok: response.ok, status: response.status, body };
-}
-
-/** The first validation message of the answer, or a general one. */
-function messageOf(answer) {
-    const errors = answer.body?.errors;
-    if (errors) return Object.values(errors).flat()[0];
-    if (answer.status === 413) return 'Súbor je príliš veľký.';
-    if (answer.status === 403) return 'Doklady k tejto ceste už meniť nemôžete.';
-    if (answer.status === 419) return 'Platnosť prihlásenia vypršala. Obnovte stránku a skúste to znova.';
-    return 'Doklad sa nepodarilo uložiť. Skúste to znova.';
-}
+const TEXTS = {
+    forbidden: 'Doklady k tejto ceste už meniť nemôžete.',
+    failed: 'Doklad sa nepodarilo uložiť. Skúste to znova.',
+};
 
 function receiptItem(receipt, canManage) {
-    const item = document.createElement('li');
-    item.className = 'd-flex align-items-center mb-1';
+    const item = fileItem(receipt);
     item.dataset.receipt = '';
 
-    const icon = document.createElement('i');
-    icon.className = 'fa fa-paperclip mr-2';
-    icon.setAttribute('aria-hidden', 'true');
-
-    const link = document.createElement('a');
-    link.href = receipt.url;
-    link.textContent = receipt.name;
-
-    item.append(icon, link);
     if (canManage) {
         const remove = document.createElement('button');
         remove.type = 'button';
@@ -81,7 +56,7 @@ function watch(block) {
         input.value = ''; // the next choice adds to the list instead of replacing this one
         showStatus('');
         if (!answer.ok) {
-            showError(messageOf(answer));
+            showError(messageOf(answer, TEXTS));
             return;
         }
         list.replaceChildren(...answer.body.receipts.map((receipt) => receiptItem(receipt, canManage)));
@@ -97,7 +72,7 @@ function watch(block) {
 
         if (!answer.ok) {
             button.disabled = false;
-            showError(messageOf(answer));
+            showError(messageOf(answer, TEXTS));
             return;
         }
         button.closest('[data-receipt]').remove();
