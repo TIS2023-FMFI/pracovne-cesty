@@ -252,7 +252,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                     </div>
                 </div>
                 @php
-                $hasFile = $trip->upload_name != null;
+                $hasFile = $trip->hasAttachment();
                 @endphp
                 <div class="form-row">
                     <div class="col-md-6 col-12">
@@ -260,7 +260,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                             <div>
                                 <a {{ $hasFile ? 'href=' . route('trip.attachment', ['trip' => $trip->id]) : ''}} class="btn">
                                 <i class="fa fa-download mr-2"></i>
-                                {{ $hasFile ? 'Stiahnuť nahratý súbor' : 'Žiadny súbor nebol nahraný' }}
+                                {{ $hasFile ? $trip->attachmentLabel() : 'Žiadny súbor nebol nahraný' }}
                                 </a>
                             </div>
                         </div>
@@ -268,12 +268,10 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 </div>
                 @can('replaceAttachment', $trip)
                 {{-- belongs to the separate attachment form below the main form (forms cannot be nested) --}}
-                <div class="form-row align-items-end">
+                <div class="form-row">
                     <div class="col-md-6 col-12">
                         <x-attachment-input label="{{ $hasFile ? 'Nahradiť súbor' : 'Pridať súbor' }}" form="attachment-form"/>
-                    </div>
-                    <div class="col-md-6 col-12 form-group">
-                        <x-button color="outline-dark" form="attachment-form">Nahrať prílohu</x-button>
+                        <div class="mt-2"><x-button color="outline-dark" form="attachment-form">Nahrať prílohu</x-button></div>
                     </div>
                 </div>
                 @endcan

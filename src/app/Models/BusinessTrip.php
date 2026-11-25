@@ -34,7 +34,7 @@ class BusinessTrip extends Model
     ];
 
     protected $fillable = [
-        'user_id', 'type', 'country_id', 'transport_id', 'place', 'event_url', 'upload_name', 'sofia_id',
+        'user_id', 'type', 'country_id', 'transport_id', 'place', 'event_url', 'upload_name', 'upload_original_name', 'sofia_id',
         'state', 'datetime_start', 'datetime_end', 'place_start', 'place_end', 'datetime_border_crossing_start',
         'datetime_border_crossing_end', 'trip_purpose_id', 'purpose_details', 'iban', 'conference_fee_id',
         'reimbursement_id', 'spp_symbol_id', 'spp_symbol_id_2', 'spp_symbol_id_3', 'amount_eur', 'amount_eur_2',
@@ -359,4 +359,15 @@ class BusinessTrip extends Model
          ->where('state', '!=', TripState::CANCELLED)->get();
           return count($duplicates) > 0;
      }
+
+    public function hasAttachment(): bool
+    {
+        return filled($this->upload_name);
+    }
+
+    /** Attachments stored before 1.7.11 have no original name, their kind stands for it: "Príloha (PDF)". */
+    public function attachmentLabel(): string
+    {
+        return $this->upload_original_name ?? 'Príloha ('.mb_strtoupper(pathinfo((string) $this->upload_name, PATHINFO_EXTENSION)).')';
+    }
 }

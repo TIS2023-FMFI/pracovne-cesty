@@ -34,6 +34,21 @@ class AttachmentChecksTest extends DatabaseTestCase
         Storage::disk('uploads')->assertExists(BusinessTrip::sole()->upload_name);
     }
 
+    public function test_the_original_name_of_the_file_is_kept(): void
+    {
+        $this->submitWith(UploadedFile::fake()->create('Pozvánka.pdf', 200, 'application/pdf'))->assertSessionHasNoErrors();
+
+        $this->assertSame('Pozvánka.pdf', BusinessTrip::sole()->upload_original_name);
+    }
+
+    public function test_a_name_too_long_to_keep_is_refused_and_no_trip_is_created(): void
+    {
+        $this->submitWith(UploadedFile::fake()->create(str_repeat('a', 252).'.pdf', 200, 'application/pdf'))
+            ->assertSessionHasErrors('upload_name');
+
+        $this->assertSame(0, BusinessTrip::count());
+    }
+
     /**
      * @dataProvider forbiddenFiles
      */

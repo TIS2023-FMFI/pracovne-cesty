@@ -12,6 +12,7 @@ use App\Enums\UserType;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Rules\AllowedAttachment;
+use App\Rules\KeepableFileName;
 use App\Rules\LastsAtMostAYear;
 use App\Support\FormDraft;
 use App\Support\PrintableText;
@@ -225,7 +226,7 @@ class BusinessTripController extends Controller
         $validatedTripData = array_merge($validatedTripData,
             $request->validate([
                 'event_url' => 'nullable|url|max:200',
-                'upload_name' => self::attachmentRules(),
+                'upload_name' => [...self::attachmentRules(), new KeepableFileName()],
             ]));
         unset($validatedTripData['upload_name']);
 
@@ -282,7 +283,7 @@ class BusinessTripController extends Controller
                 $upload_name = Storage::disk('uploads')->putFile('', $file);
 
                 // Save the file path in the model
-                $trip->update(['upload_name' => $upload_name]);
+                $trip->update(['upload_name' => $upload_name, 'upload_original_name' => $file->getClientOriginalName()]);
             }
 
             // Update user details
@@ -376,7 +377,7 @@ class BusinessTripController extends Controller
         }
 
         // Download the file
-        return Storage::disk('uploads')->download($trip->upload_name);
+        return Storage::disk('uploads')->download($trip->upload_name, $trip->upload_original_name);
     }
 
     /**
@@ -673,13 +674,14 @@ class BusinessTripController extends Controller
     public static function replaceAttachment(Request $request, BusinessTrip $trip): RedirectResponse
     {
         $rules = array_filter(self::attachmentRules(), static fn ($rule) => $rule !== 'nullable');
-        $request->validate(['upload_name' => ['required', ...$rules]]);
+        $request->validate(['upload_name' => ['required', ...$rules, new KeepableFileName()]]);
 
         $previous = $trip->upload_name;
-        $stored = Storage::disk('uploads')->putFile('', $request->file('upload_name'));
+        $file = $request->file('upload_name');
+        $stored = Storage::disk('uploads')->putFile('', $file);
 
         try {
-            $trip->update(['upload_name' => $stored]);
+            $trip->update(['upload_name' => $stored, 'upload_original_name' => $file->getClientOriginalName()]);
         } catch (Exception $e) {
             Storage::disk('uploads')->delete($stored);
             throw $e;

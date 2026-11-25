@@ -19,6 +19,8 @@ class AttachmentAfterCreationTest extends DatabaseTestCase
 {
     private const OLD_FILE = 'old-invitation.pdf';
 
+    private const OLD_NAME = 'Pozvánka Brno.pdf';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -81,6 +83,49 @@ class AttachmentAfterCreationTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->create();
 
         $this->actingAs($trip->user)->put(route('trip.attachment.replace', $trip), [])->assertSessionHasErrors('upload_name');
+    }
+
+    public function test_the_edit_page_shows_the_original_name_of_the_attachment(): void
+    {
+        $trip = $this->tripWithOldAttachment();
+
+        $this->actingAs($trip->user)->get(route('trip.edit', $trip))->assertSee(self::OLD_NAME);
+    }
+
+    public function test_an_attachment_stored_without_its_name_is_shown_by_its_kind(): void
+    {
+        $trip = $this->tripWithOldAttachment(null);
+
+        $this->actingAs($trip->user)->get(route('trip.edit', $trip))->assertSee('Príloha (PDF)');
+        $this->actingAs($trip->user)->get(route('trip.attachment', $trip))->assertDownload(self::OLD_FILE);
+    }
+
+    public function test_the_attachment_is_downloaded_under_its_original_name(): void
+    {
+        $trip = $this->tripWithOldAttachment();
+
+        $response = $this->actingAs($trip->user)->get(route('trip.attachment', $trip))->assertOk();
+
+        $this->assertStringContainsString("filename*=utf-8''".rawurlencode(self::OLD_NAME), $response->headers->get('Content-Disposition'));
+    }
+
+    public function test_replacing_an_attachment_replaces_its_name(): void
+    {
+        $trip = $this->tripWithOldAttachment();
+
+        $this->attach($trip, $trip->user, UploadedFile::fake()->create('Program konferencie.pdf', 20, 'application/pdf'));
+
+        $this->assertSame('Program konferencie.pdf', $trip->fresh()->upload_original_name);
+    }
+
+    public function test_a_name_too_long_to_keep_is_refused(): void
+    {
+        $trip = BusinessTrip::factory()->create();
+
+        $this->attach($trip, $trip->user, UploadedFile::fake()->create(str_repeat('a', 252).'.pdf', 20, 'application/pdf'))
+            ->assertSessionHasErrors('upload_name');
+
+        $this->assertNull($trip->fresh()->upload_name);
     }
 
     public static function statesInWhichTheTravellerCannotChangeIt(): array
@@ -148,10 +193,10 @@ class AttachmentAfterCreationTest extends DatabaseTestCase
         ]);
     }
 
-    private function tripWithOldAttachment(): BusinessTrip
+    private function tripWithOldAttachment(?string $originalName = self::OLD_NAME): BusinessTrip
     {
         Storage::disk('uploads')->put(self::OLD_FILE, 'old');
 
-        return BusinessTrip::factory()->create(['upload_name' => self::OLD_FILE]);
+        return BusinessTrip::factory()->create(['upload_name' => self::OLD_FILE, 'upload_original_name' => $originalName]);
     }
 }
