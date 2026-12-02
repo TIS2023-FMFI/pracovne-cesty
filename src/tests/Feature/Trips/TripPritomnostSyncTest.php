@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Trips;
 
+use App\Enums\PositionTitle;
 use App\Enums\PritomnostAbsenceType;
 use App\Enums\TripState;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
+use App\Models\Staff;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
@@ -22,7 +24,7 @@ class TripPritomnostSyncTest extends DatabaseTestCase
 {
     private const IDENTIFIER = '2026-0042';
 
-    /** Personal number of the person who approves absences in Pritomnost, as configured on the production server. */
+    /** Personal number of the person who approves absences in Pritomnost, as set on the production server. */
     private const ABSENCE_APPROVER_PERSONAL_ID = '10700490';
 
     private const APPROVAL_REQUEST_TEMPLATE = 'emails.synced_trip_request_admin';
@@ -88,29 +90,17 @@ class TripPritomnostSyncTest extends DatabaseTestCase
         );
     }
 
-    public function test_the_absence_approver_is_taken_from_the_configuration(): void
+    public function test_the_absence_approver_is_the_department_chair_in_the_document_settings(): void
     {
-        config(['cesty.absence_approver_personal_id' => '4711']);
+        Staff::where('position', PositionTitle::DAI_CHAIR)->update(['personal_id' => '4711']);
         [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
-        $configuredApprover = PritomnostUser::factory()->create(['personal_id' => '4711']);
-        $defaultApprover = PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
+        $newChair = PritomnostUser::factory()->create(['personal_id' => '4711']);
+        $formerChair = PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
 
         $this->confirm($trip);
 
-        Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($configuredApprover->email));
-        Mail::assertNotSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($defaultApprover->email));
-    }
-
-    public function test_an_empty_setting_keeps_the_production_approver(): void
-    {
-        putenv('CESTY_ABSENCE_APPROVER_PERSONAL_ID=');
-        try {
-            $configured = (require config_path('cesty.php'))['absence_approver_personal_id'];
-        } finally {
-            putenv('CESTY_ABSENCE_APPROVER_PERSONAL_ID');
-        }
-
-        $this->assertSame(self::ABSENCE_APPROVER_PERSONAL_ID, $configured);
+        Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($newChair->email));
+        Mail::assertNotSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($formerChair->email));
     }
 
     public function test_trip_of_somebody_unknown_to_pritomnost_writes_nothing_there(): void

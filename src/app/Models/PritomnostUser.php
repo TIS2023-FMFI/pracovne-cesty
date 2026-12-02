@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PritomnostUserStatus;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -49,7 +50,11 @@ class PritomnostUser extends Model
         return $this->hasOne(User::class, 'personal_id_dochadzka', 'personal_id');
     }
 
-    public static function getRequestValidators() {
-        return self::where('personal_id', config('cesty.absence_approver_personal_id'))->get();
+    /** Who is asked to approve the absences of a confirmed trip: the person set in the document settings. */
+    public static function absenceApprovers(): Collection
+    {
+        $personalId = Staff::absenceApproverPersonalId();
+
+        return $personalId === null ? new Collection() : self::where('personal_id', $personalId)->get();
     }
 }

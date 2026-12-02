@@ -1,4 +1,5 @@
 @use('App\Enums\PositionTitle')
+@use('App\Models\Staff')
 @use('App\Support\DocumentSettings')
 @props(['staff', 'settings'])
 
@@ -11,7 +12,8 @@
             <x-content-section title="Funkcionári">
                 <x-slot:description>
                     Mená a funkcie, ktoré sa tlačia na Dohodu, Kontrolný list a Platobný príkaz. Zmena platí pre všetky
-                    dokumenty vytlačené odteraz.
+                    dokumenty vytlačené odteraz. Vedúcej katedry chodí aj žiadosť o schválenie neprítomnosti počas cesty
+                    v Prítomnosti, preto pri nej treba aj osobné číslo z Prítomnosti.
                 </x-slot:description>
                 @foreach(PositionTitle::cases() as $position)
                     @php $person = $staff->get($position->value); @endphp
@@ -24,8 +26,15 @@
                             <x-simple-input name="staff[{{ $position->value }}][incumbent_name]" label="Meno s titulmi"
                                             :value="old('staff.'.$position->value.'.incumbent_name', $person?->incumbent_name)"/>
                         </div>
+                        @if($position === Staff::ABSENCE_APPROVER)
+                            <div class="col-md-5 col-12">
+                                <x-simple-input name="staff[{{ $position->value }}][personal_id]"
+                                                label="Osobné číslo v Prítomnosti (schvaľuje neprítomnosť)"
+                                                :value="old('staff.'.$position->value.'.personal_id', $person?->personal_id)"/>
+                            </div>
+                        @endif
                     </div>
-                    @foreach(['position_name', 'incumbent_name'] as $field)
+                    @foreach(['position_name', 'incumbent_name', 'personal_id'] as $field)
                         @error('staff.'.$position->value.'.'.$field)
                             <p class="text-danger small">{{ $message }}</p>
                         @enderror

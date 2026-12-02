@@ -6,6 +6,7 @@ use App\Enums\DocumentType;
 use App\Enums\PositionTitle;
 use App\Models\BusinessTrip;
 use App\Models\ConferenceFee;
+use App\Models\PritomnostUser;
 use App\Models\Staff;
 use App\Models\User;
 use Tests\DatabaseTestCase;
@@ -18,6 +19,9 @@ use Tests\Support\XlsxText;
  */
 class DocumentSettingsTest extends DatabaseTestCase
 {
+    /** Personal number of the department chair, who approves absences in Pritomnost (production value). */
+    private const ABSENCE_APPROVER = '10700490';
+
     private User $secretariat;
 
     protected function setUp(): void
@@ -25,6 +29,7 @@ class DocumentSettingsTest extends DatabaseTestCase
         parent::setUp();
 
         $this->secretariat = User::factory()->admin()->create();
+        PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER]);
     }
 
     public function test_the_secretariat_sees_functionaries_and_organisation_details(): void
@@ -36,6 +41,45 @@ class DocumentSettingsTest extends DatabaseTestCase
             ->assertSee($dean)
             ->assertSee('Univerzita Komenského v Bratislave')
             ->assertSee('1/2023');
+    }
+
+    public function test_the_secretariat_sees_who_approves_absences(): void
+    {
+        $this->actingAs($this->secretariat)->get(route('document-settings.edit'))
+            ->assertOk()
+            ->assertSee('name="staff['.PositionTitle::DAI_CHAIR->value.'][personal_id]"', false)
+            ->assertSee(self::ABSENCE_APPROVER);
+    }
+
+    public function test_the_secretariat_changes_who_approves_absences(): void
+    {
+        PritomnostUser::factory()->create(['personal_id' => '10700777']);
+
+        $this->actingAs($this->secretariat)
+            ->put(route('document-settings.update'), $this->form(['staff' => [PositionTitle::DAI_CHAIR->value => [
+                'position_name' => 'vedúca KAI', 'incumbent_name' => 'doc. Nová Vedúca', 'personal_id' => '10700777',
+            ]]]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('10700777', Staff::where('position', PositionTitle::DAI_CHAIR)->value('personal_id'));
+    }
+
+    public function test_the_absence_approver_must_be_known_to_pritomnost(): void
+    {
+        $this->actingAs($this->secretariat)
+            ->put(route('document-settings.update'), $this->form(['staff' => [PositionTitle::DAI_CHAIR->value => [
+                'position_name' => 'vedúca KAI', 'incumbent_name' => 'doc. Nová Vedúca', 'personal_id' => '10799998',
+            ]]]))
+            ->assertSessionHasErrors('staff.'.PositionTitle::DAI_CHAIR->value.'.personal_id');
+    }
+
+    public function test_without_an_absence_approver_nobody_would_be_asked_to_approve(): void
+    {
+        $this->actingAs($this->secretariat)
+            ->put(route('document-settings.update'), $this->form(['staff' => [PositionTitle::DAI_CHAIR->value => [
+                'position_name' => 'vedúca KAI', 'incumbent_name' => 'doc. Nová Vedúca', 'personal_id' => '',
+            ]]]))
+            ->assertSessionHasErrors('staff.'.PositionTitle::DAI_CHAIR->value.'.personal_id');
     }
 
     public function test_a_traveller_may_not_change_the_document_settings(): void
@@ -117,6 +161,7 @@ class DocumentSettingsTest extends DatabaseTestCase
         $staff = Staff::all()->mapWithKeys(fn (Staff $person) => [$person->position->value => [
             'position_name' => $person->position_name, 'incumbent_name' => $person->incumbent_name,
         ]])->all();
+        $staff[PositionTitle::DAI_CHAIR->value]['personal_id'] = self::ABSENCE_APPROVER;
         $settings = [
             'university_name' => 'Univerzita Komenského v Bratislave',
             'faculty_name' => 'Fakulta matematiky, fyziky a informatiky',
