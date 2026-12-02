@@ -85,7 +85,9 @@ class TripDestinationTest extends DatabaseTestCase
 
         $this->assertSame('Technische Universität Wien', $trip->institution);
         $this->actingAs($this->traveller)->get(route('trip.edit', $trip))->assertSee('Technische Universität Wien');
-        $this->actingAs($this->traveller)->get(route('homepage'))->assertSee('Technische Universität Wien');
+        // The list shows one year (1.7.9); the trip may start next year (late in December)
+        $this->actingAs($this->traveller)->get(route('homepage', ['year' => $trip->datetime_start->year]))
+            ->assertSee('Technische Universität Wien');
     }
 
     public function test_a_filled_institution_cannot_be_emptied(): void
