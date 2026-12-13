@@ -173,7 +173,7 @@ class TripEditingTest extends DatabaseTestCase
         );
 
         $response->assertRedirect(route('trip.edit', $trip));
-        $this->assertSame('99.90', $trip->fresh()->travellingExpense->amount_eur);
+        $this->assertSame('99,90', $trip->fresh()->travellingExpense->amount_eur);
         $this->assertSame(TripState::COMPLETED, $trip->fresh()->state);
     }
 
@@ -254,7 +254,7 @@ class TripEditingTest extends DatabaseTestCase
         $trip->refresh();
         $this->assertSame(TripState::COMPLETED, $trip->state);
         $this->assertSame('Správa podaná sekretariátom.', $trip->conclusion);
-        $this->assertSame('12.40', $trip->travellingExpense->amount_eur);
+        $this->assertSame('12,40', $trip->travellingExpense->amount_eur);
     }
 
     public function test_the_secretariat_files_its_own_trip_report_and_closes_the_trip(): void

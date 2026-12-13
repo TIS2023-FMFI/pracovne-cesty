@@ -104,7 +104,7 @@ class TripLifecycleTest extends DatabaseTestCase
         $trip->refresh();
         $this->assertSame(TripState::COMPLETED, $trip->state);
         $this->assertSame('Stretnutie prebehlo podľa plánu.', $trip->conclusion);
-        $this->assertSame('25.50', $trip->travellingExpense->amount_eur);
+        $this->assertSame('25,50', $trip->travellingExpense->amount_eur);
         $this->assertSame(3 * 3, strlen($trip->not_reimbursed_meals));
     }
 

@@ -43,6 +43,12 @@ function watch(block) {
 
     input?.addEventListener('change', async () => {
         if (input.files.length === 0) return;
+        // Caught here like the attachment: a too large file would otherwise travel all the way to the server
+        if (Array.from(input.files).some((file) => file.size > Number(block.dataset.maxBytes))) {
+            showError(block.dataset.tooLarge);
+            input.value = '';
+            return;
+        }
         const data = new FormData();
         data.append('kind', block.dataset.kind);
         Array.from(input.files).forEach((file) => data.append('files[]', file));

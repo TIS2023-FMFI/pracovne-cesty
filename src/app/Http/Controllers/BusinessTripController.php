@@ -20,6 +20,7 @@ use App\Enums\UserType;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Rules\AllowedAttachment;
+use App\Rules\EuroAmountRule;
 use App\Rules\KeepableFileName;
 use App\Rules\LastsAtMostAYear;
 use App\Services\ExpenseReceiptStore;
@@ -29,6 +30,7 @@ use App\Support\FormDraft;
 use App\Support\PrintableText;
 use App\Support\SlovakDate;
 use App\Support\TripListPeriod;
+use App\ValueObjects\EuroAmount;
 use App\ValueObjects\MealDeductions;
 use App\Models\ConferenceFee;
 use App\Models\Contribution;
@@ -1646,11 +1648,13 @@ class BusinessTripController extends Controller
     private static function validateConferenceFeeData(Request $request): array
     {
         if ($request->has('conference_fee')) {
+            self::keepEuroAmountsInOneForm($request, ['amount']);
             $validatedConferenceFee = $request->validate([
                 'organiser_name' => 'required|string|max:100',
                 'ico' => 'nullable|string|max:8',
                 'organiser_address' => 'required|string|max:200',
                 'organiser_iban' => ['required', 'string', ValidIban::orIbanlessAccount()],
+                // A fee abroad may be due in another currency ('USD 400'), so only an amount in euros is unified
                 'amount' => 'required|string|max:20',
             ]);
 
@@ -1662,6 +1666,35 @@ class BusinessTripController extends Controller
         }
 
         return array(false, array());
+    }
+
+    /**
+     * "12 €" or "150,-" is stored as "12" or "150", so the documents print it and write it out in words
+     * (QA 13. 12.); what is not an amount is left for the validation to refuse.
+     */
+    private static function keepEuroAmountsInOneForm(Request $request, array $fields): void
+    {
+        foreach ($fields as $field) {
+            $typed = $request->input($field);
+            $amount = is_string($typed) ? EuroAmount::parse($typed) : null;
+            if ($amount !== null) {
+                $request->merge([$field => $amount->canonical()]);
+            }
+        }
+    }
+
+    /**
+     * An amount typed before the check (QA 13. 12.) is kept as it is, so it does not block an unrelated correction;
+     * a new or changed amount must be one.
+     */
+    private static function euroAmountRules(Request $request, string $field, ?string $stored): array
+    {
+        $rules = ['nullable', 'string', 'max:20'];
+        if ($request->input($field) !== $stored) {
+            $rules[] = new EuroAmountRule();
+        }
+
+        return $rules;
     }
 
     /**
@@ -1681,8 +1714,9 @@ class BusinessTripController extends Controller
         $validatedExpensesData = [];
 
         foreach ($expenses as $expenseName) {
+            self::keepEuroAmountsInOneForm($request, [$expenseName . '_expense_eur']);
             $rules = [
-                $expenseName . '_expense_eur' => 'nullable|string|max:20',
+                $expenseName . '_expense_eur' => self::euroAmountRules($request, $expenseName . '_expense_eur', $trip->{$expenseName . 'Expense'}?->amount_eur),
                 $expenseName . '_expense_not_reimburse' => 'nullable',
             ];
 
