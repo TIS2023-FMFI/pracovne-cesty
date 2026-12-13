@@ -8,7 +8,7 @@
 <x-layout>
     <x-content-box title="Životný cyklus pracovnej cesty">
         <ol>
-            <li>Najskôr cestujúci (zamestnanec, doktorand, externista, študent) vyplní údaje o plánovanej ceste a ich potvrdením odošle žiadosť na ďalšie spracovanie sekretariátu (dostane e-mail).</li>
+            <li>Najskôr cestujúci (zamestnanec, doktorand, externista, študent) vyplní údaje o plánovanej ceste a ich potvrdením odošle žiadosť na ďalšie spracovanie sekretariátu (dostane e-mail). Vo formulári je povinná <strong>Inštitúcia</strong> (kam sa cestuje) a treba vyplniť odkaz na udalosť alebo nahrať dokument (napr. pozvánku), stačí jedno z toho. Nepovinne môže vybrať <strong>spolucestujúcich</strong> spomedzi používateľov systému (viacerých vyberie so stlačeným Ctrl). Ak sa za cestu nič nepreplatí, zaškrtne <strong>Cesta bez náhrady</strong>; vtedy netreba ŠPP prvok ani číslo účtu a správa z cesty nemá náklady ani stravné.</li>
             <p></p>
             <strong>STAV CESTY: NOVÁ</strong><x-state-icon :state=TripState::NEW/>
             <p></p>
@@ -20,7 +20,7 @@
             <p></p>
             <strong>STAV CESTY: POTVRDENÁ</strong><x-state-icon :state=TripState::CONFIRMED/>
             <p></p>
-            <li>Cestujúci po skončení cesty zadá údaje o ceste (deň po návrate príde upozornenie) do systému Cesty - výdavky, dopravný prostriedok, môže upraviť aj dátumy a časy. Ak cestujúci nezadá správu do určitého termínu, je upozornený ešte raz, aby údaje zadal. Sekretariát dostane e-mail, že údaje boli zadané.</li>
+            <li>Cestujúci po skončení cesty zadá údaje o ceste (deň po návrate príde upozornenie) do systému Cesty - výdavky, dopravný prostriedok, môže upraviť aj dátumy a časy. Ak cestujúci nezadá správu do určitého termínu, je upozornený ešte raz, aby údaje zadal. Sekretariát dostane e-mail, že údaje boli zadané. K nákladom môže cestujúci nahrať <strong>doklady</strong> (bločky, faktúry, aj viac súborov naraz). Doklad sa uloží hneď po výbere súboru a kým cestujúci nepodá správu, nesprávny doklad môže odstrániť. Ak požiadal o úhradu konferenčného poplatku vopred, môže k ceste nahrať aj faktúru k vložnému alebo výzvu na platbu, a to kedykoľvek, kým cesta nie je spracovaná.</li>
             <p></p>
             <strong>STAV CESTY: UKONČENÁ</strong><x-state-icon :state=TripState::COMPLETED/>
             <p></p>
@@ -47,7 +47,7 @@
                 <li>Prvý formulár slúži na deaktiváciu existujúcich prvkov. Vyberiete prvok, ktorý chcete deaktivovať a stlačíte tlačidlo "<strong>Deaktivovať</strong>".</li>
                 <li>Druhý formulár slúži na aktiváciu neaktívnych prvkov. Vyberiete prvok, ktorý chcete aktivovať a stlačíte tlačidlo "<strong>Aktivovať</strong>".</li>
                 <li>Posledný formulár je na vytváranie nových prvkov a editáciu existujúcich. V ponuke "<strong>Výber ŠPP prvku</strong>" si zvolíte prvok, ktorý chcete editovať. Do formulára sa načítajú údaje tohto prvku a môžete ich upravovať. Po úpravách stlačíte tlačidlo "<strong>Uložiť zmeny</strong>".</li>
-                <li>V prípade, že ste v ponuke "<strong>Výber ŠPP prvku</strong>" zvolili možnosť "<strong>Nový prvok</strong>", formulár ostane prázdny. Vyplňte ho a stačte "<strong>Pridať ŠPP prvok</strong>" na uloženie nového prvku.</li>
+                <li>V prípade, že ste v ponuke "<strong>Výber ŠPP prvku</strong>" zvolili možnosť "<strong>Nový prvok</strong>", formulár ostane prázdny. Vyplňte ho a stlačte "<strong>Pridať ŠPP prvok</strong>" na uloženie nového prvku.</li>
             </il>
         </x-content-section>
         <x-content-section title="Deaktivovanie účtov">
