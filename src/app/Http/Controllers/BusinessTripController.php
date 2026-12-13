@@ -28,6 +28,7 @@ use App\Support\DocumentSettings;
 use App\Support\FormDraft;
 use App\Support\PrintableText;
 use App\Support\SlovakDate;
+use App\Support\TripListPeriod;
 use App\ValueObjects\MealDeductions;
 use App\Models\ConferenceFee;
 use App\Models\Contribution;
@@ -111,8 +112,6 @@ class BusinessTripController extends Controller
 
     public const YEAR_PARAMETER = 'year';
 
-    public const ALL_YEARS = 'all';
-
     /** Filters of the secretariat's lists of trips that still need work. */
     private const WORK_QUEUES = ['unconfirmed', 'unaccounted'];
 
@@ -175,12 +174,13 @@ class BusinessTripController extends Controller
             $users = null;
         }
 
-        // Only the trips starting in the chosen year, this one unless asked otherwise (1.7.9, O29)
-        $selectedYear = self::listedYear($request);
-        $years = self::yearsToChoose($user->hasRole('admin') ? BusinessTrip::query() : $user->businessTrips(), $selectedYear);
-        if ($selectedYear !== null) {
-            $trips = $trips->whereYear('datetime_start', $selectedYear);
-        }
+        // The current trips unless a year or all of them are chosen (1.7.9, O29, QA 13. 12.)
+        $period = TripListPeriod::fromQuery(
+            $request->query(self::YEAR_PARAMETER),
+            in_array($request->query('filter'), self::WORK_QUEUES, true)
+        );
+        $years = self::yearsToChoose($user->hasRole('admin') ? BusinessTrip::query() : $user->businessTrips(), $period->year());
+        $trips = $period->applyTo($trips);
 
         // Apply sorting based on the 'sort' parameter
         $trips = match ($sort) {
@@ -198,24 +198,8 @@ class BusinessTripController extends Controller
             'trips' => $trips,
             'users' => $users,
             'years' => $years,
-            'selectedYear' => $selectedYear,
+            'period' => $period,
         ]);
-    }
-
-    /**
-     * The year whose trips the list shows: a year from the query, all of them, or this year when none is usable.
-     * The secretariat's work queues list every year unless a year is chosen (Peter, 24. 11.): a trip from
-     * December still waits for confirmation or accounting in January.
-     */
-    private static function listedYear(Request $request): ?int
-    {
-        $year = $request->query(self::YEAR_PARAMETER);
-        $isWorkQueue = in_array($request->query('filter'), self::WORK_QUEUES, true);
-        if ($year === self::ALL_YEARS || ($year === null && $isWorkQueue)) {
-            return null;
-        }
-
-        return is_string($year) && preg_match('/^\d{4}$/', $year) === 1 ? (int) $year : now()->year;
     }
 
     /**

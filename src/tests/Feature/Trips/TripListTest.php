@@ -180,13 +180,39 @@ class TripListTest extends DatabaseTestCase
 
     // Year (1.7.9, O29) ---------------------------------------------------------------------------
 
-    public function test_by_default_only_trips_starting_this_year_are_listed(): void
+    /**
+     * The current trips (QA 13. 12.): a trip planned for next year is listed as soon as it is added, and a trip
+     * from last year stays listed until it is closed or cancelled; finished trips of past years are not.
+     */
+    public function test_by_default_the_current_trips_are_listed(): void
+    {
+        $thisYear = $this->tripStartingIn(now()->year, null, 'closed');
+        $nextYear = $this->tripStartingIn(now()->year + 1);
+        $lastYearStillOpen = $this->tripStartingIn(now()->year - 1, null, 'completed');
+        $this->tripStartingIn(now()->year - 1, null, 'closed');
+        $this->tripStartingIn(now()->year - 1, null, 'cancelled');
+
+        $response = $this->asSecretariat()->get(route('homepage', ['year' => null]));
+
+        $this->assertEqualsCanonicalizing([$thisYear->id, $nextYear->id, $lastYearStillOpen->id], $this->listedIds($response));
+        $response->assertSee('<option value="current" selected>Aktuálne cesty</option>', false);
+    }
+
+    public function test_a_traveller_sees_a_trip_planned_for_next_year_right_after_adding_it(): void
+    {
+        $traveller = User::factory()->employee()->create();
+        $nextYear = $this->tripStartingIn(now()->year + 1, $traveller);
+
+        $this->assertSame([$nextYear->id], $this->listedIds($this->actingAs($traveller)->get(route('homepage'))));
+    }
+
+    public function test_a_chosen_year_lists_only_the_trips_starting_in_it(): void
     {
         $thisYear = $this->tripStartingIn(now()->year);
-        $this->tripStartingIn(now()->year - 1);
         $this->tripStartingIn(now()->year + 1);
+        $this->tripStartingIn(now()->year - 1, null, 'completed');
 
-        $this->assertSame([$thisYear->id], $this->listedIds($this->asSecretariat()->get(route('homepage', ['year' => null]))));
+        $this->assertSame([$thisYear->id], $this->listedIds($this->asSecretariat()->get(route('trip.index', ['year' => now()->year]))));
     }
 
     public function test_another_year_can_be_chosen(): void
@@ -197,7 +223,7 @@ class TripListTest extends DatabaseTestCase
         $response = $this->asSecretariat()->get(route('trip.index', ['year' => now()->year - 1]));
 
         $this->assertSame([$lastYear->id], $this->listedIds($response));
-        $this->assertSame(now()->year - 1, $response->viewData('selectedYear'));
+        $this->assertSame(now()->year - 1, $response->viewData('period')->year());
     }
 
     public function test_all_years_can_be_listed_together(): void
@@ -208,19 +234,19 @@ class TripListTest extends DatabaseTestCase
         $this->assertCount(2, $this->listedIds($this->asSecretariat()->get(route('trip.index', ['year' => 'all']))));
     }
 
-    public function test_an_unusable_year_falls_back_to_this_year(): void
+    public function test_an_unusable_year_falls_back_to_the_current_trips(): void
     {
-        $thisYear = $this->tripStartingIn(now()->year);
-        $this->tripStartingIn(now()->year - 1);
+        $nextYear = $this->tripStartingIn(now()->year + 1);
+        $this->tripStartingIn(now()->year - 1, null, 'closed');
 
-        $this->assertSame([$thisYear->id], $this->listedIds($this->asSecretariat()->get(route('trip.index', ['year' => 'abc']))));
+        $this->assertSame([$nextYear->id], $this->listedIds($this->asSecretariat()->get(route('trip.index', ['year' => 'abc']))));
     }
 
-    public function test_the_year_applies_to_the_travellers_own_list_too(): void
+    public function test_the_travellers_own_list_hides_their_finished_trips_of_past_years_too(): void
     {
         $traveller = User::factory()->employee()->create();
         $thisYear = $this->tripStartingIn(now()->year, $traveller);
-        $this->tripStartingIn(now()->year - 1, $traveller);
+        $this->tripStartingIn(now()->year - 1, $traveller, 'closed');
 
         $this->assertSame([$thisYear->id], $this->listedIds($this->actingAs($traveller)->get(route('homepage'))));
     }
@@ -251,7 +277,7 @@ class TripListTest extends DatabaseTestCase
         $chosen = $this->get(route('homepage', ['filter' => $filter, 'year' => now()->year]));
 
         $this->assertEqualsCanonicalizing([$lastYear->id, $thisYear->id], $this->listedIds($queue));
-        $this->assertNull($queue->viewData('selectedYear'));
+        $this->assertNull($queue->viewData('period')->year());
         $this->assertSame([$thisYear->id], $this->listedIds($chosen));
     }
 

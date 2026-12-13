@@ -282,6 +282,20 @@ class BusinessTrip extends Model
     }
 
     /**
+     * The current trips (QA 13. 12.): starting this year or later, or not finished yet, so a trip planned for
+     * next year shows as soon as it is added and last year's trip stays until it is closed or cancelled.
+     */
+    public function scopeCurrent(Builder $query): void
+    {
+        $finalStates = array_filter(TripState::cases(), static fn (TripState $state) => $state->isFinal());
+
+        $query->where(static function (Builder $current) use ($finalStates) {
+            $current->where('datetime_start', '>=', now()->startOfYear())
+                ->orWhereNotIn('state', $finalStates);
+        });
+    }
+
+    /**
      * Get all the unconfirmed business trips from the database
      *
      * @param array|string $columns
