@@ -412,13 +412,13 @@ class SppSymbolManagementTest extends DatabaseTestCase
     }
 
     #[DataProvider('protectedRoutes')]
-    public function test_a_guest_is_forbidden(string $method, string $routeName, array $parameters): void
+    public function test_a_guest_is_sent_to_log_in(string $method, string $routeName, array $parameters): void
     {
         $symbol = SppSymbol::factory()->active()->create();
 
         $response = $this->{$method}(route($routeName, $parameters ? ['id' => $symbol->id] : []), $this->validForm());
 
-        $response->assertForbidden();
+        $response->assertRedirect(route('homepage'));
         $this->assertSame(1, SppSymbol::count());
     }
 

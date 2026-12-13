@@ -132,7 +132,7 @@ class UserController extends Controller
      */
     private function validInvitationFor(Request $request): InvitationLink
     {
-        return InvitationLink::findValid($request->input('token')) ?? abort(403, 'Invalid token');
+        return InvitationLink::findValid($request->input('token')) ?? abort(response()->view('users.invitation-invalid', [], 403));
     }
 
     /**
@@ -168,7 +168,7 @@ class UserController extends Controller
 
         if ($user && Auth::attempt($credentials)) {
             $request->session()->regenerate();
-            return redirect()->route('homepage')->with('message', 'Boli ste úspešne prihlásená/ný.');
+            return redirect()->intended(route('homepage'))->with('message', 'Boli ste úspešne prihlásená/ný.');
         }
 
         return back()->with('message', self::LOGIN_FAILED);
