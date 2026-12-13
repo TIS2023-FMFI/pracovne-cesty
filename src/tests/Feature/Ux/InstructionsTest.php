@@ -22,4 +22,19 @@ class InstructionsTest extends DatabaseTestCase
             ->assertSee('faktúru k vložnému')
             ->assertDontSee('stačte');
     }
+
+    /** The guide is reachable by its address without logging in; it failed with a 500 before (14. 12.). */
+    public function test_a_guest_reads_the_guide_without_the_secretariat_part(): void
+    {
+        $this->get(route('instructions'))
+            ->assertOk()
+            ->assertSee('Životný cyklus pracovnej cesty')
+            ->assertDontSee('Návod pre sekretariát');
+    }
+
+    public function test_the_secretariat_part_is_shown_to_the_secretariat_only(): void
+    {
+        $this->actingAs(User::factory()->employee()->create())->get(route('instructions'))->assertDontSee('Návod pre sekretariát');
+        $this->actingAs(User::factory()->admin()->create())->get(route('instructions'))->assertSee('Návod pre sekretariát');
+    }
 }

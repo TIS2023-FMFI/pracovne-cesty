@@ -3,7 +3,8 @@
     use App\Enums\UserStatus;
     use App\Enums\TripState;
 
-    $isAdmin = Auth::user()->hasRole('admin');
+    // The guide is also open to a guest, who has no role (14. 12.)
+    $isAdmin = Auth::user()?->hasRole('admin') ?? false;
 @endphp
 <x-layout>
     <x-content-box title="Životný cyklus pracovnej cesty">
