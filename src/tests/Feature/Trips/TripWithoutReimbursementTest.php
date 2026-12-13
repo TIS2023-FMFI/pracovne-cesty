@@ -98,7 +98,7 @@ class TripWithoutReimbursementTest extends DatabaseTestCase
     {
         $this->actingAs(User::factory()->employee()->create())->get(route('trip.create'))
             ->assertSee('name="'.self::WITHOUT_REIMBURSEMENT.'"', false)
-            ->assertSee('Chýba vám ŠPP prvok? Napíšte sekretariátu.');
+            ->assertSee('Chýba Vám ŠPP prvok? Napíšte sekretariátu.');
     }
 
     public function test_a_trip_without_reimbursement_needs_no_iban_and_stores_an_empty_one(): void

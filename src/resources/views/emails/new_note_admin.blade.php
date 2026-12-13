@@ -7,7 +7,7 @@
 <body>
 <div class="email-container">
     <div class="content">
-        Vážený admin, <br>
+        Dobrý deň, <br>
         k jednej z ciest bola pridaná nová poznámka. <br>
         {!! nl2br(e($messageText)) !!}
     </div>

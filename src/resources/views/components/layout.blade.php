@@ -40,7 +40,7 @@
                         <a class="text-white mr-3" href="{{ route('instructions') }}">Návod</a>
                     </nav>
                     <div class="d-flex align-items-center ml-auto">
-                    <span class="text-white mx-2">Prihlásený ako: <b>{{Auth::user()->first_name.' '.Auth::user()->last_name}}</b></span>
+                    <span class="text-white mx-2"><b>{{Auth::user()->first_name.' '.Auth::user()->last_name}}</b></span>
                     <form method="POST" action="{{ route('user.logout') }}" data-form-draft-logout>
                         @csrf
                         <button class="btn btn-sm btn-danger">
@@ -94,7 +94,7 @@
             <a href="{{ route('homepage') }}" class="text-decoration-none">
                 <h1 class="text-white text-uppercase header-h1 d-inline-flex">Pracovné cesty</h1>
                 @if(Auth::check() && Auth::user()->hasRole('admin'))
-                    <span class="badge badge-pill badge-danger">Administrátor</span>
+                    <span class="badge badge-pill badge-danger">Sekretariát</span>
                 @endif
                 <h2 class="text-white text-uppercase">Katedra aplikovanej informatiky</h2>
             </a>

@@ -48,22 +48,22 @@ enum TripState: int
     public function description(): string
     {
         return match ($this) {
-            self::NEW => 'Cesta je v stave Nová. To znamená, že zatiaľ nebola potvrdená administrátorom.',
+            self::NEW => 'Cesta je v stave Nová. To znamená, že sekretariát ju ešte nepotvrdil.',
 
             self::CONFIRMED => 'Cesta je v stave Potvrdená.
-                                Administrátor ju potvrdil a zaevidoval, ceste pridelil číselný identifikátor.
+                                Sekretariát ju potvrdil a zaevidoval, ceste pridelil číselný identifikátor.
                                 Teraz je možné aktualizovať niektoré z dávnejšie uvedených údajov. Ak nechcete vykonať žiadne zmeny, údaje iba potvrďte.
                                 Vykonajte tak až po absolvovaní cesty, keď si budete istý presnosťou týchto údajov. Zároveň doplňte údaje o výdavkoch a výsledkoch cesty.',
 
             self::COMPLETED => 'Cesta je v stave Ukončená.
                                 Sú pri nej zaevidované všetky potrebné údaje.
-                                Čaká sa na kontrolu od administrátora.',
+                                Čaká sa na kontrolu sekretariátom.',
 
             self::CLOSED => 'Cesta je v stave Spracovaná.
-                             Administrátor skontroloval a zaevidoval všetky údaje.',
+                             Sekretariát skontroloval a zaevidoval všetky údaje.',
 
             self::CANCELLATION_REQUEST => 'Pre cestu bola odoslaná žiadosť o stornovanie.
-                                           Čaká sa na jej potvrdenie administrátorom.',
+                                           Čaká sa na jej potvrdenie sekretariátom.',
 
             self::CANCELLED => 'Cesta je v stave Stornovaná. Nedajú sa v nej vykonávať žiadne ďalšie zmeny.',
         };

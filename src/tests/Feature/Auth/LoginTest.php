@@ -65,7 +65,7 @@ class LoginTest extends DatabaseTestCase
         $response = $this->post(route('user.login'), ['username' => $pritomnostUser->username, 'password' => 'wrong']);
 
         $response->assertSessionMissing('warning');
-        $response->assertSessionHas('message', 'Zadané meno alebo heslo nie sú správne, alebo je váš účet deaktivovaný.');
+        $response->assertSessionHas('message', 'Zadané meno alebo heslo nie sú správne, alebo je Váš účet deaktivovaný.');
         $this->assertGuest();
     }
 

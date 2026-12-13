@@ -7,7 +7,7 @@
 <body>
 <div class="email-container">
     <div class="content">
-        Vážený admin, <br>
+        Dobrý deň, <br>
         bola podaná žiadosť o storno cesty. Prosím, skontrolujte a spracujte žiadosť. <br>
         {!! nl2br(e($messageText)) !!}
     </div>

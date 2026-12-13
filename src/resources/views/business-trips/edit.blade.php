@@ -339,7 +339,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                     <div class="col-md col-12" x-show="!withoutReimbursement">
                         <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1:" :values="$spp_symbols"
                                           :selected="$old_spp_symbol_id"/>
-                        <small class="form-text text-muted">Chýba vám ŠPP prvok? Napíšte sekretariátu.</small>
+                        <small class="form-text text-muted">Chýba Vám ŠPP prvok? Napíšte sekretariátu.</small>
                     </div>
                     <div class="col-md col-12" x-show="!withoutReimbursement">
                         <x-checkbox name="reimbursement" label="Refundovať" control="reimbursementShow"
@@ -692,7 +692,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             </x-slot:description>
             @else
             <x-slot:description>
-                Tu môžete k pracovnej ceste pridať poznámku pre administrátora, ktorý bude upozornený mailom,
+                Tu môžete k pracovnej ceste pridať poznámku pre sekretariát, ktorý dostane e-mail,
                 poznámka zostane viditeľná aj pre Vás.
             </x-slot:description>
             <form method="POST" action="{{ route('trip.add-comment', ['trip' => $trip->id]) }}">
@@ -765,7 +765,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         <x-content-section title="Žiadosť o storno">
             <x-slot:description>
                 Môžete požiadať o storno pracovnej cesty, musíte však uviesť dôvod storna. Cesta bude stornovaná až
-                po schválení administrátorom.
+                po schválení sekretariátom.
             </x-slot:description>
             <form method="POST" action="{{ route('trip.request-cancel', ['trip' => $trip->id]) }}">
                 @csrf
@@ -785,9 +785,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         @if($isAdmin && $tripState != TripState::CANCELLED && !$tripState->hasTravellerReturned())
         <x-content-section title="Stornovanie">
             <x-slot:description>
-                <p>Ako administrátor môžete stornovať pracovnú cestu.</p>
+                <p>Cestu môžete stornovať.</p>
                 @if($tripState == TripState::CANCELLATION_REQUEST)
-                <p>Zadaný dôvod storna od používateľa: <b>{{ $trip->cancellation_reason ?? 'prázdny' }}</b></p>
+                <p>Zadaný dôvod storna od cestujúceho: <b>{{ $trip->cancellation_reason ?? 'prázdny' }}</b></p>
                 @endif
             </x-slot:description>
             <form method="POST" action="{{ route('trip.cancel', ['trip' => $trip->id]) }}">

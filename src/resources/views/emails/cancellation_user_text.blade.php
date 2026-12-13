@@ -1,4 +1,4 @@
-Vážený používateľ,
+Dobrý deň,
 
 {{ $messageText }}
 

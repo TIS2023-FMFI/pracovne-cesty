@@ -1,4 +1,4 @@
-Vážený admin,
+Dobrý deň,
 
 bola podaná žiadosť o storno cesty. Prosím, skontrolujte a spracujte žiadosť.
 {{ $messageText }}

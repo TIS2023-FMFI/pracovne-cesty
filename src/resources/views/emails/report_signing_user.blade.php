@@ -7,7 +7,7 @@
 <body>
 <div class="email-container">
     <div class="content">
-        Vážený používateľ, <br>
+        Dobrý deň, <br>
         zastavte sa na sekretariáte podpísať správu o pracovnej ceste alebo si ju vygenerujte v Pracovných cestách a doručte už podpísanú.
         {{ $messageText }}
     </div>

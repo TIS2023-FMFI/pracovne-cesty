@@ -225,7 +225,7 @@ class BusinessTripController extends Controller
         if ($request->has('user') && Auth::user()->hasRole('admin')) {
             $selectedUser = User::find($request->query('user'));
             if (!$selectedUser) {
-                return redirect()->route('homepage')->withErrors('Používateľ nebol nájdený.');
+                return redirect()->route('homepage')->withErrors('Účet sa nenašiel.');
             }
         }
 
@@ -266,7 +266,7 @@ class BusinessTripController extends Controller
 
         if (!$targetUser) {
             Log::error("User not found for ID: " . $request->input('target_user'));
-            return redirect()->back()->withErrors("Používateľ nebol nájdený.");
+            return redirect()->back()->withErrors("Účet sa nenašiel.");
         }
 
         Gate::authorize('createFor', [BusinessTrip::class, $targetUser]);
@@ -883,7 +883,7 @@ class BusinessTripController extends Controller
 
         $recipient = $trip->user->email;
         $message = MailMessageTexts::getDefaultMessageTextUser($trip)
-        . ' bola úspešne spracovaná administrátorom a bol jej pridelený identifikátor.' . PHP_EOL
+        . ' bola spracovaná a bol jej pridelený identifikátor.' . PHP_EOL
         . 'Prosíme Vás, aby ste sa dostavili na podpísanie cestovného príkazu.';
         $viewTemplate = 'emails.sign_request_user';
 
@@ -905,7 +905,7 @@ class BusinessTripController extends Controller
 
             // Duplicitny mail z Aplikácia/class/day.php
             $message = 'Nová žiadosť na schválenie ' . PHP_EOL
-            . 'Žiadateľ*ka: ' . $trip->user->pritomnostUser->name . ' ' . $trip->user->pritomnostUser->surname . PHP_EOL
+            . 'Meno: ' . $trip->user->pritomnostUser->name . ' ' . $trip->user->pritomnostUser->surname . PHP_EOL
             . 'Typ neprítomnosti: ' . $trip->type->inSlovak() . ' pracovná cesta' . PHP_EOL
             . 'Dátum: ' . SlovakDate::date($trip->datetime_start) . PHP_EOL
             . 'Pre schválenie žiadosti pokračujte do systému Prítomnosť na Pracovisku.';
@@ -958,7 +958,7 @@ class BusinessTripController extends Controller
 
         $recipient = $trip->user->email;
         $message = MailMessageTexts::getDefaultMessageTextUser($trip)
-        . ' bola vyúčtovaná administrátorom.' . PHP_EOL .
+        . ' bola vyúčtovaná.' . PHP_EOL .
         'Prosíme Vás, aby ste sa so všetkými potrebnými dokladmi dostavili na podpísanie vyúčtovania pracovnej cesty.';
         $viewTemplate = 'emails.accounting_sign_request_user';
 
@@ -1043,7 +1043,7 @@ class BusinessTripController extends Controller
 
         // Redirect or respond with a success message
         return redirect()->route('trip.edit', $trip->id)
-            ->with('message', 'Poznámka pre administrátora bola pridaná.');
+            ->with('message', 'Poznámka bola pridaná.');
     }
 
     /**

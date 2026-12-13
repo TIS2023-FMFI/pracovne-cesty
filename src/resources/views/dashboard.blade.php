@@ -26,7 +26,7 @@
 
         @if($isAdmin)
             <div class="mr-2 btn-group">
-                <x-button color="danger" modal="add-users">Pridať používateľov</x-button>
+                <x-button color="danger" modal="add-users">Poslať pozvánky</x-button>
             </div>
 
         <div class="mr-2 btn-group">
@@ -79,9 +79,9 @@
                     @if($selectedUser)
                         <div class="mr-2 btn-group">
                             @if($selectedUser->status == UserStatus::ACTIVE)
-                                <x-button color="danger" modal="deactivate-user">  Deaktivovať  používateľa {{$selectedUserName}}</x-button>
+                                <x-button color="danger" modal="deactivate-user">  Deaktivovať účet: {{$selectedUserName}}</x-button>
                             @else
-                                <x-button color="danger" modal="activate-user">Aktivovať používateľa {{$selectedUserName}}</x-button>
+                                <x-button color="danger" modal="activate-user">Aktivovať účet: {{$selectedUserName}}</x-button>
                             @endif
                         </div>
                     @endif
