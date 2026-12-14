@@ -68,6 +68,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 @endphp
 
 <x-layout>
+    <a href="{{ $listUrl }}" class="btn btn-sm btn-outline-secondary mb-2">Späť na zoznam</a>
     <x-content-box title="{{ $trip->tripPurpose->name.' '.$trip->place }}">
         <div class="mb-3">
             <span class="badge badge-pill badge-danger">
@@ -83,7 +84,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
         <div>
             <div class="alert alert-secondary">
-                <x-state-icon :state="$tripState"/>
+                <x-state-badge :state="$tripState"/>
                 {{ $tripState->description() }}
             </div>
         </div>
@@ -566,7 +567,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                             @endphp
                             @for ($i = 0; $i < $days; $i++)
                             <tr>
-                                <td>{{ $currentDate->format('d.m.') }}</td>
+                                <td>{{ \App\Support\SlovakDate::date($currentDate) }}</td>
 
                                 @php
                                 $isFirstDay = $i == 0;

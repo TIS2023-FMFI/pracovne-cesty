@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use Carbon\Carbon;
 use App\Models\BusinessTrip;
 use App\Mail\SimpleMail;
+use App\Support\SlovakDate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -48,10 +49,10 @@ class TripReportDeadlineReminder extends Command
     {
         $recipient = $trip->user->email;
         $message = 'Upozorňujeme Vás, že o 3 dni uplynie termín na podanie správy z pracovnej cesty ukončenej '
-            . $trip->datetime_end . ' na mieste ' . $trip->place . ' .';
+            . SlovakDate::dateTime($trip->datetime_end) . ' na mieste ' . $trip->place . ' .';
         $viewTemplate = 'emails.trip_report_reminder_user';
 
-        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - blížiaci sa termín na podanie správy');
+        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - blížiaci sa termín na podanie správy', route('trip.edit', $trip));
 
         Mail::to($recipient)->send($email);
     }

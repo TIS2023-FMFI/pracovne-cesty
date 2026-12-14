@@ -172,6 +172,18 @@ class TripPritomnostSyncTest extends DatabaseTestCase
         $this->assertSame($absenceIdsBefore, PritomnostAbsence::orderBy('id')->pluck('id')->all());
     }
 
+    public function test_the_approval_request_gives_the_date_the_slovak_way(): void
+    {
+        [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-05 08:00', '2026-03-06 18:00');
+        $approver = PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
+
+        $this->confirm($trip);
+
+        Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($approver->email)
+            && str_contains($mail->messageText, 'Dátum: 5. 3. 2026')
+            && str_contains($mail->subjectLine, '(5. 3. 2026)'));
+    }
+
     /** @return array{BusinessTrip, PritomnostUser} */
     private function tripOfSomebodyKnownToPritomnost(string $start, string $end): array
     {

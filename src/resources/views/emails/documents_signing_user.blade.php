@@ -11,6 +11,7 @@
         ak Vám boli pri pracovnej ceste vygenerované dokumenty, zastavte sa na sekretariáte podpísať ich, alebo si ich vytlačte a doručte už podpísané.
         {{ $messageText }}
     </div>
+    @include('emails.partials.action_button')
     <div class="footer">
         S pozdravom,<br>
         Tím Pracovné Cesty

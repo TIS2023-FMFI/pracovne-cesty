@@ -12,6 +12,7 @@ use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Rules\AllowedAttachment;
 use App\Support\PrintableText;
+use App\Support\SlovakDate;
 use App\ValueObjects\MealDeductions;
 use App\Models\ConferenceFee;
 use App\Models\Contribution;
@@ -52,6 +53,9 @@ class BusinessTripController extends Controller
     /** The result of validating an optional part of the form that was not requested: [is requested, its data]. */
     private const NOTHING_REQUESTED = [false, []];
 
+    /** Session key under which the query string of the last shown trip list is remembered. */
+    public const LIST_QUERY_SESSION_KEY = 'trips.list_query';
+
     /** The trip is "bez náhrady": no SPP symbol, nothing to reimburse. */
     private const WITHOUT_REIMBURSEMENT = 'without_reimbursement';
 
@@ -83,6 +87,8 @@ class BusinessTripController extends Controller
         if (!$user) {
             throw new Exception();
         }
+
+        session([self::LIST_QUERY_SESSION_KEY => (string) $request->getQueryString()]);
 
         // Get sort parameter, default to 'date_created'
         $sort = $request->query('sort', 'date_created');
@@ -292,7 +298,8 @@ class BusinessTripController extends Controller
                 $message,
                 $recipient,
                 'emails.new_trip_admin',
-                'Pracovné cesty - pridaná nová cesta'
+                'Pracovné cesty - pridaná nová cesta',
+                route('trip.edit', $trip)
             );
 
             // Send the email
@@ -370,7 +377,16 @@ class BusinessTripController extends Controller
         return view('business-trips.edit', [
             'trip' => $trip,
             'days' => $days,
+            'listUrl' => self::rememberedListUrl(),
         ]);
+    }
+
+    /** The trip list with the filter and sort the user last had on it. */
+    private static function rememberedListUrl(): string
+    {
+        $query = session(self::LIST_QUERY_SESSION_KEY, '');
+
+        return route('homepage').($query === '' ? '' : '?'.$query);
     }
 
     /**
@@ -581,7 +597,8 @@ class BusinessTripController extends Controller
                 $message,
                 $recipient,
                 'emails.updated_trip_admin',
-                'Pracovné cesty - upravená cesta'
+                'Pracovné cesty - upravená cesta',
+                route('trip.edit', $trip)
             );
 
             // Send the email
@@ -695,7 +712,7 @@ class BusinessTripController extends Controller
         $recipient = $trip->user->email;
         $viewTemplate = 'emails.cancellation_user';
         // Create an instance of the SimpleMail class
-        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - stornovaná cesta');
+        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - stornovaná cesta', route('trip.edit', $trip));
 
         // Send the email
         Mail::to($recipient)->send($email);
@@ -767,7 +784,7 @@ class BusinessTripController extends Controller
         $viewTemplate = 'emails.sign_request_user';
 
         // Create an instance of the SimpleMail class
-        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - potvrdená cesta');
+        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - potvrdená cesta', route('trip.edit', $trip));
 
         // Send the email
         Mail::to($recipient)->send($email);
@@ -785,10 +802,10 @@ class BusinessTripController extends Controller
             $message = 'Nová žiadosť na schválenie ' . PHP_EOL
             . 'Žiadateľ*ka: ' . $trip->user->pritomnostUser->name . ' ' . $trip->user->pritomnostUser->surname . PHP_EOL
             . 'Typ neprítomnosti: ' . $trip->type->inSlovak() . ' pracovná cesta' . PHP_EOL
-            . 'Dátum: ' . $trip->datetime_start->format('d.m.Y') . PHP_EOL
+            . 'Dátum: ' . SlovakDate::date($trip->datetime_start) . PHP_EOL
             . 'Pre schválenie žiadosti pokračujte do systému Prítomnosť na Pracovisku.';
             $viewTemplate = 'emails.synced_trip_request_admin';
-            $subjectLine = 'Žiadosť o schválenie neprítomnosti (' . $trip->datetime_start->format('d.m.Y') . ')';
+            $subjectLine = 'Žiadosť o schválenie neprítomnosti (' . SlovakDate::date($trip->datetime_start) . ')';
 
             foreach (PritomnostUser::getRequestValidators() as $requestValidator) {
                 $recipient = $requestValidator->email;
@@ -823,7 +840,7 @@ class BusinessTripController extends Controller
         $viewTemplate = 'emails.accounting_sign_request_user';
 
         // Create an instance of the SimpleMail class
-        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - vyúčtovanie cesty');
+        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - vyúčtovanie cesty', route('trip.edit', $trip));
 
         // Send the email
         Mail::to($recipient)->send($email);
@@ -857,7 +874,8 @@ class BusinessTripController extends Controller
                     $message,
                     $recipient,
                     'emails.cancellation_request_admin',
-                    'Pracovné cesty - žiadosť o storno cesty'
+                    'Pracovné cesty - žiadosť o storno cesty',
+                    route('trip.edit', $trip)
                 );
 
                 // Send the email
@@ -892,7 +910,8 @@ class BusinessTripController extends Controller
                 $message,
                 $recipient,
                 'emails.new_note_admin',
-                'Pracovné cesty - pridaná nová poznámka'
+                'Pracovné cesty - pridaná nová poznámka',
+                route('trip.edit', $trip)
             );
 
             // Send the email

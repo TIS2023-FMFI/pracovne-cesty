@@ -13,6 +13,9 @@ class SimpleMail extends Mailable
 {
     use Queueable, SerializesModels;
 
+    /** Label of the button that opens the page the e-mail is about. */
+    public const ACTION_LABEL = 'Otvoriť cestu';
+
     /**
      * Message text.
      * @var string
@@ -38,18 +41,26 @@ class SimpleMail extends Mailable
     public $subjectLine;
 
     /**
+     * Absolute URL of the page the e-mail is about; no button is shown without it.
+     * @var string|null
+     */
+    public $actionUrl;
+
+    /**
      * Creates a new instance of SimpleMail.
      * @param string $messageText Message text.
      * @param string $recipient Email address of the recipient.
      * @param string $viewTemplate The name of the template.
      * @param string $subjectLine The subject line for the email.
+     * @param string|null $actionUrl Where the "Otvoriť cestu" button leads, if the e-mail has one.
      */
-    public function __construct(string $messageText, string $recipient, string $viewTemplate, string $subjectLine)
+    public function __construct(string $messageText, string $recipient, string $viewTemplate, string $subjectLine, ?string $actionUrl = null)
     {
         $this->messageText = $messageText;
         $this->recipient = $recipient;
         $this->viewTemplate = $viewTemplate;
         $this->subjectLine = $subjectLine;
+        $this->actionUrl = $actionUrl;
 
     }
 
@@ -66,6 +77,8 @@ class SimpleMail extends Mailable
             ->subject($this->subjectLine)
             ->with([
                 'messageText' => $this->messageText,
+                'actionUrl' => $this->actionUrl,
+                'actionLabel' => self::ACTION_LABEL,
             ])
             ->to($this->recipient);
     }
