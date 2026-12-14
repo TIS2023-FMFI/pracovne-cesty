@@ -21,8 +21,6 @@ use Tests\Support\XlsxText;
  */
 class PaymentOrderDocumentTest extends DatabaseTestCase
 {
-    private const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
     private BusinessTrip $trip;
 
     protected function setUp(): void
@@ -50,7 +48,9 @@ class PaymentOrderDocumentTest extends DatabaseTestCase
     {
         $response = $this->export();
 
-        $response->assertHeader('content-type', self::XLSX);
+        // Sent as plain bytes: the main Apache in front of Cesty re-encodes every response whose type mentions xml
+        // (mod_xml2enc), which broke the Office files on production; the .xlsx file name still opens them.
+        $response->assertHeader('content-type', 'application/octet-stream');
         $this->assertStringContainsString('_platobny_prikaz.xlsx', $response->headers->get('content-disposition'));
     }
 
