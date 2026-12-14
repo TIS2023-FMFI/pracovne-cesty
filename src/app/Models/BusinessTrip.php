@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BusinessTrip extends Model
 {
@@ -86,6 +87,12 @@ class BusinessTrip extends Model
     }
 
     // Foreign relationships
+
+    /** Receipts for the expenses (release 1.8), oldest first within each kind. */
+    public function receipts(): HasMany
+    {
+        return $this->hasMany(ExpenseReceipt::class)->orderBy('kind')->orderBy('id');
+    }
 
     /**
      * Colleagues travelling along (1.7.8); the joint trip of stage 3 groups trips by them.

@@ -11,5 +11,5 @@
                     x-on:change="tooLarge = $el.files.length > 0 && $el.files[0].size > Number($el.dataset.maxBytes); if (tooLarge) $el.value = ''"
                     :form="$form"/>
     <p class="text-danger" x-show="tooLarge" x-cloak>{{ $tooLargeMessage }}</p>
-    <small class="form-text text-muted">Najviac {{ intdiv($limitKilobytes, 1024) }} MB; PDF, obrázok, dokument alebo e-mail.</small>
+    <small class="form-text text-muted">Najviac {{ intdiv($limitKilobytes, 1024) }} MB; PDF, obrázok, dokument, tabuľka alebo e-mail.</small>
 </div>

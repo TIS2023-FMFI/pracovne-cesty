@@ -7,6 +7,7 @@ use App\Models\SppSymbol;
 use App\Enums\TripType;
 use App\Enums\TripState;
 use App\Enums\DocumentType;
+use App\Enums\ReceiptKind;
 use App\Enums\SppStatus;
 use App\Enums\UserType;
 use App\Support\FormDraft;
@@ -476,6 +477,8 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                 <x-slot:description>
                     Ak si preplatenie nejakého druhu nákladov nenárokujete, nezabudnite to, prosím, uviesť.
+                    Doklady (bločky, faktúry) sa nahrajú hneď po výbere súboru a pridávajú sa k už nahratým; kým
+                    nepodáte správu, nesprávny doklad môžete odstrániť.
                     @if ($tripType == TripType::FOREIGN)
                     Pri nákladoch v cudzej mene uveďte aj danú menu.
                     @endif
@@ -520,6 +523,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                             :checked="$reimburse" label="Nenárokujem si"></x-checkbox>
                             </td>
                         </tr>
+                        @if($receiptKind = ReceiptKind::tryFrom($expenseName))
+                        <x-expense-receipts :trip="$trip" :kind="$receiptKind" :columns="$tripType == TripType::FOREIGN ? 4 : 3"/>
+                        @endif
                         @endforeach
 
                         <tr>
@@ -834,6 +840,12 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                 @if($tripType == TripType::FOREIGN)
                 <x-document-export-icon :id="$trip->id" :docType="DocumentType::FOREIGN_TRIP_AFFIDAVIT"/>
+                @endif
+
+                @if($trip->receipts->isNotEmpty())
+                <a class="btn" href="{{ route('trip.receipts', $trip) }}">
+                    <i class="fa fa-file-archive mr-2" aria-hidden="true"></i>Všetky doklady k nákladom (ZIP)
+                </a>
                 @endif
 
                 @if(in_array($tripState, [TripState::COMPLETED, TripState::CLOSED]))
