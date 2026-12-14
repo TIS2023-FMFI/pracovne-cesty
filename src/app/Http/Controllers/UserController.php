@@ -6,6 +6,7 @@ use App\Enums\UserType;
 use App\Mail\SimpleMail;
 use App\Models\InvitationLink;
 use App\Models\User;
+use App\Rules\EmailAddress;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Auth\Events\PasswordReset;
@@ -22,15 +23,20 @@ use Str;
 
 class UserController extends Controller
 {
+    /** Fields that must not travel back to the form through the session. */
+    private const NEVER_FLASHED_BACK = ['password', 'password_confirmation'];
+
     /**
-     * Display the user registration form.
+     * Display the registration form to the holder of a valid invitation link.
      *
-     * @param string $email Email address of the user trying to register
+     * @param Request $request
      * @return View
      */
-    public static function create(string $email): View
+    public function create(Request $request): View
     {
-        return view('users.register', ['email' => $email]);
+        $link = $this->validInvitationFor($request);
+
+        return view('users.register', ['email' => $link->email, 'token' => $link->token]);
     }
 
     /**
@@ -42,12 +48,12 @@ class UserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        // Verify that submitted email is signed by a token
-        $request->validate(['email' => 'required|string|email|max:127|unique:users']);
-        $link = InvitationLink::where('email', $request->email)->first();
+        $link = $this->validInvitationFor($request);
 
-        if (!$link || !InvitationLink::isValid($link->token)) {
-            return redirect()->back();
+        if (User::where('email', $link->email)->exists()) {
+            return redirect()->back()
+                ->withErrors(['email' => 'Pole e-mail už bolo zaregistrované.'])
+                ->withInput($request->except(self::NEVER_FLASHED_BACK));
         }
         $customMessages = [
             'required' => 'Pole :attribute je povinné.',
@@ -73,7 +79,7 @@ class UserController extends Controller
                 'first_name' => 'required|string|max:50',
                 'last_name' => 'required|string|max:50',
                 'username' => 'required|string|max:255|unique:users,username|unique:\App\Models\PritomnostUser,username',
-                'password' => 'required|string|max:255',
+                'password' => 'required|string|min:8|max:255|confirmed',
                 'user_types' => 'required|in:' . $validUserTypes
             ],
             $customMessages,
@@ -83,7 +89,7 @@ class UserController extends Controller
         if ($validator->fails()) {
             return redirect()->back()
                 ->withErrors($validator)
-                ->withInput();
+                ->withInput($request->except(self::NEVER_FLASHED_BACK));
         }
 
         $user = User::create([
@@ -108,13 +114,27 @@ class UserController extends Controller
     }
 
     /**
+     * Find the invitation identified by the token in the request; refuse the request without one.
+     *
+     * @param Request $request
+     * @return InvitationLink
+     */
+    private function validInvitationFor(Request $request): InvitationLink
+    {
+        return InvitationLink::findValid($request->input('token')) ?? abort(403, 'Invalid token');
+    }
+
+    /**
      * Log the user out of the application.
      *
+     * @param Request $request
      * @return RedirectResponse
      */
-    public function logout(): RedirectResponse
+    public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
         return redirect()->route('homepage')->with('message', 'Boli ste úspešne odhlásená/ný.');
     }
 
@@ -126,7 +146,7 @@ class UserController extends Controller
      */
     public function authenticate(Request $request): RedirectResponse
     {
-        $credentials = $request->only('username', 'password');
+        $credentials = $request->validate(['username' => 'required|string', 'password' => 'required|string']);
         $synced = SynchronizationController::syncSingleUser($credentials['username']);
         $user = User::where('username', $credentials['username'])
                 ->where('status', 1)->first();
@@ -168,7 +188,7 @@ class UserController extends Controller
         foreach ($cleanedEmails as $email) {
             $validator = Validator::make(
                 ['email' => $email],
-                ['email' => 'required|string|email|max:127']
+                ['email' => EmailAddress::rules()]
             );
 
             if ($validator->fails()) {
@@ -233,7 +253,7 @@ class UserController extends Controller
      */
     public function forgotPassword(Request $request): RedirectResponse
     {
-        $request->validate(['email' => 'required|string|email|max:127']);
+        $request->validate(['email' => EmailAddress::rules()]);
 
         $user = User::where('email', $request->input('email'))->first();
         if ($user && !$user->user_type->isExternal()) {
@@ -260,7 +280,7 @@ class UserController extends Controller
     {
         $request->validate([
             'token' => 'required|string',
-            'email' => 'required|string|email|max:127',
+            'email' => EmailAddress::rules(),
             'password' => 'required|string|min:8|confirmed',
         ]);
 

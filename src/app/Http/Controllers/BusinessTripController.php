@@ -26,6 +26,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -147,6 +148,7 @@ class BusinessTripController extends Controller
     {
         // Get the authenticated user's ID
         $authUser = Auth::user();
+        $request->validate(['target_user' => 'nullable|integer']);
         $targetUserId = $request->input('target_user');
         $targetUser = $targetUserId ? User::find($targetUserId) : $authUser;
 
@@ -155,11 +157,7 @@ class BusinessTripController extends Controller
             return redirect()->back()->withErrors("Používateľ nebol nájdený.");
         }
 
-        $isForDifferentUser = $targetUser->id !== $authUser->id && $authUser->hasRole('admin');
-
-        if ($isForDifferentUser && !$authUser->hasRole('admin')) {
-            return redirect()->back()->withErrors("Nemáte oprávnenie pridávať cesty za iných používateľov.");
-        }
+        Gate::authorize('createFor', [BusinessTrip::class, $targetUser]);
 
         // Validate all necessary data
         $validatedUserData = self::validateUserData($request);
@@ -203,7 +201,7 @@ class BusinessTripController extends Controller
         try {
             // Logic to store iban
             if(isset($request->storeIban)){
-                User::updateIbanOfUserWithId($targetUserId,$request->iban);
+                User::updateIbanOfUserWithId($targetUser->id, $request->iban);
             }
 
             // Logic to store the trip based on the validated data
@@ -243,7 +241,7 @@ class BusinessTripController extends Controller
         } catch (Exception $e) {
             // Rollback in case something went wrong
             DB::rollBack();
-	    Log::info("add trip exception: " . $e->getMessage());
+            Log::error('Creating a business trip failed', ['exception' => $e, 'user_id' => $targetUser->id]);
             return redirect()->route('homepage')
                 ->with('message', 'Pracovná cesta nebola kvôli chybe vytvorená. Zopakujte to neskôr, prosím.');
         }
@@ -364,8 +362,8 @@ class BusinessTripController extends Controller
                     ['conclusion' => 'required|max:5000']));
             }
 
-            // Check if sofia_id is updated and check for duplicates
-            $sofiaId = $request->input('sofia_id', $trip->sofia_id);
+            // Only the secretariat assigns the identifier, so it is read here and not with the common trip data
+            $sofiaId = self::identifierRequestedFor($trip, $request);
             if ($sofiaId !== $trip->sofia_id) {
                 if (BusinessTrip::isDuplicateSofiaId($sofiaId, $trip->id)) {
                     return redirect()
@@ -420,6 +418,7 @@ class BusinessTripController extends Controller
 
             } catch (Exception $e) {
                 DB::rollBack();
+                Log::error('Updating a business trip failed', ['exception' => $e, 'trip_id' => $trip->id]);
                 return redirect()
                     ->route('trip.edit', ['trip' => $trip])
                     ->with('message', 'Údaje o ceste neboli kvôli chybe aktualizované. Skúste to neskôr, prosím.');
@@ -486,6 +485,7 @@ class BusinessTripController extends Controller
 
             } catch (Exception $e) {
                 DB::rollBack();
+                Log::error('Updating a business trip failed', ['exception' => $e, 'trip_id' => $trip->id]);
                 return redirect()
                     ->route('trip.edit', ['trip' => $trip])
                     ->with('message', 'Údaje o ceste neboli kvôli chybe aktualizované. Skúste to neskôr, prosím.');
@@ -1118,15 +1118,21 @@ class BusinessTripController extends Controller
             $rule = 'required';
         }
 
-        // Validate user data
-        $validatedUserData = $request->validate([
+        $rules = [
             'first_name' => 'required|string|max:50',
             'last_name' => 'required|string|max:50',
             'academic_degrees' => 'nullable|string|max:30',
-            'personal_id' => 'required|string|max:10',
             'department' => 'required|string|max:10',
             'address' => $rule . '|string|max:200',
-        ]);
+        ];
+
+        // Only the secretariat may change the personal number
+        if ($user->hasRole('admin')) {
+            $rules['personal_id'] = 'required|string|max:10';
+        }
+
+        // Validate user data
+        $validatedUserData = $request->validate($rules);
         return $validatedUserData;
     }
 
@@ -1152,10 +1158,23 @@ class BusinessTripController extends Controller
             'datetime_border_crossing_start' => 'sometimes|required|date',
             'datetime_border_crossing_end' => 'sometimes|required|date',
             'conclusion' => 'sometimes|required|string|max:5000',
-            'sofia_id' => 'string|max:40'
         ];
 
         return $request->validate($rules);
+    }
+
+    /**
+     * The identifier the trip should carry after this request: the posted one, or the current one when none was posted.
+     *
+     * @param BusinessTrip $trip
+     * @param Request $request
+     * @return string
+     */
+    private static function identifierRequestedFor(BusinessTrip $trip, Request $request): string
+    {
+        $validated = $request->validate(['sofia_id' => 'string|max:40']);
+
+        return $validated['sofia_id'] ?? $trip->sofia_id;
     }
 
     /**

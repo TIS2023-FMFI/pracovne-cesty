@@ -4,7 +4,6 @@ use App\Http\Controllers\BusinessTripController;
 use App\Http\Controllers\SPPController;
 use App\Http\Controllers\UserController;
 use App\Models\BusinessTrip;
-use App\Models\InvitationLink;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -147,23 +146,16 @@ Route::controller(UserController::class)
                         // Log user in
                         // Intended for the login button
                         Route::post('/', 'authenticate')
+                            ->middleware('throttle:login')
                             ->name('login');
 
                         // Show the registration form based on a given token
-                        Route::get('/register', static function (Request $request) {
-                            $token = $request->query('token');
-
-                            if (!InvitationLink::isValid($token)) {
-                                abort(403, 'Invalid token');
-                            }
-
-                            $link = InvitationLink::where('token', $token)->first();
-                            return UserController::create($link->email);
-                        })
+                        Route::get('/register', 'create')
                             ->name('register');
 
                         // Submit the registration form
                         Route::post('/register/store', 'store')
+                            ->middleware('throttle:public-forms')
                             ->name('register-submit');
                     });
             });
@@ -174,6 +166,7 @@ Route::controller(UserController::class)
             ->group(static function () {
                 // Submit a password reset request
                 Route::post('/forgot-password', 'forgotPassword')
+                    ->middleware('throttle:public-forms')
                     ->name('email');
 
                 // Show the password reset
@@ -184,6 +177,7 @@ Route::controller(UserController::class)
 
                 // Submit new password
                 Route::post('/reset-password', 'resetPassword')
+                    ->middleware('throttle:public-forms')
                     ->name('update');
             });
     });

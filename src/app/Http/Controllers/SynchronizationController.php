@@ -11,6 +11,7 @@ use App\Models\User;
 use Carbon\CarbonPeriod;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 use App\Enums\PritomnostAbsenceConfirmedStatus;
 use App\Enums\PritomnostUserStatus;
@@ -152,6 +153,7 @@ class SynchronizationController extends Controller
             DB::connection('dochadzka')->commit();
         } catch (Exception $e) {
             DB::connection('dochadzka')->rollBack();
+            Log::error('Writing the absence of a business trip to Pritomnost failed', ['exception' => $e, 'trip_id' => $businessTripId]);
             return false;
         }
 
@@ -189,6 +191,7 @@ class SynchronizationController extends Controller
 
         } catch (Exception $e) {
             DB::connection('dochadzka')->rollBack();
+            Log::error('Removing the absence of a business trip from Pritomnost failed', ['exception' => $e, 'trip_id' => $businessTripId]);
             return false;
         }
 

@@ -5,9 +5,10 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Carbon\Carbon;
 use App\Models\BusinessTrip;
-use App\Enums\TripState;
 use App\Mail\SimpleMail;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class TripReportReminder extends Command
 {
@@ -29,20 +30,28 @@ class TripReportReminder extends Command
      * Execute the console command.
      */
     public function handle() {
-        $completedTrips = BusinessTrip::whereDate('datetime_end', '=', Carbon::yesterday())
-            ->where('state', '=', TripState::COMPLETED)
-            ->get();
+        $tripsAwaitingReport = BusinessTrip::awaitingReportEndedOn(Carbon::yesterday())->with('user')->get();
 
-        foreach ($completedTrips as $trip) {
-            $recipient = $trip->user->email;
-            $message = 'Vaša pracovná cesta na miesto ' . $trip->place
-                . ' bola ukončená dňa ' . $trip->datetime_end
-                . '. Prosíme Vás o podanie správy z pracovnej cesty.';
-            $viewTemplate = 'emails.trip_report_reminder_user';
-
-            $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - upozornenie na podanie správy');
-
-            Mail::to($recipient)->send($email);
+        foreach ($tripsAwaitingReport as $trip) {
+            try {
+                $this->remind($trip);
+            } catch (Throwable $e) {
+                // One trip that cannot be reminded must not cost everybody after it their reminder
+                Log::error('Sending a trip report reminder failed', ['exception' => $e, 'trip_id' => $trip->id]);
+            }
         }
+    }
+
+    private function remind(BusinessTrip $trip): void
+    {
+        $recipient = $trip->user->email;
+        $message = 'Vaša pracovná cesta na miesto ' . $trip->place
+            . ' bola ukončená dňa ' . $trip->datetime_end
+            . '. Prosíme Vás o podanie správy z pracovnej cesty.';
+        $viewTemplate = 'emails.trip_report_reminder_user';
+
+        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - upozornenie na podanie správy');
+
+        Mail::to($recipient)->send($email);
     }
 }
