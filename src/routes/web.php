@@ -4,6 +4,10 @@ use App\Http\Controllers\BusinessTripController;
 use App\Http\Controllers\DocumentSettingsController;
 use App\Http\Controllers\ExpenseReceiptController;
 use App\Http\Controllers\SPPController;
+use App\Http\Controllers\Trips\TripAttachmentController;
+use App\Http\Controllers\Trips\TripController;
+use App\Http\Controllers\Trips\TripNoteController;
+use App\Http\Controllers\Trips\TripStateController;
 use App\Http\Controllers\UserController;
 use App\Models\BusinessTrip;
 use Illuminate\Http\Request;
@@ -61,17 +65,17 @@ Route::controller(BusinessTripController::class)
 
                 // Save a newly created business trip
                 // Intended for the submit button in the create form
-                Route::post('/', 'store')
+                Route::post('/', [TripController::class, 'store'])
                     ->name('store');
 
                 // Update an existing business trip
                 // Intended for the submit button in the edit form
-                Route::put('/{trip}', 'update')
+                Route::put('/{trip}', [TripController::class, 'update'])
                     ->can('view', 'trip')
                     ->name('update');
 
                 // Add report for the trip
-                Route::put('/{trip}/add-comment', 'addComment')
+                Route::put('/{trip}/add-comment', [TripNoteController::class, 'store'])
                     ->can('view', 'trip')
                     ->name('add-comment');
 
@@ -88,12 +92,12 @@ Route::controller(BusinessTripController::class)
                     ->name('export');
 
                 // Download attachment in the trip
-                Route::get('/{trip}/attachment', 'getAttachment')
+                Route::get('/{trip}/attachment', [TripAttachmentController::class, 'show'])
                     ->can('view', 'trip')
                     ->name('attachment');
 
                 // Add or replace the attachment, on its own (#205)
-                Route::put('/{trip}/attachment', 'replaceAttachment')
+                Route::put('/{trip}/attachment', [TripAttachmentController::class, 'replace'])
                     ->can('replaceAttachment', 'trip')
                     ->name('attachment.replace');
 
@@ -121,7 +125,7 @@ Route::controller(BusinessTripController::class)
 
         Route::middleware('role:traveller')
             ->group(static function () {
-                Route::put('/{trip}/request-cancel', 'requestCancellation')
+                Route::put('/{trip}/request-cancel', [TripStateController::class, 'requestCancellation'])
                     ->can('view', 'trip')
                     ->name('request-cancel');
             });
@@ -129,13 +133,13 @@ Route::controller(BusinessTripController::class)
         Route::middleware('role:admin')
             ->group(static function () {
                 // Trip modifiers
-                Route::put('/{trip}/cancel', 'cancel')
+                Route::put('/{trip}/cancel', [TripStateController::class, 'cancel'])
                     ->name('cancel');
 
-                Route::put('/{trip}/confirm', 'confirm')
+                Route::put('/{trip}/confirm', [TripStateController::class, 'confirm'])
                     ->name('confirm');
 
-                Route::put('/{trip}/close', 'close')
+                Route::put('/{trip}/close', [TripStateController::class, 'close'])
                     ->name('close');
             });
     });

@@ -7,6 +7,7 @@ use App\Models\BusinessTrip;
 use App\Models\User;
 use App\Rules\AllowedAttachment;
 use App\Rules\KeepableFileName;
+use App\Services\TripSubmission;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Validator;
@@ -112,8 +113,24 @@ class StoreTripRequest extends TripFormRequest
         }];
     }
 
+    /** Everything the form sent, to be saved by TripWorkflow::create. */
+    public function submission(): TripSubmission
+    {
+        return new TripSubmission(
+            tripData: $this->tripData(),
+            travellerData: $this->travellerData(),
+            companionIds: $this->companionIds(),
+            reimbursement: $this->reimbursement(),
+            conferenceFee: $this->conferenceFee(),
+            contributions: $this->contributionsOfExternalTraveller(),
+            feeInvoices: $this->feeInvoices(),
+            attachment: $this->attachment(),
+            ibanForProfile: $this->ibanForProfile(),
+        );
+    }
+
     /** The data of the trip itself, without its attachment, reimbursement, conference fee and contributions. */
-    public function tripData(): array
+    private function tripData(): array
     {
         $trip = $this->validatedPart($this->itineraryRules())
             + $this->tripDetailsFrom($this->validatedPart($this->tripDetailRules()))
@@ -123,18 +140,18 @@ class StoreTripRequest extends TripFormRequest
     }
 
     /** Contributions are filled in only for a traveller from outside the faculty; null leaves them out. */
-    public function contributionsOfExternalTraveller(): ?array
+    private function contributionsOfExternalTraveller(): ?array
     {
         return $this->traveller()->user_type->isExternal() ? $this->contributions() : null;
     }
 
     /** The IBAN to save to the traveller's profile too, or null when the traveller does not want that. */
-    public function ibanForProfile(): ?string
+    private function ibanForProfile(): ?string
     {
         return $this->input(self::STORE_IBAN) !== null && ! $this->withoutReimbursement() ? $this->input('iban') : null;
     }
 
-    public function attachment(): ?UploadedFile
+    private function attachment(): ?UploadedFile
     {
         return $this->hasFile(self::ATTACHMENT) ? $this->file(self::ATTACHMENT) : null;
     }
@@ -144,7 +161,7 @@ class StoreTripRequest extends TripFormRequest
      *
      * @return list<UploadedFile>
      */
-    public function feeInvoices(): array
+    private function feeInvoices(): array
     {
         return $this->requestsConferenceFee() ? array_values(array_filter((array) $this->file(self::FEE_INVOICES))) : [];
     }

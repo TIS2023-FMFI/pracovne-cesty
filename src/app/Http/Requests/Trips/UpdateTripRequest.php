@@ -7,6 +7,7 @@ use App\Enums\TripState;
 use App\Exceptions\TripStateNotAllowed;
 use App\Models\BusinessTrip;
 use App\Rules\UnusedTripIdentifier;
+use App\Services\TripSubmission;
 use App\Support\DocumentSettings;
 
 /**
@@ -57,8 +58,38 @@ class UpdateTripRequest extends TripFormRequest
         return ['event_url.required' => self::LINK_OR_DOCUMENT_MESSAGE];
     }
 
+    /** The traveller's changes of the planned trip, for TripWorkflow::edit. */
+    public function travellerEdit(): TripSubmission
+    {
+        return new TripSubmission(
+            tripData: $this->editedTripData(),
+            travellerData: $this->travellerData(),
+            companionIds: $this->companionIds(),
+        );
+    }
+
+    /** The traveller's report, for TripWorkflow::fileReport. */
+    public function travellerReport(): TripSubmission
+    {
+        return new TripSubmission(tripData: $this->reportedTripData(), expenses: $this->claimedExpenses());
+    }
+
+    /** The secretariat's correction, for TripWorkflow::correct and correctAndFileReport. */
+    public function correction(): TripSubmission
+    {
+        return new TripSubmission(
+            tripData: $this->correctedTripData(),
+            travellerData: $this->travellerData(),
+            companionIds: $this->companionIds(),
+            reimbursement: $this->reimbursement(),
+            conferenceFee: $this->conferenceFee(),
+            contributions: $this->contributions(),
+            expenses: $this->claimedExpenses(),
+        );
+    }
+
     /** The trip data the traveller changes in a new trip. */
-    public function editedTripData(): array
+    private function editedTripData(): array
     {
         return $this->validatedPart($this->itineraryRules())
             + $this->tripDetailsFrom($this->validatedPart($this->tripDetailRules()))
@@ -67,7 +98,7 @@ class UpdateTripRequest extends TripFormRequest
     }
 
     /** The trip data of the traveller's report: the itinerary as it went, the meals they got and the conclusion. */
-    public function reportedTripData(): array
+    private function reportedTripData(): array
     {
         $data = $this->validatedPart($this->itineraryRules());
         if (! $this->trip()->without_reimbursement) {
@@ -78,7 +109,7 @@ class UpdateTripRequest extends TripFormRequest
     }
 
     /** The trip data the secretariat corrects, with the identifier only when it changes. */
-    public function correctedTripData(): array
+    private function correctedTripData(): array
     {
         $trip = $this->trip();
         $data = $this->validatedPart($this->itineraryRules())
@@ -98,14 +129,17 @@ class UpdateTripRequest extends TripFormRequest
         return $data;
     }
 
-    /** The expenses of the report; for the traveller only when the trip is reimbursed, which the secretariat may switch. */
-    public function expenses(): array
+    /** The expenses of the report, or null when none are claimed. */
+    private function claimedExpenses(): ?array
     {
-        return $this->expensesOf($this->trip());
+        return $this->claimsExpenses() ? $this->expensesOf($this->trip()) : null;
     }
 
-    /** The secretariat sees to the expenses once the traveller has returned, unless the trip is now "bez náhrady". */
-    public function claimsExpenses(): bool
+    /**
+     * The traveller claims expenses when the trip is reimbursed; the secretariat sees to them once the traveller
+     * has returned, unless the trip is now "bez náhrady" (it may switch that in the same save).
+     */
+    private function claimsExpenses(): bool
     {
         return $this->sentBySecretariat()
             ? $this->trip()->state->hasTravellerReturned() && ! $this->withoutReimbursement()
