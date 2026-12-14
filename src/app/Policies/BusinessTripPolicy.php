@@ -74,6 +74,17 @@ class BusinessTripPolicy
     }
 
     /**
+     * The invoice for a conference fee paid in advance (O49): from the moment the fee is requested until the trip
+     * is closed, by the traveller or the secretariat.
+     */
+    public function manageFeeInvoice(User $user, BusinessTrip $businessTrip): bool
+    {
+        return $businessTrip->conference_fee_id !== null
+            && ! $businessTrip->state->isFinal()
+            && $this->view($user, $businessTrip);
+    }
+
+    /**
      * Determine whether the user can update the model.
     public function update(User $user, BusinessTrip $businessTrip): bool
     {

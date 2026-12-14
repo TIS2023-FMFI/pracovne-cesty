@@ -99,8 +99,9 @@ Route::controller(BusinessTripController::class)
 
                 // Expense receipts (release 1.8): uploading as soon as chosen, all of a trip as one ZIP, one receipt, removing one
                 Route::controller(ExpenseReceiptController::class)->scopeBindings()->group(static function () {
+                    // Who may add or remove depends on the kind of receipt: the controller decides
                     Route::post('/{trip}/receipts', 'store')
-                        ->can('manageReceipts', 'trip')
+                        ->can('view', 'trip')
                         ->name('receipts.store');
                     Route::get('/{trip}/receipts', 'downloadAll')
                         ->can('view', 'trip')
@@ -109,7 +110,7 @@ Route::controller(BusinessTripController::class)
                         ->can('view', 'trip')
                         ->name('receipt');
                     Route::delete('/{trip}/receipts/{receipt}', 'destroy')
-                        ->can('manageReceipts', 'trip')
+                        ->can('view', 'trip')
                         ->name('receipt.delete');
                 });
 

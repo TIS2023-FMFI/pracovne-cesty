@@ -7,6 +7,7 @@ use App\Enums\DocumentType;
 use App\Enums\Meal;
 use App\Enums\PositionTitle;
 use App\Enums\PritomnostUserStatus;
+use App\Enums\ReceiptKind;
 use App\Enums\TripState;
 use App\Enums\TripType;
 use App\Enums\UserType;
@@ -15,6 +16,7 @@ use App\Models\BusinessTrip;
 use App\Rules\AllowedAttachment;
 use App\Rules\KeepableFileName;
 use App\Rules\LastsAtMostAYear;
+use App\Services\ExpenseReceiptStore;
 use App\Rules\ValidIban;
 use App\Support\DocumentSettings;
 use App\Support\FormDraft;
@@ -33,9 +35,13 @@ use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use DateTime;
 use Exception;
+use Throwable;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -96,6 +102,13 @@ class BusinessTripController extends Controller
     private const FILE_NAME_REPLACEMENT = '-';
     private const PREPAID_MARK = ' (PR)';
 
+    public const YEAR_PARAMETER = 'year';
+
+    public const ALL_YEARS = 'all';
+
+    /** Filters of the secretariat's lists of trips that still need work. */
+    private const WORK_QUEUES = ['unconfirmed', 'unaccounted'];
+
     /**
      * Returning view with details from all trips
      * @throws Exception
@@ -155,6 +168,13 @@ class BusinessTripController extends Controller
             $users = null;
         }
 
+        // Only the trips starting in the chosen year, this one unless asked otherwise (1.7.9, O29)
+        $selectedYear = self::listedYear($request);
+        $years = self::yearsToChoose($user->hasRole('admin') ? BusinessTrip::query() : $user->businessTrips(), $selectedYear);
+        if ($selectedYear !== null) {
+            $trips = $trips->whereYear('datetime_start', $selectedYear);
+        }
+
         // Apply sorting based on the 'sort' parameter
         $trips = match ($sort) {
             'date_start' => $trips->orderBy('datetime_start', 'asc'),
@@ -170,7 +190,37 @@ class BusinessTripController extends Controller
         return view('dashboard', [
             'trips' => $trips,
             'users' => $users,
+            'years' => $years,
+            'selectedYear' => $selectedYear,
         ]);
+    }
+
+    /**
+     * The year whose trips the list shows: a year from the query, all of them, or this year when none is usable.
+     * The secretariat's work queues list every year unless a year is chosen (Peter, 24. 11.): a trip from
+     * December still waits for confirmation or accounting in January.
+     */
+    private static function listedYear(Request $request): ?int
+    {
+        $year = $request->query(self::YEAR_PARAMETER);
+        $isWorkQueue = in_array($request->query('filter'), self::WORK_QUEUES, true);
+        if ($year === self::ALL_YEARS || ($year === null && $isWorkQueue)) {
+            return null;
+        }
+
+        return is_string($year) && preg_match('/^\d{4}$/', $year) === 1 ? (int) $year : now()->year;
+    }
+
+    /**
+     * Years in which some of the given trips start, this year and the chosen one even without trips, newest first.
+     *
+     * @return list<int>
+     */
+    private static function yearsToChoose(Builder|HasMany $trips, ?int $selectedYear): array
+    {
+        return $trips->toBase()->selectRaw('DISTINCT YEAR(datetime_start) AS year')->whereNotNull('datetime_start')
+            ->pluck('year')->map(static fn ($year) => (int) $year)
+            ->push(now()->year, $selectedYear)->filter()->unique()->sortDesc()->values()->all();
     }
 
     /**
@@ -265,6 +315,10 @@ class BusinessTripController extends Controller
             return redirect()->back()->withInput()->withErrors(["duplicate" => "Cesta s rovnakými údajmi už v systéme existuje a preto táto cesta nebola uložená."]);
         }
 
+        // Invoices only come with a requested fee; the hidden fee section still sends its file input
+        $feeInvoiceFiles = $isConferenceFee ? self::validateFeeInvoices($request) : [];
+        $feeInvoices = [];
+
         // Start DB transaction before writing
         DB::beginTransaction();
 
@@ -283,6 +337,7 @@ class BusinessTripController extends Controller
 
             if ($isConferenceFee) {
                 self::createOrUpdateConferenceFee($validatedConferenceFeeData, $trip);
+                $feeInvoices = app(ExpenseReceiptStore::class)->add($trip, [ReceiptKind::FEE_INVOICE->value => $feeInvoiceFiles], Auth::user());
             }
 
             if ($areContributions) {
@@ -309,9 +364,10 @@ class BusinessTripController extends Controller
             // Save changes
             DB::commit();
 
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             // Rollback in case something went wrong
             DB::rollBack();
+            app(ExpenseReceiptStore::class)->discardFiles($feeInvoices);
             Log::error('Creating a business trip failed', ['exception' => $e, 'user_id' => $targetUser->id]);
             return redirect()->route('homepage')
                 ->with('message', 'Pracovná cesta nebola kvôli chybe vytvorená. Zopakujte to neskôr, prosím.');
@@ -674,6 +730,8 @@ class BusinessTripController extends Controller
     {
         $trip->conferenceFee()->delete();
         $trip->update(['conference_fee_id' => null]);
+        // Its invoices would be left where nobody can see or remove them (O49)
+        app(ExpenseReceiptStore::class)->removeAllOf($trip, ReceiptKind::FEE_INVOICE);
     }
 
     /**
@@ -1405,6 +1463,24 @@ class BusinessTripController extends Controller
             'user' => $secretariat->id,
             'changed' => array_values(array_diff($changed, ['updated_at'])),
         ]);
+    }
+
+    /**
+     * The optional invoice for a conference fee paid in advance, sent with a new trip (O49); later it is added on
+     * the trip page like a receipt. Same files and limits as receipts.
+     *
+     * @return list<UploadedFile>
+     */
+    private static function validateFeeInvoices(Request $request): array
+    {
+        $request->validate([
+            'fee_invoices' => ['nullable', 'array', 'max:'.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND],
+            'fee_invoices.*' => [...self::attachmentRules(), ExpenseReceiptController::keepableFileName()],
+        ], [
+            'fee_invoices.max' => 'Faktúr k vložnému môže byť najviac '.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND.'.',
+        ]);
+
+        return array_values(array_filter((array) $request->file('fee_invoices')));
     }
 
     /** The source printed in the budget table of the control sheet and the payment order (task 1.6.5). */

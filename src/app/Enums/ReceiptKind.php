@@ -4,7 +4,8 @@ namespace App\Enums;
 
 /**
  * The expenses a receipt can be attached to (Peter, 23. 11. 2026): not the advance, which has no receipt.
- * Values are the expense names the trip form already uses.
+ * Values are the expense names the trip form already uses. The invoice for a conference fee paid in advance
+ * (O49) is kept the same way, but before the trip, so it has its own permission.
  */
 enum ReceiptKind: string
 {
@@ -13,6 +14,7 @@ enum ReceiptKind: string
     case PARTICIPATION = 'participation';
     case INSURANCE = 'insurance';
     case OTHER = 'other';
+    case FEE_INVOICE = 'fee_invoice';
 
     public function inSlovak(): string
     {
@@ -22,7 +24,14 @@ enum ReceiptKind: string
             self::PARTICIPATION => 'Vložné',
             self::INSURANCE => 'Poistenie',
             self::OTHER => 'Iné',
+            self::FEE_INVOICE => 'Faktúra k vložnému',
         };
+    }
+
+    /** The BusinessTripPolicy ability that decides who adds and removes files of this kind. */
+    public function managingAbility(): string
+    {
+        return $this === self::FEE_INVOICE ? 'manageFeeInvoice' : 'manageReceipts';
     }
 
     /** @return list<string> */
