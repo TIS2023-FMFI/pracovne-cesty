@@ -69,6 +69,10 @@ jobs:
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist
 
+      # A known vulnerability in a library fails the pull request (2D.2).
+      - name: Check libraries for known vulnerabilities
+        run: composer audit --locked
+
       - name: Prepare the application
         run: |
           cp .env.example .env
