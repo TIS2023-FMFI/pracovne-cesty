@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ReceiptKind;
 use App\Models\BusinessTrip;
 use App\Models\ExpenseReceipt;
+use App\Rules\AllowedAttachment;
 use App\Rules\KeepableFileName;
 use App\Services\ExpenseReceiptStore;
 use Closure;
@@ -29,16 +30,14 @@ class ExpenseReceiptController extends Controller
 {
     public const MAX_RECEIPTS_PER_KIND = 10;
 
-    public function __construct(private readonly ExpenseReceiptStore $store)
-    {
-    }
+    public function __construct(private readonly ExpenseReceiptStore $store) {}
 
     public function store(Request $request, BusinessTrip $trip): JsonResponse
     {
         $validated = $request->validate([
             'kind' => ['required', Rule::enum(ReceiptKind::class)],
             'files' => ['required', 'array', 'min:1', self::roomForReceipts($trip, $request)],
-            'files.*' => [...BusinessTripController::attachmentRules(), new KeepableFileName()],
+            'files.*' => [...AllowedAttachment::rulesForOptionalFile(), new KeepableFileName],
         ], [
             'kind.*' => 'Doklady možno priložiť len k cestovnému, ubytovaniu, vložnému, poisteniu, iným nákladom a k faktúre k vložnému.',
             'files.required' => 'Vyberte súbor s dokladom.',

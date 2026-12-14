@@ -1,11 +1,11 @@
-@use('App\Http\Controllers\BusinessTripController')
+@use('App\Rules\AllowedAttachment')
 @use('App\Http\Controllers\ExpenseReceiptController')
 @props(['trip', 'kind'])
 @php
     $receipts = ExpenseReceiptController::listOf($trip, $kind);
     $canManage = Auth::user()->can($kind->managingAbility(), $trip);
-    $accept = collect(BusinessTripController::ATTACHMENT_EXTENSIONS)->map(fn ($e) => '.'.$e)->implode(',');
-    $limitKilobytes = BusinessTripController::ATTACHMENT_MAX_KILOBYTES;
+    $accept = collect(AllowedAttachment::EXTENSIONS)->map(fn ($e) => '.'.$e)->implode(',');
+    $limitKilobytes = AllowedAttachment::MAX_KILOBYTES;
 @endphp
 
 @if($receipts !== [] || $canManage)

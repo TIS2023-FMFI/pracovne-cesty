@@ -1,7 +1,7 @@
-@use('App\Http\Controllers\BusinessTripController')
+@use('App\Rules\AllowedAttachment')
 @php
-    $limitKilobytes = BusinessTripController::ATTACHMENT_MAX_KILOBYTES;
-    $accept = collect(BusinessTripController::ATTACHMENT_EXTENSIONS)->map(fn ($e) => '.'.$e)->implode(',');
+    $limitKilobytes = AllowedAttachment::MAX_KILOBYTES;
+    $accept = collect(AllowedAttachment::EXTENSIONS)->map(fn ($e) => '.'.$e)->implode(',');
     $tooLargeMessage = 'Príloha nemôže mať viac ako '.intdiv($limitKilobytes, 1024).' MB.';
 @endphp
 {{-- New trip: the file is sent with the form. Until then it is listed like a receipt and can be removed. --}}

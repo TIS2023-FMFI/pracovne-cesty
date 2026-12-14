@@ -4,10 +4,10 @@ namespace Tests\Feature\Trips;
 
 use App\Enums\ReceiptKind;
 use App\Enums\TripState;
-use App\Http\Controllers\BusinessTripController;
 use App\Models\BusinessTrip;
 use App\Models\ExpenseReceipt;
 use App\Models\User;
+use App\Rules\AllowedAttachment;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -133,7 +133,7 @@ class ExpenseReceiptsTest extends DatabaseTestCase
     public function test_the_page_tells_the_browser_the_size_limit_of_a_receipt(): void
     {
         $this->actingAs($this->trip->user)->get(route('trip.edit', $this->trip))
-            ->assertSee('data-max-bytes="'.(BusinessTripController::ATTACHMENT_MAX_KILOBYTES * 1024).'"', false)
+            ->assertSee('data-max-bytes="'.(AllowedAttachment::MAX_KILOBYTES * 1024).'"', false)
             ->assertSee('data-too-large="Doklad môže mať najviac 10 MB."', false);
     }
 
@@ -265,7 +265,7 @@ class ExpenseReceiptsTest extends DatabaseTestCase
     /** @return list<string> sorted names of the entries */
     private function zipEntries(TestResponse $response): array
     {
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         $zip->open($response->baseResponse->getFile()->getPathname());
         $names = [];
         for ($i = 0; $i < $zip->numFiles; $i++) {

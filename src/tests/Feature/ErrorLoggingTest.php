@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\SynchronizationController;
+use App\Enums\PritomnostAbsenceConfirmedStatus;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
 use App\Models\User;
+use App\Services\PritomnostGateway;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -74,7 +75,7 @@ class ErrorLoggingTest extends DatabaseTestCase
         PritomnostUser::factory()->matching($trip->user)->create();
         PritomnostAbsence::creating(fn () => throw new RuntimeException('boom'));
 
-        $synchronized = SynchronizationController::createSingleBusinessTrip($trip->id, false);
+        $synchronized = app(PritomnostGateway::class)->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED);
 
         $this->assertFalse($synchronized);
         $this->assertTripFailureLogged($trip);
@@ -91,7 +92,7 @@ class ErrorLoggingTest extends DatabaseTestCase
             }
         });
 
-        $removed = SynchronizationController::deleteCancelledBusinessTrip($trip->id);
+        $removed = app(PritomnostGateway::class)->removeTripAbsences($trip);
 
         $this->assertFalse($removed);
         $this->assertTripFailureLogged($trip);

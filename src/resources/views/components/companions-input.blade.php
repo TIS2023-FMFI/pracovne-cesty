@@ -1,5 +1,5 @@
 @use('App\Enums\UserStatus')
-@use('App\Http\Controllers\BusinessTripController')
+@use('App\Http\Requests\Trips\TripFormRequest')
 @use('App\Models\User')
 @props(['traveller', 'selected' => []])
 @php
@@ -12,7 +12,7 @@
 
 <div class="form-group">
     {{-- Tells the server the list was offered: a section the user may not change sends nothing at all --}}
-    <input type="hidden" name="{{ BusinessTripController::COMPANIONS_LISTED }}" value="1">
+    <input type="hidden" name="{{ TripFormRequest::COMPANIONS_LISTED }}" value="1">
     <label for="companions">Spolucestujúci <span class="text-muted small">(nepovinné)</span></label>
     <select class="custom-select @if($hasError) is-invalid @endif" name="companions[]" id="companions" multiple size="5"
             aria-describedby="companions-hint">

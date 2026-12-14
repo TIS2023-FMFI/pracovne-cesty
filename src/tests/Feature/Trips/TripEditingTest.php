@@ -382,6 +382,19 @@ class TripEditingTest extends DatabaseTestCase
 
     // Confirmation of travellers outside the staff -----------------------------------------------
 
+    public function test_a_confirmation_without_the_attendance_field_treats_it_as_empty(): void
+    {
+        $extern = User::factory()->extern()->create(['personal_id_dochadzka' => 4711]);
+        $trip = BusinessTrip::factory()->for($extern)->create();
+
+        $response = $this->actingAs(User::factory()->admin()->create())
+            ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042']);
+
+        $response->assertRedirect(route('trip.edit', $trip));
+        $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
+        $this->assertNull($extern->fresh()->personal_id_dochadzka);
+    }
+
     public function test_a_traveller_outside_pritomnost_is_confirmed_without_an_attendance_number(): void
     {
         $extern = User::factory()->extern()->create(['personal_id_dochadzka' => 4711]);

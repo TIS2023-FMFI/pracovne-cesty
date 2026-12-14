@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Http\Requests\Trips;
+
+use App\Models\BusinessTrip;
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * The secretariat cancels a trip. Its form sends nothing; a reason sent anyway replaces the traveller's one.
+ */
+class CancelTripRequest extends FormRequest
+{
+    private const REASON = 'cancellation_reason';
+
+    public function authorize(): bool
+    {
+        // Only the secretariat reaches the route (role middleware)
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [];
+    }
+
+    /** The reason the cancelled trip keeps: the sent one, or the one it has when none was sent. */
+    public function reasonFor(BusinessTrip $trip): ?string
+    {
+        return $this->has(self::REASON) ? $this->input(self::REASON) : $trip->cancellation_reason;
+    }
+}

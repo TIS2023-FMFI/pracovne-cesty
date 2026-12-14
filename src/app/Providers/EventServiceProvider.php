@@ -2,6 +2,21 @@
 
 namespace App\Providers;
 
+use App\Events\CancellationRequested;
+use App\Events\NoteAdded;
+use App\Events\TripCancelled;
+use App\Events\TripClosed;
+use App\Events\TripConfirmed;
+use App\Events\TripCreated;
+use App\Events\TripUpdated;
+use App\Listeners\AskToApproveAbsences;
+use App\Listeners\NotifySecretariatOfCancellationRequest;
+use App\Listeners\NotifySecretariatOfNewTrip;
+use App\Listeners\NotifySecretariatOfNote;
+use App\Listeners\NotifySecretariatOfTripUpdate;
+use App\Listeners\NotifyTravellerOfCancellation;
+use App\Listeners\NotifyTravellerOfClosing;
+use App\Listeners\NotifyTravellerOfConfirmation;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
@@ -18,6 +33,13 @@ class EventServiceProvider extends ServiceProvider
         Registered::class => [
             SendEmailVerificationNotification::class,
         ],
+        TripCreated::class => [NotifySecretariatOfNewTrip::class],
+        TripUpdated::class => [NotifySecretariatOfTripUpdate::class],
+        TripConfirmed::class => [NotifyTravellerOfConfirmation::class, AskToApproveAbsences::class],
+        TripCancelled::class => [NotifyTravellerOfCancellation::class],
+        CancellationRequested::class => [NotifySecretariatOfCancellationRequest::class],
+        TripClosed::class => [NotifyTravellerOfClosing::class],
+        NoteAdded::class => [NotifySecretariatOfNote::class],
     ];
 
     /**

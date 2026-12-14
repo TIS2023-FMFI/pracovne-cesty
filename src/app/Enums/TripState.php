@@ -33,6 +33,18 @@ enum TripState: int
     // Trip cancellation is approved by a secretariat
     case CANCELLED = 5;
 
+    /**
+     * The state machine of a trip: the states each state may change to. A state that is no key changes no more.
+     *
+     * @var array<int, list<TripState>>
+     */
+    private const TRANSITIONS = [
+        self::NEW->value => [self::CONFIRMED, self::CANCELLATION_REQUEST, self::CANCELLED],
+        self::CONFIRMED->value => [self::COMPLETED, self::CANCELLATION_REQUEST, self::CANCELLED],
+        self::COMPLETED->value => [self::CLOSED],
+        self::CANCELLATION_REQUEST->value => [self::CANCELLED],
+    ];
+
     public function inSlovak(): string
     {
         return match ($this) {
@@ -69,6 +81,24 @@ enum TripState: int
         };
     }
 
+    /** Whether a trip in this state may change to the given one. */
+    public function canBecome(TripState $next): bool
+    {
+        return in_array($next, self::TRANSITIONS[$this->value] ?? [], true);
+    }
+
+    /** The traveller may change the planned trip only until the secretariat confirms it. */
+    public function allowsTravellerEdits(): bool
+    {
+        return $this === self::NEW;
+    }
+
+    /** A cancelled trip stays as it was; a closed one only the secretariat may still correct (O21). */
+    public function allowsSecretariatCorrections(): bool
+    {
+        return ! $this->isFinal() || $this === self::CLOSED;
+    }
+
     public function isFinal(): bool
     {
         return match ($this) {
@@ -77,8 +107,7 @@ enum TripState: int
         };
     }
 
-
-    public function icon() : string
+    public function icon(): string
     {
         return match ($this) {
             TripState::NEW => 'sun',

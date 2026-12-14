@@ -2,7 +2,7 @@
     A date and a time entered separately (#208), sent to the server as one "Y-m-d\TH:i" value under `name`,
     exactly as the former datetime-local field did. The time starts at `defaultTime`, so travellers who do
     not care about the hour leave it there. Without JavaScript the server combines `{name}_date` and
-    `{name}_time` itself (BusinessTripController::combineDateAndTimeFields).
+    `{name}_time` itself (StoreTripRequest::combineDateAndTimeFields).
 --}}
 @props(['name', 'label' => '', 'defaultTime' => '00:00', 'accessibleName' => ''])
 

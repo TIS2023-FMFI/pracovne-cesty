@@ -1,0 +1,21 @@
+<?php
+
+namespace App\Listeners;
+
+use App\Events\TripConfirmed;
+
+/**
+ * Asks the traveller to come and sign the travel order of the confirmed trip.
+ */
+class NotifyTravellerOfConfirmation
+{
+    use SendsTripMail;
+
+    public function handle(TripConfirmed $event): void
+    {
+        $this->mailTraveller($event->trip,
+            ' bola spracovaná a bol jej pridelený identifikátor.'.PHP_EOL
+            .'Prosíme Vás, aby ste sa dostavili na podpísanie cestovného príkazu.',
+            'emails.sign_request_user', 'Pracovné cesty - potvrdená cesta');
+    }
+}
