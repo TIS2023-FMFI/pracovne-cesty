@@ -10,6 +10,7 @@ use App\Enums\TripType;
 use App\Enums\UserType;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
+use App\Rules\AllowedAttachment;
 use App\Support\PrintableText;
 use App\ValueObjects\MealDeductions;
 use App\Models\ConferenceFee;
@@ -53,6 +54,12 @@ class BusinessTripController extends Controller
 
     /** Checkbox names of the meals in the report form, per Meal case; the day index follows (b0, l0, d0, b1, ...). */
     private const MEAL_CHECKBOX_PREFIXES = ['b', 'l', 'd'];
+
+    /** Largest attachment accepted, in kilobytes (Laravel's `max` unit). */
+    public const ATTACHMENT_MAX_KILOBYTES = 10240;
+
+    /** Extensions of attachments: invitations, posters, programmes and e-mails. */
+    public const ATTACHMENT_EXTENSIONS = AllowedAttachment::EXTENSIONS;
 
     private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
     private const FILE_NAME_SEPARATORS = ['/', '\\'];
@@ -152,6 +159,17 @@ class BusinessTripController extends Controller
         ]);
     }
 
+    /** Validation rules of the `upload_name` attachment; a failed upload fails the `file` rule. */
+    public static function attachmentRules(): array
+    {
+        return [
+            'nullable',
+            'file',
+            'max:'.self::ATTACHMENT_MAX_KILOBYTES,
+            new AllowedAttachment(),
+        ];
+    }
+
     /**
      * Parsing data from the $request in form
      * Also managing uploaded files from the form
@@ -183,8 +201,10 @@ class BusinessTripController extends Controller
         $validatedTripData = array_merge($validatedTripData,
             $request->validate([
                 'event_url' => 'nullable|url|max:200',
-                'spp_symbol_id' => 'required'
+                'spp_symbol_id' => 'required',
+                'upload_name' => self::attachmentRules(),
             ]));
+        unset($validatedTripData['upload_name']);
 
         if (!$request->filled('spp_symbol_id')) {
             return redirect()->back()
@@ -535,6 +555,7 @@ class BusinessTripController extends Controller
             }
         }
 
+
         // Sending mails
         $message = MailMessageTexts::getDefaultMessageTextAdmin($trip);
         foreach (User::getAdminEmails() as $recipient) {
@@ -565,6 +586,32 @@ class BusinessTripController extends Controller
         return redirect()
             ->route('trip.edit', ['trip' => $trip])
             ->with('message', 'Údaje o ceste boli úspešne aktualizované.');
+    }
+
+    /**
+     * Adds or replaces the attachment of an existing trip (#205), on its own so that nothing else has to be
+     * saved or filed with it. The old file is deleted only after the trip points to the new one.
+     */
+    public static function replaceAttachment(Request $request, BusinessTrip $trip): RedirectResponse
+    {
+        $rules = array_filter(self::attachmentRules(), static fn ($rule) => $rule !== 'nullable');
+        $request->validate(['upload_name' => ['required', ...$rules]]);
+
+        $previous = $trip->upload_name;
+        $stored = Storage::disk('uploads')->putFile('', $request->file('upload_name'));
+
+        try {
+            $trip->update(['upload_name' => $stored]);
+        } catch (Exception $e) {
+            Storage::disk('uploads')->delete($stored);
+            throw $e;
+        }
+
+        if ($previous) {
+            Storage::disk('uploads')->delete($previous);
+        }
+
+        return redirect()->route('trip.edit', $trip)->with('message', 'Príloha bola uložená.');
     }
 
     private static function isSyncRequired(array $oldTripData, array $tripData): bool {

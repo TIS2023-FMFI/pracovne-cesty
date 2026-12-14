@@ -7,20 +7,21 @@
     @endif
 
     <select
-        class="custom-select"
+        class="custom-select @error($name) is-invalid @enderror"
         name="{{ $name }}"
         id="{{ $name }}"
         @disabled($disabled)
         {{ $control != "" ? 'x-model='.$control : '' }}
     >
 
-        @foreach ($values as $id => $name)
-            <option
-                value="{{ $id }}"
-                @selected(old($name, $selected) == $id)
-            >
-                {{ $name }}
+        @foreach ($values as $optionValue => $optionLabel)
+            <option value="{{ $optionValue }}" @selected(old($name, $selected) == $optionValue)>
+                {{ $optionLabel }}
             </option>
         @endforeach
     </select>
+
+    @error($name)
+        <p class="invalid-feedback">{{ $message }}</p>
+    @enderror
 </div>

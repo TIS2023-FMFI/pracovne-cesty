@@ -237,6 +237,7 @@ return [
         'personal_id' => 'osobné číslo',
         'country_id' => 'štát',
         'transport_id' => 'dopravný prostriedok',
+        'upload_name' => 'príloha',
         'spp_symbol_id' => 'ŠPP symbol',
         'place' => 'miesto',
         'place_start' => 'miesto začiatku',

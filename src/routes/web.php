@@ -90,6 +90,11 @@ Route::controller(BusinessTripController::class)
                     ->can('view', 'trip')
                     ->name('attachment');
 
+                // Add or replace the attachment, on its own (#205)
+                Route::put('/{trip}/attachment', 'replaceAttachment')
+                    ->can('replaceAttachment', 'trip')
+                    ->name('attachment.replace');
+
                 // Route to list all the trips (index route)
                 Route::get('/', 'index')
                     ->name('index');

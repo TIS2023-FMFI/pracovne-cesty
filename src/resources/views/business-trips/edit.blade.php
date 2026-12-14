@@ -91,6 +91,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         <form method="POST" action="{{ route('trip.update', ['trip' => $trip->id]) }}" enctype="multipart/form-data">
             @csrf
             @method('PUT')
+            <input type="hidden" name="trip_form" value="1">
             {{-- Enter in a field submits with the first button of the form: make that a plain save --}}
             <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
             @error('state')
@@ -261,6 +262,17 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                         </div>
                     </div>
                 </div>
+                @can('replaceAttachment', $trip)
+                {{-- belongs to the separate attachment form below the main form (forms cannot be nested) --}}
+                <div class="form-row align-items-end">
+                    <div class="col-md-6 col-12">
+                        <x-attachment-input label="{{ $hasFile ? 'Nahradiť súbor' : 'Pridať súbor' }}" form="attachment-form"/>
+                    </div>
+                    <div class="col-md-6 col-12 form-group">
+                        <x-button color="outline-dark" form="attachment-form">Nahrať prílohu</x-button>
+                    </div>
+                </div>
+                @endcan
             </x-content-section>
 
             @if($tripUserType->isExternal())
@@ -417,7 +429,11 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             $expenses['other'] = 'Iné';
 
             $mealsReimbursement = $trip->meals_reimbursement ?? true;
-            $doesNotWantMeals = old('no_meals_reimbursed', !$mealsReimbursement);
+            // A ticked checkbox is posted, an unticked one is not: after a failed submission "absent" means unticked
+            // Only a failed submission of THIS form restores the ticks; the note, confirmation and cancellation
+            // forms on the same page flash their own old input, which must not untick the stored meals.
+            $hasOldInput = old('trip_form') !== null;
+            $doesNotWantMeals = $hasOldInput ? old('no_meals_reimbursed') !== null : !$mealsReimbursement;
             @endphp
 
             <x-content-section
@@ -581,7 +597,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                     <input
                                         type="checkbox"
                                         name="{{ 'b'.$i }}"
-                                        x-init="$el.checked = {{$shouldCheckBreakfast}} || {{$startCheckBreakfast}}"
+                                        x-init="$el.checked = {{ $hasOldInput ? (old('b'.$i) !== null ? 'true' : 'false') : $shouldCheckBreakfast.' || '.$startCheckBreakfast }}"
                                         x-bind:checked="checkBreakfast"
                                         :class="({{ $shouldCheckBreakfast }} && {{ ($isFirstDay || $isLastDay) ? 'true' : 'false' }}) ? 'disabled-checkbox' : ''"
                                         x-bind:readonly="false">
@@ -590,7 +606,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                     <input
                                         type="checkbox"
                                         name="{{ 'l'.$i }}"
-                                        x-init="$el.checked = {{$shouldCheckLunch}} || {{$startCheckLunch}}"
+                                        x-init="$el.checked = {{ $hasOldInput ? (old('l'.$i) !== null ? 'true' : 'false') : $shouldCheckLunch.' || '.$startCheckLunch }}"
                                         x-bind:checked="checkLunch"
                                         :class="({{ $shouldCheckLunch }} && {{ ($isFirstDay || $isLastDay) ? 'true' : 'false' }}) ? 'disabled-checkbox' : ''"
                                         x-bind:readonly="false">
@@ -599,7 +615,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                     <input
                                         type="checkbox"
                                         name="{{ 'd'.$i }}"
-                                        x-init="$el.checked = {{$shouldCheckDinner}} || {{$startCheckDinner}}"
+                                        x-init="$el.checked = {{ $hasOldInput ? (old('d'.$i) !== null ? 'true' : 'false') : $shouldCheckDinner.' || '.$startCheckDinner }}"
                                         x-bind:checked="checkDinner"
                                         :class="({{ $shouldCheckDinner }} && {{ ($isFirstDay || $isLastDay) ? 'true' : 'false' }}) ? 'disabled-checkbox' : ''"
                                         x-bind:readonly="false">
@@ -643,6 +659,13 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             </div>
 
         </form>
+
+        @can('replaceAttachment', $trip)
+        <form id="attachment-form" method="POST" action="{{ route('trip.attachment.replace', $trip) }}" enctype="multipart/form-data">
+            @csrf
+            @method('PUT')
+        </form>
+        @endcan
     </x-content-box>
 
     <x-content-box title="Ďalšie možnosti">
