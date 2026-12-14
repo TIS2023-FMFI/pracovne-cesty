@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Enums\PritomnostUserStatus;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
+use App\Exceptions\PritomnostAccountNeedsLinking;
 use App\Http\Controllers\SynchronizationController;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostUser;
@@ -63,6 +64,20 @@ class PritomnostAccountSyncTest extends DatabaseTestCase
         $this->assertFalse(SynchronizationController::syncSingleUser($pritomnostUser->username));
 
         $this->assertNull(User::where('username', $pritomnostUser->username)->first());
+    }
+
+    public function test_no_second_account_is_created_for_an_e_mail_that_differs_only_in_case(): void
+    {
+        User::factory()->extern()->create(['email' => 'radovan.gregor@example.com']);
+        $pritomnostUser = PritomnostUser::factory()->create(['email' => 'Radovan.Gregor@example.com']);
+
+        $this->expectException(PritomnostAccountNeedsLinking::class);
+
+        try {
+            SynchronizationController::syncSingleUser($pritomnostUser->username);
+        } finally {
+            $this->assertSame(1, User::count());
+        }
     }
 
     public function test_an_unknown_username_changes_nothing(): void

@@ -40,6 +40,35 @@ class LoginTest extends DatabaseTestCase
         $this->assertTrue($user->hasRole('traveller'));
     }
 
+    public function test_first_login_of_a_pritomnost_user_whose_e_mail_has_an_invited_account_asks_for_linking(): void
+    {
+        $invited = User::factory()->extern()->inactive()->create(['email' => 'radovan.gregor@example.com']);
+        $pritomnostUser = PritomnostUser::factory()->create([
+            'email' => 'Radovan.Gregor@example.com', 'password' => Hash::make('shared-secret'),
+        ]);
+
+        $response = $this->post(route('user.login'), ['username' => $pritomnostUser->username, 'password' => 'shared-secret']);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('warning', 'Váš účet treba prepojiť s Dochádzkou, obráťte sa na sekretariát.');
+        $this->assertGuest();
+        $this->assertSame([$invited->id], User::pluck('id')->all());
+    }
+
+    public function test_without_the_right_password_the_need_for_linking_is_not_revealed(): void
+    {
+        User::factory()->extern()->create(['email' => 'radovan.gregor@example.com']);
+        $pritomnostUser = PritomnostUser::factory()->create([
+            'email' => 'Radovan.Gregor@example.com', 'password' => Hash::make('shared-secret'),
+        ]);
+
+        $response = $this->post(route('user.login'), ['username' => $pritomnostUser->username, 'password' => 'wrong']);
+
+        $response->assertSessionMissing('warning');
+        $response->assertSessionHas('message', 'Zadané meno alebo heslo nie sú správne, alebo je váš účet deaktivovaný.');
+        $this->assertGuest();
+    }
+
     public function test_login_of_a_known_pritomnost_user_takes_over_the_password_from_pritomnost(): void
     {
         $user = User::factory()->employee()->create(['password' => Hash::make('stale-secret')]);

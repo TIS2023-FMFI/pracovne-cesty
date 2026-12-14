@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\PritomnostAbsenceType;
 use App\Enums\UserType;
+use App\Exceptions\PritomnostAccountNeedsLinking;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
@@ -55,6 +56,8 @@ class SynchronizationController extends Controller
                     // Other values are not defined
                 ]);
             } else {
+                self::refuseSecondAccountForEmail($userToSync->email, $userToSync->personal_id);
+
                 // User doesn't exist in the Cesty database, create them
                 $newUser = User::create([
                     'personal_id' => $userToSync->personal_id,
@@ -79,6 +82,21 @@ class SynchronizationController extends Controller
         }
 
         return false;
+    }
+
+    /**
+     * The unique key on users.email ignores case, so the lookup does too: "Radovan.Gregor@" from Pritomnost
+     * finds the invited account "radovan.gregor@", which would otherwise end in a duplicate-key error.
+     *
+     * @throws PritomnostAccountNeedsLinking
+     */
+    private static function refuseSecondAccountForEmail(string $email, string $pritomnostPersonalId): void
+    {
+        $existingAccountId = User::where('email', $email)->value('id');
+
+        if ($existingAccountId !== null) {
+            throw new PritomnostAccountNeedsLinking($pritomnostPersonalId, (int) $existingAccountId);
+        }
     }
 
 

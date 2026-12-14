@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Enums\UserType;
+use App\Exceptions\PritomnostAccountNeedsLinking;
 use App\Mail\SimpleMail;
 use App\Models\InvitationLink;
+use App\Models\PritomnostUser;
 use App\Models\User;
 use App\Rules\EmailAddress;
 use App\Support\InvitationOutcome;
@@ -15,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
@@ -30,6 +33,10 @@ class UserController extends Controller
     private const ADDRESS_SEPARATOR = ';';
 
     private const DAYS_AN_INVITATION_IS_VALID = 7;
+
+    private const LOGIN_FAILED = 'Zadané meno alebo heslo nie sú správne, alebo je váš účet deaktivovaný.';
+
+    private const ACCOUNT_NEEDS_LINKING = 'Váš účet treba prepojiť s Dochádzkou, obráťte sa na sekretariát.';
 
     /**
      * Display the registration form to the holder of a valid invitation link.
@@ -152,7 +159,11 @@ class UserController extends Controller
     public function authenticate(Request $request): RedirectResponse
     {
         $credentials = $request->validate(['username' => 'required|string', 'password' => 'required|string']);
-        $synced = SynchronizationController::syncSingleUser($credentials['username']);
+        try {
+            SynchronizationController::syncSingleUser($credentials['username']);
+        } catch (PritomnostAccountNeedsLinking $needsLinking) {
+            return self::refuseLoginUntilLinked($credentials, $needsLinking);
+        }
         $user = User::where('username', $credentials['username'])
                 ->where('status', 1)->first();
 
@@ -161,7 +172,24 @@ class UserController extends Controller
             return redirect()->route('homepage')->with('message', 'Boli ste úspešne prihlásená/ný.');
         }
 
-        return back()->with('message', 'Zadané meno alebo heslo nie sú správne, alebo je váš účet deaktivovaný.');
+        return back()->with('message', self::LOGIN_FAILED);
+    }
+
+    /**
+     * Only someone who knows the Pritomnost password learns that the account needs linking;
+     * anyone else gets the usual failure, so the notice does not reveal which usernames exist.
+     * password_verify (not Hash::check) because one Pritomnost account has a non-bcrypt hash (O46).
+     */
+    private static function refuseLoginUntilLinked(array $credentials, PritomnostAccountNeedsLinking $needsLinking): RedirectResponse
+    {
+        $pritomnostPassword = PritomnostUser::where('username', $credentials['username'])->value('password');
+
+        if (!password_verify($credentials['password'], (string) $pritomnostPassword)) {
+            return back()->with('message', self::LOGIN_FAILED);
+        }
+
+        Log::warning($needsLinking->getMessage());
+        return back()->with('warning', self::ACCOUNT_NEEDS_LINKING);
     }
 
     /** Translate URL from local to one that can be accessed from Internet, example:
