@@ -28,6 +28,7 @@ class DocumentExportSmokeTest extends DatabaseTestCase
         }
     }
 
+    /** The control sheet is a Word document since 1.6.6 (ControlSheetDocumentTest). */
     public static function documentsWithATripThatAllowsThem(): array
     {
         return [
@@ -38,10 +39,6 @@ class DocumentExportSmokeTest extends DatabaseTestCase
             'compensation agreement for an external traveller' => [
                 DocumentType::COMPENSATION_AGREEMENT,
                 static fn () => BusinessTrip::factory()->for(User::factory()->extern())->confirmed(),
-            ],
-            'control sheet for a conference fee' => [
-                DocumentType::CONTROL_SHEET,
-                static fn () => self::tripWithConferenceFee(),
             ],
             'payment order for a conference fee' => [
                 DocumentType::PAYMENT_ORDER,

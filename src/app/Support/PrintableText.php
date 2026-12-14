@@ -3,9 +3,10 @@
 namespace App\Support;
 
 /**
- * Text as it may go into a LaTeX document: characters nobody can see in the form (zero-width spaces,
+ * Text as it may go into a printed document: characters nobody can see in the form (zero-width spaces,
  * direction marks, byte order marks, soft hyphens, control characters other than line breaks and tabs)
- * are dropped, because pdflatex either fails on them or prints rubbish (#219).
+ * are dropped, because pdflatex either fails on them or prints rubbish (#219), and a Word document with
+ * such a control character is not valid XML and does not open.
  */
 final class PrintableText
 {
