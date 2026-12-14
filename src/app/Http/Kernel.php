@@ -107,6 +107,7 @@ class Kernel extends HttpKernel
      */
     protected $middlewarePriority = [
         HandlePrecognitiveRequests::class,
+        // Fully qualified on purpose: the short name is App\Http\Middleware\EncryptCookies, imported above
         \Illuminate\Cookie\Middleware\EncryptCookies::class,
         StartSession::class,
         ShareErrorsFromSession::class,

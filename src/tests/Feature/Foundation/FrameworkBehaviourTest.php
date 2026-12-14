@@ -57,17 +57,18 @@ class FrameworkBehaviourTest extends DatabaseTestCase
     public static function smtpSettings(): array
     {
         return [
-            'STARTTLS on the submission port' => [587, 'tls', false],
+            'STARTTLS on the submission port' => [587, null, false],
             'plain relay on port 25' => [25, null, false],
-            'implicit TLS on port 465' => [465, 'tls', true],
+            'implicit TLS on port 465' => [465, null, true],
+            'implicit TLS chosen on another port' => [2465, 'smtps', true],
         ];
     }
 
     #[DataProvider('smtpSettings')]
-    public function test_the_smtp_connection_is_built_from_the_mail_settings(int $port, ?string $encryption, bool $implicitTls): void
+    public function test_the_smtp_connection_is_built_from_the_mail_settings(int $port, ?string $scheme, bool $implicitTls): void
     {
         config(['mail.mailers.smtp' => array_merge(config('mail.mailers.smtp'), [
-            'host' => 'smtp.example.org', 'port' => $port, 'encryption' => $encryption,
+            'host' => 'smtp.example.org', 'port' => $port, 'scheme' => $scheme,
         ])]);
         Mail::purge('smtp');
 
