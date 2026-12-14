@@ -21,7 +21,7 @@
             <div class="alert alert-dark fade show" role="alert">
                 <p style="white-space: pre-line">{{ session('warning') }}</p>
                 <div class="d-flex justify-items-end">
-                    <button @click="show = false">Rozumiem</button>
+                    <button x-on:click="show = false">Rozumiem</button>
                 </div>
             </div>
         </div>
