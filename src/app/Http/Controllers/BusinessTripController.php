@@ -14,6 +14,7 @@ use App\Models\BusinessTrip;
 use App\Rules\AllowedAttachment;
 use App\Rules\KeepableFileName;
 use App\Rules\LastsAtMostAYear;
+use App\Rules\ValidIban;
 use App\Support\FormDraft;
 use App\Support\PrintableText;
 use App\Support\SlovakDate;
@@ -63,6 +64,11 @@ class BusinessTripController extends Controller
 
     /** The trip is "bez náhrady": no SPP symbol, nothing to reimburse. */
     private const WITHOUT_REIMBURSEMENT = 'without_reimbursement';
+
+    /** Sent by the form when it offers the list of companions (see validateCompanions). */
+    public const COMPANIONS_LISTED = 'companions_listed';
+
+    public const LINK_OR_DOCUMENT_MESSAGE = 'Vyplňte odkaz na udalosť alebo nahrajte dokument (napr. pozvánku).';
 
     /** Fields the new-trip form enters as a separate date and time (#208). */
     private const DATE_TIME_FIELDS = ['datetime_start', 'datetime_end'];
@@ -222,13 +228,18 @@ class BusinessTripController extends Controller
         // Validate all necessary data
         self::validateNewTripStart($request);
         $validatedUserData = self::validateUserData($request);
-        $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request);
+        $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request)
+            + self::validateInstitution($request, null);
         $validatedTripData = array_merge($validatedTripData,
             $request->validate([
-                'event_url' => 'nullable|url|max:200',
+                // O20: what the trip is for must be documented by a link to the event or a document
+                'event_url' => 'nullable|required_without:upload_name|url|max:200',
                 'upload_name' => [...self::attachmentRules(), new KeepableFileName()],
+            ], [
+                'event_url.required_without' => self::LINK_OR_DOCUMENT_MESSAGE,
             ]));
         unset($validatedTripData['upload_name']);
+        $companionIds = self::validateCompanions($request, $targetUser);
 
         $withoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
         [$isReimbursement, $validatedReimbursementData] = $withoutReimbursement ? self::NOTHING_REQUESTED : self::validateReimbursementData($request);
@@ -263,6 +274,7 @@ class BusinessTripController extends Controller
 
             // Logic to store the trip based on the validated data
             $trip = BusinessTrip::create($validatedTripData);
+            self::syncCompanions($trip, $companionIds);
             if ($isReimbursement) {
                 self::createOrUpdateReimbursement($validatedReimbursementData, $trip);
             }
@@ -431,7 +443,9 @@ class BusinessTripController extends Controller
         if ($isAdmin) {
             $validatedUserData = self::validateUserData($request);
 
-            $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request);
+            $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request)
+                + self::validateInstitution($request, $trip);
+            $companionIds = self::validateCompanions($request, $trip->user);
             $validatedTripContributionsData = self::validateTripContributionsData($request);
             $withoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
             [$isReimbursement, $validatedReimbursementData] = $withoutReimbursement ? self::NOTHING_REQUESTED : self::validateReimbursementData($request);
@@ -506,6 +520,7 @@ class BusinessTripController extends Controller
 
                 // Update the trip with the provided data
                 $trip->update($validatedTripData);
+                self::syncCompanions($trip, $companionIds);
 
                 self::fitMealDeductionsToDuration($trip);
 
@@ -532,15 +547,15 @@ class BusinessTripController extends Controller
 
         } else { // Non-admin user updating the trip
             $switchedToWithoutReimbursement = false;
+            $companionIds = null;
             // Validate based on trip state
             switch ($tripState) {
                 case TripState::NEW:
                     $validatedUserData = self::validateUserData($request);
-                    $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request);
-                    $validatedTripData = array_merge($validatedTripData,
-                    $request->validate([
-                        'event_url' => 'nullable|url|max:200',
-                    ]));
+                    $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request)
+                        + self::validateInstitution($request, $trip);
+                    $validatedTripData = array_merge($validatedTripData, self::validateEventLink($request, $trip));
+                    $companionIds = self::validateCompanions($request, $trip->user);
                     $switchedToWithoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
 
                     break;
@@ -586,6 +601,7 @@ class BusinessTripController extends Controller
 
                 // Update the trip with the provided data
                 $trip->update($validatedTripData);
+                self::syncCompanions($trip, $companionIds);
                 self::fitMealDeductionsToDuration($trip);
 
                 if ($tripState === TripState::NEW && $switchedToWithoutReimbursement) {
@@ -1443,13 +1459,61 @@ class BusinessTripController extends Controller
     }
 
     /**
-     * @param Request $request
-     * @return array
+     * O20: a trip documents its purpose by a link or a document. A link that is the only such proof cannot be
+     * emptied; older trips with neither stay editable.
      */
+    private static function validateEventLink(Request $request, BusinessTrip $trip): array
+    {
+        $isOnlyProof = $trip->event_url !== null && $trip->event_url !== '' && $trip->upload_name === null;
+
+        return $request->validate([
+            'event_url' => [$isOnlyProof ? 'required' : 'nullable', 'url', 'max:200'],
+        ], [
+            'event_url.required' => self::LINK_OR_DOCUMENT_MESSAGE,
+        ]);
+    }
+
+    /**
+     * The institution the trip goes to: required for a new trip and once filled in; older trips without it stay editable.
+     */
+    private static function validateInstitution(Request $request, ?BusinessTrip $trip): array
+    {
+        $isRequired = $trip === null || $trip->institution !== null;
+
+        return $request->validate([
+            'institution' => [$isRequired ? 'required' : 'nullable', 'string', 'max:200'],
+        ]);
+    }
+
+    /**
+     * Colleagues travelling along, or null when the form did not offer the list (a section the user may not
+     * change is disabled and sends nothing, so an empty choice cannot be told from an absent one otherwise).
+     */
+    private static function validateCompanions(Request $request, User $traveller): ?array
+    {
+        if (! $request->has(self::COMPANIONS_LISTED)) {
+            return null;
+        }
+
+        $validated = $request->validate([
+            'companions' => 'nullable|array',
+            'companions.*' => ['integer', 'distinct', Rule::notIn([$traveller->id]), Rule::exists(User::class, 'id')],
+        ]);
+
+        return $validated['companions'] ?? [];
+    }
+
+    private static function syncCompanions(BusinessTrip $trip, ?array $companionIds): void
+    {
+        if ($companionIds !== null) {
+            $trip->companions()->sync($companionIds);
+        }
+    }
+
     private static function validateFixedTripData(Request $request): array
     {
         $validatedData = $request->validate([
-            'iban' => 'exclude_if:'.self::WITHOUT_REIMBURSEMENT.',true|required|string|max:34',
+            'iban' => ['exclude_if:'.self::WITHOUT_REIMBURSEMENT.',true', 'required', 'string', ValidIban::required()],
             'country_id' => 'required|exists:countries,id',
             'transport_id' => 'required|exists:transports,id',
             'place' => 'required|string|max:200',
@@ -1507,7 +1571,7 @@ class BusinessTripController extends Controller
                 'organiser_name' => 'required|string|max:100',
                 'ico' => 'nullable|string|max:8',
                 'organiser_address' => 'required|string|max:200',
-                'organiser_iban' => 'required|string|max:34',
+                'organiser_iban' => ['required', 'string', ValidIban::orIbanlessAccount()],
                 'amount' => 'required|string|max:20',
             ]);
 

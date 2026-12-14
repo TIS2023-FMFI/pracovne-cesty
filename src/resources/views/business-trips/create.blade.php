@@ -136,6 +136,9 @@
                     <div class="col-md col-12">
                         <x-simple-input name="place" label="Miesto"/>
                     </div>
+                    <div class="col-md col-12">
+                        <x-simple-input name="institution" label="Inštitúcia" placeholder="napr. Technická univerzita vo Viedni"/>
+                    </div>
 		    <div class="col-md col-12">
                         <x-dropdown-input name="country_id" label="Štát" :values="$countries"
 			          :selected="$old_country_id" />
@@ -152,6 +155,13 @@
                     </div>
                 </div>
 
+                <div class="form-row">
+                    <div class="col-md-6 col-12">
+                        <x-companions-input :traveller="$user"/>
+                    </div>
+                </div>
+
+                <p class="small text-muted mb-2">Vyplňte odkaz na udalosť alebo nahrajte dokument (napr. pozvánku); aspoň jedno je povinné.</p>
                 <div class="form-row">
                     <div class="col">
                         <x-simple-input name="event_url" label="Link na udalosť"/>

@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Casts\NormalizedIban;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
+use App\ValueObjects\Iban;
 use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -24,7 +26,8 @@ class User extends Authenticatable
     protected $casts = [
         'user_type' => UserType::class,
         'status' => UserStatus::class,
-        'last_login' => 'datetime'
+        'last_login' => 'datetime',
+        'iban' => NormalizedIban::class,
     ];
 
     // Mass assignable attributes
@@ -85,7 +88,8 @@ class User extends Authenticatable
 
     public static function updateIbanOfUserWithId($id, $newIban):bool
     {
-        $affectedRows = self::where('id', $id)->update(["iban" => $newIban]);
+        // A query update bypasses the attribute cast, so the account is normalised here
+        $affectedRows = self::where('id', $id)->update(['iban' => (string) Iban::of((string) $newIban)]);
         return $affectedRows > 0;
     }
 

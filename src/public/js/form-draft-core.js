@@ -1,14 +1,13 @@
 /**
  * Form draft core: what of a form is worth remembering, how it is put back, and where it is kept.
- * It reads and writes only plain properties of the fields (name, type, value, checked, disabled, dataset),
+ * It reads and writes only plain properties of the fields (name, type, value, checked, disabled, dataset,
+ * options of a multiple choice),
  * so it runs the same on real form elements and in tests without a browser.
  */
 
-// Not kept: files and passwords never, buttons and hidden fields are not typed in, and multiple selects,
-// fieldsets and outputs have no single value to keep.
-const SKIPPED_TYPES = new Set([
-    'file', 'password', 'hidden', 'submit', 'button', 'reset', 'image', 'select-multiple', 'fieldset', 'output',
-]);
+// Not kept: files and passwords never, buttons and hidden fields are not typed in, fieldsets and outputs
+// have no value of their own.
+const SKIPPED_TYPES = new Set(['file', 'password', 'hidden', 'submit', 'button', 'reset', 'image', 'fieldset', 'output']);
 const STORAGE_PREFIX = 'cesty-draft:';
 const KEPT_FOR_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -17,8 +16,15 @@ const KEPT_FOR_MS = 14 * 24 * 60 * 60 * 1000;
 const isMarkedToSkip = (field) => field.dataset?.formDraftSkip !== undefined;
 const isRemembered = (field) => field.name && !field.disabled && !SKIPPED_TYPES.has(field.type) && !isMarkedToSkip(field);
 const isTickable = (field) => field.type === 'checkbox' || field.type === 'radio';
+const isMultipleChoice = (field) => field.type === 'select-multiple';
+// options is an HTMLOptionsCollection in the browser, not an array
+const optionsOf = (field) => Array.from(field.options);
+const chosenOptions = (field) => optionsOf(field).filter((option) => option.selected).map((option) => option.value);
 
-/** Values of the remembered fields: text as a string, a checkbox group as the list of ticked values. */
+/**
+ * Values of the remembered fields: text as a string, a checkbox group as the list of ticked values,
+ * a multiple choice as the list of chosen values.
+ */
 export function captureFields(fields) {
     const values = {};
     for (const field of fields.filter(isRemembered)) {
@@ -27,6 +33,8 @@ export function captureFields(fields) {
             if (field.checked) values[field.name].push(field.value);
         } else if (field.type === 'radio') {
             if (field.checked) values[field.name] = field.value;
+        } else if (isMultipleChoice(field)) {
+            values[field.name] = chosenOptions(field);
         } else {
             values[field.name] = field.value;
         }
@@ -40,15 +48,28 @@ function draftedState(field, values) {
     const value = values[field.name];
     if (field.type === 'checkbox') return Array.isArray(value) && value.includes(field.value);
     if (field.type === 'radio') return value === field.value;
+    if (isMultipleChoice(field)) return Array.isArray(value) ? value : [];
     return value;
 }
 
-const currentState = (field) => (isTickable(field) ? field.checked : field.value);
+function currentState(field) {
+    if (isTickable(field)) return field.checked;
+    if (isMultipleChoice(field)) return chosenOptions(field);
+    return field.value;
+}
+
+/** Lists of chosen values are equal when they hold the same values, in whatever order. */
+function sameState(first, second) {
+    if (Array.isArray(first) && Array.isArray(second)) {
+        return first.length === second.length && first.every((value) => second.includes(value));
+    }
+    return first === second;
+}
 
 function fieldsTheDraftChanges(fields, values) {
     return fields.filter(isRemembered).filter((field) => {
         const drafted = draftedState(field, values);
-        return drafted !== undefined && drafted !== currentState(field);
+        return drafted !== undefined && !sameState(drafted, currentState(field));
     });
 }
 
@@ -58,6 +79,7 @@ export function applyFields(fields, values) {
     for (const field of changed) {
         const drafted = draftedState(field, values);
         if (isTickable(field)) field.checked = drafted;
+        else if (isMultipleChoice(field)) optionsOf(field).forEach((option) => { option.selected = drafted.includes(option.value); });
         else field.value = drafted;
     }
     return changed;
