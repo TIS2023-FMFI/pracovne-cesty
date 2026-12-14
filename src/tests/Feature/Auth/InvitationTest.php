@@ -125,8 +125,7 @@ class InvitationTest extends DatabaseTestCase
         $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'not-an-address'));
     }
 
-    // Note (K3): the controller also rewrites the hard-coded address http://localhost:8097 to the production URL;
-    // that rewrite should go once APP_URL is set correctly on the server. Here the link is simply the route.
+    // On production the link starts with the public address: see PublicLinksInMailsTest.
     public function test_the_link_in_the_e_mail_leads_to_the_registration_form(): void
     {
         $this->asSecretariat()->post(route('user.invite'), ['email' => 'jana@example.com']);
