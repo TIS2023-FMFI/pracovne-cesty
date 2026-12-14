@@ -35,6 +35,7 @@
                             <a class="text-white mr-3" href="{{ route('homepage', ['filter' => 'unconfirmed']) }}">Nepotvrdené</a>
                             <a class="text-white mr-3" href="{{ route('homepage', ['filter' => 'unaccounted']) }}">Nevyúčtované</a>
                             <a class="text-white mr-3" href="{{ route('spp.manage') }}">ŠPP prvky</a>
+                            <a class="text-white mr-3" href="{{ route('document-settings.edit') }}">Nastavenia dokumentov</a>
                         @endrole
                         <a class="text-white mr-3" href="{{ route('instructions') }}">Návod</a>
                     </nav>

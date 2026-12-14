@@ -37,11 +37,11 @@
 	\hline
 	\includegraphics[width=\linewidth]{<?= public_path('images/uk_logo_square.png') ?>} & {
 		\vspace*{-5em}
-		\textbf{Univerzita Komenského v Bratislave}
+		\textbf{@latex($universityName)}
 
-		\textbf{Rektorát/Fakulta matematiky, fyziky a informatiky,}
+		\textbf{Rektorát/@latex($facultyName),}
 
-		\textbf{Mlynská dolina, 842 48 Bratislava}
+		\textbf{@latex($addressStreet), @latex($addressCity)}
 	} & \vspace*{-3.5em}\textbf{Platobný príkaz} \\ \hline
 \end{tabularx}
 \end{table}

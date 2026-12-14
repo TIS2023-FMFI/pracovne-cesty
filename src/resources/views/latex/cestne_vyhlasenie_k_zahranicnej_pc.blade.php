@@ -47,8 +47,8 @@
 {\setstretch{1.5}
 
 Ja dolu podpísaný {\bf čestne vyhlasujem}, že {\bf odmietam, aby mi zamestnávateľ vyplatil} zákonný nárok preddavkov
-na zahraničnú pracovnú cestu, ktorý je mi povinný poskytnúť zamestnávateľ Univerzita Komenského v Bratislave,
-Fakulta matematiky, \linebreak fyziky a informatiky, v zmysle § 36 ods. 1 zákona č. 40/2009 Z.z.
+na zahraničnú pracovnú cestu, ktorý je mi povinný poskytnúť zamestnávateľ @latex($universityName),
+@latex($facultyName), v zmysle § 36 ods. 1 zákona č. 40/2009 Z.z.
 (zákon o cestovných náhradách).
 
 Písomné doklady potrebné k vyúčtovaniu náhrad predložím zamestnávateľovi \linebreak

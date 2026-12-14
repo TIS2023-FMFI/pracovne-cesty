@@ -821,7 +821,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         </x-content-section>
         @endif
 
-        @if($tripState != TripState::NEW)
+        {{-- The trip form is printable in every state; the official documents once the trip is confirmed --}}
         <x-content-section title="Dokumenty na stiahnutie">
             <x-slot:description>
                 Tu sa nachádzajú všetky relevantné dokumenty k ceste podľa jej stavu a typu používateľa. Ak v ceste
@@ -829,6 +829,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             </x-slot:description>
 
             <div>
+                <x-document-export-icon :id="$trip->id" :docType="DocumentType::TRIP_FORM"/>
+
+                @if($tripState != TripState::NEW)
                 @if($tripUserType->isExternal())
                 <x-document-export-icon :id="$trip->id" :docType="DocumentType::COMPENSATION_AGREEMENT"/>
                 @endif
@@ -856,9 +859,10 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 @endif
                 @endif
 
+                @endif
             </div>
         </x-content-section>
-        @endif
+
 
     </x-content-box>
 </x-layout>

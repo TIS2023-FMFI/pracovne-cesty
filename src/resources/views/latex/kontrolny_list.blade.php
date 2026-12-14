@@ -33,7 +33,7 @@
 \begin{table}[h!]
 \centering
 \begin{tabular}{p{0.475\linewidth} p{0.48\linewidth}}
-	\includegraphics[width=0.475\linewidth]{<?= public_path('images/uk_logo.png') ?>} & \parbox[t]{\linewidth}{\raggedleft \vspace*{-3.5em} Príloha č. 1 k vnútornému predpisu č. 1/2023} \\
+	\includegraphics[width=0.475\linewidth]{<?= public_path('images/uk_logo.png') ?>} & \parbox[t]{\linewidth}{\raggedleft \vspace*{-3.5em} Príloha č. 1 k vnútornému predpisu č. @latex($internalRegulation)} \\
 \end{tabular}
 \end{table}
 

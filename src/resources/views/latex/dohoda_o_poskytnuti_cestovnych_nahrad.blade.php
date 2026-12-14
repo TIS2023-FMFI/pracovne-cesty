@@ -60,13 +60,13 @@
 \textbf{\textit{Poskytovateľ náhrady:}}
 \vspace*{1em}
 
-Univerzita Komenského v Bratislave
+@latex($universityName)
 
-Fakulta matematiky, fyziky a informatiky
+@latex($facultyName)
 
-Mlynská dolina
+@latex($addressStreet)
 
-842 48 Bratislava
+@latex($addressCity)
 
 \vspace*{1em}
 \textbf{zastúpená:} \incumbentNameA \; -- \; \positionNameA
