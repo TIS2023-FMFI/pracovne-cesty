@@ -54,7 +54,8 @@ return [
     'channels' => [
         'stack' => [
             'driver' => 'stack',
-            'channels' => ['single'],
+            // A file a day, kept two weeks: the log may contain personal data and must not grow for ever.
+            'channels' => ['daily'],
             'ignore_exceptions' => false,
         ],
 
@@ -70,6 +71,8 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => 14,
+            // A new file a day is created by whoever logs first: the web server or cron. Both are in one group.
+            'permission' => 0664,
             'replace_placeholders' => true,
         ],
 

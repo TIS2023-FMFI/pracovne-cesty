@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\DocumentType;
 use App\Enums\Meal;
 use App\Enums\PositionTitle;
+use App\Enums\PritomnostUserStatus;
 use App\Enums\TripState;
 use App\Enums\TripType;
 use App\Enums\UserType;
@@ -29,6 +30,7 @@ use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -744,16 +746,20 @@ class BusinessTripController extends Controller
         // Get the authenticated user's ID
         $targetUser = $trip->user;
 
-        // Check if dochadzka_id is required
+        // Travellers outside the staff are linked to Pritomnost by a number the secretariat types in;
+        // a number Pritomnost does not know would leave their absences unwritten.
         $rule = '';
         if($targetUser->user_type != UserType::EMPLOYEE){
-            $rule ='required|int';
+            // Optional: externists and many students are not in Pritomnost at all (until stage 2 pairs accounts).
+            $rule = ['nullable', 'int', Rule::exists(PritomnostUser::class, 'personal_id')];
         }
 
         // Validate the sofia_id
         $validatedData = $request->validate([
             'sofia_id' => 'required|string|max:40',
             'dochadzka_id' => $rule,
+        ], [
+            'dochadzka_id.exists' => 'Osobné číslo :input v Dochádzke neexistuje.',
         ]);
 
         // Check if the sofia_id is a duplicate
@@ -771,10 +777,14 @@ class BusinessTripController extends Controller
         ]);
 
         //record dochadzka_id
+        $attendanceAccountNote = [];
         if($targetUser->user_type != UserType::EMPLOYEE){
             $targetUser->update([
                 'personal_id_dochadzka' => $validatedData['dochadzka_id']
             ]);
+            $attendanceAccountNote = ['warning' => $validatedData['dochadzka_id'] === null
+                ? 'Cestujúci nie je prepojený s Dochádzkou, neprítomnosť počas cesty sa do nej nezapíše.'
+                : self::whoHasAttendanceNumber($validatedData['dochadzka_id'])];
         }
 
         $recipient = $trip->user->email;
@@ -795,7 +805,8 @@ class BusinessTripController extends Controller
             if (!$status) {
                 return redirect()
                     ->route('trip.edit', ['trip' => $trip])
-                    ->with('message', 'Cestu sa nepodarilo zosynchronizovať s dochádzkovým systémom.');
+                    ->with('message', 'Cestu sa nepodarilo zosynchronizovať s dochádzkovým systémom.')
+                    ->with($attendanceAccountNote);
             }
 
             // Duplicitny mail z Aplikácia/class/day.php
@@ -816,7 +827,25 @@ class BusinessTripController extends Controller
 
         return redirect()
             ->route('trip.edit', $trip)
-            ->with('message', 'Cesta bola potvrdená, identifikátor zo systému SOFIA bol priradený.');
+            ->with('message', 'Cesta bola potvrdená, identifikátor zo systému SOFIA bol priradený.')
+            ->with($attendanceAccountNote);
+    }
+
+    /**
+     * The secretariat types the Pritomnost number by hand: naming its owner lets a typo that hits
+     * somebody else be seen at once (task 1.3.16). Shown as a warning, which stays until it is read.
+     * Until the accounts are paired in stage 2.
+     */
+    private static function whoHasAttendanceNumber(string $personalNumber): string
+    {
+        $owner = PritomnostUser::where('personal_id', $personalNumber)->firstOrFail();
+        $note = "Osobné číslo {$personalNumber} patrí v Dochádzke osobe {$owner->name} {$owner->surname}.";
+
+        if ($owner->status === PritomnostUserStatus::DISABLED) {
+            $note .= ' Pozor: tento účet je v Dochádzke vypnutý, neprítomnosť sa vo výkaze stravného neprejaví.';
+        }
+
+        return $note;
     }
 
     /**

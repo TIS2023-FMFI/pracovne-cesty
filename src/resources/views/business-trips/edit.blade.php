@@ -726,7 +726,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                 <x-simple-input name="sofia_id" label="Identifikátor"></x-simple-input>
                             </div>
                             <div class="col-4">
-                                <x-simple-input name="dochadzka_id" label="Osobné č. cestujúceho v systéme Dochádzky" :value="$trip->user->personal_id_dochadzka ?? ''"></x-simple-input>
+                                <x-simple-input name="dochadzka_id" label="Osobné č. cestujúceho v systéme Dochádzky (prázdne, ak v Dochádzke nie je)" :value="$trip->user->personal_id_dochadzka ?? ''"></x-simple-input>
                             </div>
                             <x-tooltip
                                 text='Do poľa "Osobné č. cestujúceho v systéme Dochádzky" zadajte osobné číslo, ktoré patrí cestujúcemu v systéme Prítomnosť na Pracovisku. Dôkladne ho skontrolujte, keďže chybne zadané číslo znemožní správne zapísanie cesty do systému Prítomnosť.'

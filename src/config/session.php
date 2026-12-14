@@ -1,7 +1,5 @@
 <?php
 
-use Illuminate\Support\Str;
-
 return [
 
     /*
@@ -31,7 +29,8 @@ return [
     |
     */
 
-    'lifetime' => env('SESSION_LIFETIME', 120),
+    // A working day: travellers fill in long forms (trip report) and a session that ran out loses them (F9).
+    'lifetime' => (int) env('SESSION_LIFETIME', 8 * 60),
 
     'expire_on_close' => false,
 
@@ -126,10 +125,8 @@ return [
     |
     */
 
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug(env('APP_NAME', 'laravel'), '_').'_session'
-    ),
+    // Other applications share the host kempelen.dai.fmph.uniba.sk and the cookie path '/'.
+    'cookie' => env('SESSION_COOKIE', 'cesty_dai'),
 
     /*
     |--------------------------------------------------------------------------

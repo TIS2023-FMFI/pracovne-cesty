@@ -101,6 +101,9 @@ Všetky požiadavky z webového servera by mali byť smerované na `src/public/i
 
 
 
+## Zálohovanie
+Nočná záloha a záloha pred nasadením: [`src/deploy/README.md`](src/deploy/README.md).
+
 ## Lokálny vývoj (Laravel Sail)
 Pre lokálny vývoj je pripravené prostredie v Dockeri cez [Laravel Sail](https://laravel.com/docs/10.x/sail).
 Lokálne nie je potrebné PHP ani Composer, stačí Docker.
