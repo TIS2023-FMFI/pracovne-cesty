@@ -1,7 +1,7 @@
 # Pracovné cesty
 
 Tento systém slúži na evidenciu pracovných ciest pre Katedru aplikovanej informatiky FMFI UK BA.
-Systém bol vyvinutý v jazyku PHP vo frameworku Laravel 10.0.
+Systém bol vyvinutý v jazyku PHP vo frameworku Laravel 13.
 Detaily k aplikácii je možné nájsť v `docs/`.
 
 Projekt vznikol v rámci predmetu Tvorba informačných systémov na FMFI UK BA v akademickom roku 2023/2024.
@@ -10,7 +10,7 @@ Projekt vznikol v rámci predmetu Tvorba informačných systémov na FMFI UK BA 
 Pre inštaláciu z tohto repozitára postupujte, prosím, podľa nasledujúcich inštrukcií.
 
 Aplikácia potrebuje:
-- PHP 8.1 alebo novšie s rozšíreniami `pdo_mysql`, `mbstring`, `intl`, `gd`, `zip`, `bcmath` a Composer 2;
+- PHP 8.3 alebo novšie s rozšíreniami `pdo_mysql`, `mbstring`, `intl`, `gd`, `zip`, `bcmath` a Composer 2;
 - MySQL 8 s dvoma databázami **na tom istom serveri**: vlastnou a databázou systému Pritomnosť.
   Prihlasovanie ich spája v jednom dotaze, preto musí mať používateľ vlastnej databázy právo čítať
   tabuľku `users` a zapisovať do tabuľky `absence` v databáze Pritomnosti a obe databázy musia

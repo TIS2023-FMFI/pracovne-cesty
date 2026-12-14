@@ -49,6 +49,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Session Serialization
+    |--------------------------------------------------------------------------
+    |
+    | JSON, the Laravel 13 default: a session holds no PHP objects, so a forged
+    | session payload cannot instantiate classes. Switching from "php" logged
+    | everybody out once (decided 2026-12-14, 2D.1).
+    |
+    */
+
+    'serialization' => 'json',
+
+    /*
+    |--------------------------------------------------------------------------
     | Session File Location
     |--------------------------------------------------------------------------
     |

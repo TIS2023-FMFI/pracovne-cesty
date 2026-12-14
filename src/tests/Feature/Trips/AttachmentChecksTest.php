@@ -49,9 +49,7 @@ class AttachmentChecksTest extends DatabaseTestCase
         $this->assertSame(0, BusinessTrip::count());
     }
 
-    /**
-     * @dataProvider forbiddenFiles
-     */
+    #[DataProvider('forbiddenFiles')]
     public function test_an_executable_or_script_is_refused_and_no_trip_is_created(string $name): void
     {
         $this->submitWith(UploadedFile::fake()->create($name, 5))->assertSessionHasErrors('upload_name');
