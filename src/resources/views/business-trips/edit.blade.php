@@ -91,6 +91,11 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         <form method="POST" action="{{ route('trip.update', ['trip' => $trip->id]) }}" enctype="multipart/form-data">
             @csrf
             @method('PUT')
+            {{-- Enter in a field submits with the first button of the form: make that a plain save --}}
+            <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
+            @error('state')
+                <div class="alert alert-danger">{{ $message }}</div>
+            @enderror
 
             @if($tripState!=TripState::NEW)
             <x-content-section
@@ -527,8 +532,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                             <tbody>
                             @php
-                            $meals = $trip->not_reimbursed_meals;
-                            $meals = ($meals == null || $meals == '') ? str_repeat('0', $days*3) : $meals;
+                            $mealDeductions = $trip->mealDeductions();
                             $currentDate = clone $trip->datetime_start;
                             $endDate = clone $trip->datetime_end;
                             @endphp
@@ -546,9 +550,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                 $shouldCheckLunch = 'false';
                                 $shouldCheckDinner = 'false';
 
-                                $startCheckBreakfast = (isset($meals[$i * 3]) && $meals[$i * 3] === '1') ? 'true' : 'false';
-                                $startCheckLunch = (isset($meals[$i * 3 + 1]) && $meals[$i * 3 + 1] === '1') ? 'true' : 'false';
-                                $startCheckDinner = (isset($meals[$i * 3 + 2]) && $meals[$i * 3 + 2] === '1') ? 'true' : 'false';
+                                $startCheckBreakfast = $mealDeductions->isDeducted($i, \App\Enums\Meal::BREAKFAST) ? 'true' : 'false';
+                                $startCheckLunch = $mealDeductions->isDeducted($i, \App\Enums\Meal::LUNCH) ? 'true' : 'false';
+                                $startCheckDinner = $mealDeductions->isDeducted($i, \App\Enums\Meal::DINNER) ? 'true' : 'false';
 
                                 if ($isFirstDay) {
                                 if (strtotime($currentTime) > strtotime('16:00')) {
@@ -565,9 +569,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                 $shouldCheckDinner = 'true';
                                 }
                                 } else {
-                                $shouldCheckBreakfast = (isset($meals[$i * 3]) && $meals[$i * 3] === '1') ? 'true' : 'false';
-                                $shouldCheckLunch = (isset($meals[$i * 3 + 1]) && $meals[$i * 3 + 1] === '1') ? 'true' : 'false';
-                                $shouldCheckDinner = (isset($meals[$i * 3 + 2]) && $meals[$i * 3 + 2] === '1') ? 'true' : 'false';
+                                $shouldCheckBreakfast = $mealDeductions->isDeducted($i, \App\Enums\Meal::BREAKFAST) ? 'true' : 'false';
+                                $shouldCheckLunch = $mealDeductions->isDeducted($i, \App\Enums\Meal::LUNCH) ? 'true' : 'false';
+                                $shouldCheckDinner = $mealDeductions->isDeducted($i, \App\Enums\Meal::DINNER) ? 'true' : 'false';
                                 }
 
 
@@ -632,6 +636,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             @endif
 
             <div class="d-flex justify-content-end">
+                @if($isAdmin && $tripState == TripState::CONFIRMED)
+                    <x-button color="outline-dark" class="mr-2" name="file_report" value="1">Podať správu za cestujúceho</x-button>
+                @endif
                 <x-button>{{ $isAdmin ? 'Uložiť úpravy' : 'Potvrdiť údaje' }}</x-button>
             </div>
 

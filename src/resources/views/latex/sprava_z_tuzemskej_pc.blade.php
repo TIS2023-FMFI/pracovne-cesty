@@ -112,15 +112,14 @@
 
     \pagebreak
 
-    @if($mealsReimbursementBool && $notReimbursedMeals !== null && $notReimbursedMeals != '')
+    @if($mealsReimbursementBool && $mealDeductions !== null)
 
     {\large\bf Zrážky zo stravného}
 
     Vyberte, prosím, ktoré jedlá si \textbf{nežiadate} preplatiť.
 
     @php
-        $meals = $notReimbursedMeals;
-        $currentDate = $mealsStart;
+        $currentDate = $mealsStart->copy();
     @endphp
 
     \begin{table}[h!]
@@ -131,9 +130,9 @@
     \hline
     @for ($i = 0; $i < $days; $i++)
         @latex($currentDate->format('d.m.'))
-            & {!! ($meals[$i * 3] === '1') ? '\checkmark' : '' !!}
-            & {!! ($meals[$i * 3 + 1] === '1') ? '\checkmark' : '' !!}
-            & {!! ($meals[$i * 3 + 2] === '1') ? '\checkmark' : '' !!} \\ \hline
+            & {!! $mealDeductions->isDeducted($i, \App\Enums\Meal::BREAKFAST) ? '\checkmark' : '' !!}
+            & {!! $mealDeductions->isDeducted($i, \App\Enums\Meal::LUNCH) ? '\checkmark' : '' !!}
+            & {!! $mealDeductions->isDeducted($i, \App\Enums\Meal::DINNER) ? '\checkmark' : '' !!} \\ \hline
         @php $currentDate->modify('+1 day'); @endphp
     @endfor
     \end{tabular}

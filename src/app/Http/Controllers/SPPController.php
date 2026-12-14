@@ -57,8 +57,8 @@ class SPPController extends Controller
             'functional_region' => 'required|string|max:10',
             'financial_centre' => 'required|string|max:10',
             'grantee' => 'required|exists:users,id',
-            'agency' => 'max:100',
-            'acronym' => 'max:10',
+            'agency' => 'required|max:100',
+            'acronym' => 'required|max:10',
         ],$customMessages, $customAttributes);
 
         SppSymbol::create($validatedData);
@@ -108,8 +108,8 @@ class SPPController extends Controller
             'functional_region' => 'required|string|max:10',
             'financial_centre' => 'required|string|max:10',
             'grantee' => 'required|exists:users,id',
-            'agency' => 'max:100',
-            'acronym' => 'max:10',
+            'agency' => 'required|max:100',
+            'acronym' => 'required|max:10',
         ], $customMessages, $customAttributes);
 
         // Retrieve and update the SPP symbol

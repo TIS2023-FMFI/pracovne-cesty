@@ -7,9 +7,11 @@ use App\Models\BusinessTrip;
 use App\Models\ConferenceFee;
 use App\Models\User;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
+use Tests\Support\PdfText;
 
 /**
  * Which document can be printed for which trip, and how printing copes with unusual data.
@@ -18,6 +20,8 @@ use Tests\DatabaseTestCase;
 class DocumentExportEdgeCasesTest extends DatabaseTestCase
 {
     private const PDF_CONTENT_TYPE = 'application/pdf';
+
+    private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
 
     protected function setUp(): void
     {
@@ -77,15 +81,24 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
         $this->export(BusinessTrip::factory()->completed()->create(), DocumentType::FOREIGN_REPORT)->assertForbidden();
     }
 
-    // Known defect (C16): an unknown document type is not a validation error but a 500 (DocumentType::from).
-    public function test_an_unknown_document_type_fails(): void
+    public function test_an_unknown_document_type_is_not_found(): void
     {
         $trip = BusinessTrip::factory()->confirmed()->create();
 
-        $response = $this->actingAs($trip->user)->get(route('trip.export', ['trip' => $trip, 'fileType' => 99]));
+        $this->actingAs($trip->user)->get(route('trip.export', ['trip' => $trip, 'fileType' => 99]))->assertNotFound();
+    }
 
-        $response->assertStatus(500);
-        $this->assertInstanceOf(\ValueError::class, $response->exception);
+    public static function unusableDocumentTypes(): array
+    {
+        return ['missing' => [[]], 'not a number' => [['fileType' => 'abc']]];
+    }
+
+    #[DataProvider('unusableDocumentTypes')]
+    public function test_a_missing_or_non_numeric_document_type_is_not_found(array $query): void
+    {
+        $trip = BusinessTrip::factory()->confirmed()->create();
+
+        $this->actingAs($trip->user)->get(route('trip.export', ['trip' => $trip] + $query))->assertNotFound();
     }
 
     public function test_the_secretariat_prints_documents_of_any_trip(): void
@@ -114,7 +127,10 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->completed()->create(['place' => 'Ľubochňa, Žiar nad Hronom', 'conclusion' => 'Účasť – ďakujeme.']);
 
-        $this->assertPdf($this->export($trip, DocumentType::DOMESTIC_REPORT));
+        $text = PdfText::of($this->export($trip, DocumentType::DOMESTIC_REPORT)->assertOk());
+
+        $this->assertStringContainsString('Ľubochňa, Žiar nad Hronom', $text);
+        $this->assertStringContainsString('Účasť – ďakujeme.', $text);
     }
 
     public function test_a_long_conclusion_still_prints(): void
@@ -124,25 +140,47 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
         $this->assertPdf($this->export($trip, DocumentType::DOMESTIC_REPORT));
     }
 
-    // Known defect (#219): a character that is invisible in the form (here a zero-width space, as pasted from
-    // other documents) makes pdflatex fail and the export answers 500.
-    public function test_an_invisible_character_breaks_printing(): void
+    public static function invisibleCharacters(): array
     {
-        $trip = BusinessTrip::factory()->completed()->create(['conclusion' => "Text s neviditeľným\u{200B}znakom"]);
-
-        $this->assertExportFailedBecause($this->export($trip, DocumentType::DOMESTIC_REPORT), 'This is pdfTeX');
+        return [
+            'zero-width space' => ["\u{200B}"],
+            'soft hyphen' => ["\u{00AD}"],
+            'byte order mark' => ["\u{FEFF}"],
+            'left-to-right mark' => ["\u{200E}"],
+            'vertical tab' => ["\x0B"],
+            'line separator' => ["\u{2028}"],
+            'paragraph separator' => ["\u{2029}"],
+        ];
     }
 
-    // Known defect (C10, task 1.3.8): the identifier goes into the file name, so one with a slash cannot be
-    // printed at all; the raw exception text is shown to the user.
-    public function test_an_identifier_with_a_slash_breaks_printing(): void
+    #[DataProvider('invisibleCharacters')]
+    public function test_characters_invisible_in_the_form_are_left_out_of_the_document(string $invisible): void
+    {
+        $trip = BusinessTrip::factory()->completed()->create(['conclusion' => "Text s neviditeľným{$invisible}znakom"]);
+
+        $text = PdfText::of($this->export($trip, DocumentType::DOMESTIC_REPORT)->assertOk());
+
+        $this->assertStringContainsString('Text s neviditeľnýmznakom', $text);
+    }
+
+    public function test_line_breaks_in_the_conclusion_survive(): void
+    {
+        $trip = BusinessTrip::factory()->completed()->create(['conclusion' => "Prvý riadok\nDruhý riadok"]);
+
+        $text = PdfText::of($this->export($trip, DocumentType::DOMESTIC_REPORT)->assertOk());
+
+        $this->assertStringContainsString('Prvý riadok', $text);
+        $this->assertStringContainsString('Druhý riadok', $text);
+    }
+
+    public function test_an_identifier_with_a_slash_is_printed_with_a_dash_in_the_file_name(): void
     {
         $trip = BusinessTrip::factory()->foreign()->confirmed()->create(['sofia_id' => '2026/0457']);
 
         $response = $this->export($trip, DocumentType::FOREIGN_TRIP_AFFIDAVIT);
 
-        $response->assertStatus(500);
-        $this->assertStringContainsString('Failed to create PDF object', $response->json('error'));
+        $this->assertStringContainsString('2026-0457', $response->headers->get('content-disposition'));
+        $this->assertPdf($response);
     }
 
     public function test_a_one_day_trip_prints_the_meals_of_that_day(): void
@@ -153,27 +191,28 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
         $this->assertPdf($this->export($trip, DocumentType::DOMESTIC_REPORT));
     }
 
-    // Known defect (audit C2/#204): when the meal flags are shorter than the trip (dates changed after the
-    // report), the template reads past their end and the report cannot be printed.
-    public function test_meal_flags_shorter_than_the_trip_break_printing(): void
+    public function test_meal_flags_shorter_than_the_trip_print_the_missing_days_as_claimed(): void
     {
-        $trip = BusinessTrip::factory()->completed()->create();
-        $trip->forceFill(['not_reimbursed_meals' => '000'])->save();
+        $trip = BusinessTrip::factory()->completed()
+            ->between(now()->subDays(10)->setTime(8, 0), now()->subDays(8)->setTime(18, 0))->create();
+        $trip->forceFill(['not_reimbursed_meals' => '100'])->save();
 
-        $this->assertExportFailedBecause($this->export($trip, DocumentType::DOMESTIC_REPORT), 'Uninitialized string offset');
+        $text = PdfText::of($this->export($trip, DocumentType::DOMESTIC_REPORT)->assertOk());
+
+        $this->assertStringContainsString('Zrážky zo stravného', $text);
+        $this->assertStringContainsString(now()->subDays(8)->format('d.m.'), $text);
     }
 
-    // Known defect (C11): a report without an SPP symbol cannot be printed; the controller reads the symbol
-    // without checking it exists (BusinessTripController::exportPdf, domestic and foreign report).
-    // Today every trip has one (required in the form), but "bez náhrady" trips (release 1.5) will not.
-    public function test_a_report_without_an_spp_symbol_fails(): void
+    // Today every trip has an SPP symbol (required in the form), but "bez náhrady" trips (release 1.5) will not.
+    #[DataProvider('reports')]
+    public function test_a_report_without_an_spp_symbol_is_printed(DocumentType $report, bool $abroad): void
     {
-        $trip = BusinessTrip::factory()->completed()->create(['spp_symbol_id' => null]);
+        $factory = $abroad ? BusinessTrip::factory()->foreign() : BusinessTrip::factory();
+        $trip = $factory->completed()->create(['spp_symbol_id' => null, 'place' => 'Ľubochňa']);
 
-        $response = $this->export($trip, DocumentType::DOMESTIC_REPORT);
+        $response = $this->export($trip, $report)->assertOk();
 
-        $response->assertStatus(500);
-        $this->assertStringContainsString('"spp_symbol" on null', $response->exception->getMessage());
+        $this->assertStringContainsString('Ľubochňa', PdfText::of($response));
     }
 
     public function test_a_payment_order_without_an_organiser_iban_still_prints(): void
@@ -196,7 +235,11 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
     private function assertExportFailedBecause(TestResponse $response, string $cause): void
     {
         $response->assertStatus(500);
-        $this->assertStringContainsString($cause, (string) $response->json('error'));
+        $response->assertExactJson(['error' => self::PRINTING_FAILED_MESSAGE]);
+        Log::shouldHaveReceived('error')->withArgs(
+            fn ($message, $context = []) => isset($context['exception'])
+                && str_contains($context['exception']->getMessage(), $cause)
+        );
     }
 
     private function assertPdf(TestResponse $response): void

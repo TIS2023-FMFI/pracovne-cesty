@@ -137,17 +137,17 @@ class TripListTest extends DatabaseTestCase
         return ['not a number' => ['abc'], 'unknown id' => ['999999']];
     }
 
-    // Known defect (C14): the controller falls back to the unfiltered list, but dashboard.blade.php:80 then reads
-    // ->status of the missing selected user and the page fails with HTTP 500.
     #[DataProvider('userParametersThatMatchNobody')]
-    public function test_a_user_parameter_that_matches_nobody_breaks_the_page(string $user): void
+    public function test_a_user_parameter_that_matches_nobody_lists_all_trips(string $user): void
     {
-        BusinessTrip::factory()->create();
+        $first = BusinessTrip::factory()->create();
+        $second = BusinessTrip::factory()->create();
 
         $response = $this->asSecretariat()->get(route('trip.index', ['user' => $user]));
 
-        $response->assertStatus(500);
-        $this->assertStringContainsString('"status" on null', $response->exception->getMessage());
+        $response->assertOk();
+        $listed = $response->viewData('trips')->pluck('id');
+        $this->assertTrue($listed->contains($first->id) && $listed->contains($second->id));
     }
 
     // A traveller cannot widen the list ----------------------------------------------------------
@@ -231,21 +231,19 @@ class TripListTest extends DatabaseTestCase
         $this->assertSame([$hundred->id, $ten->id, $nine->id], $this->listedIds($response));
     }
 
-    public function test_an_unknown_sort_value_still_lists_the_trips(): void
+    public function test_an_unknown_sort_value_gives_the_default_order_newest_created_first(): void
     {
-        $first = $this->tripCreatedAt('2026-03-01 10:00:00');
-        $second = $this->tripCreatedAt('2026-01-01 10:00:00');
+        $oldest = $this->tripCreatedAt('2026-01-01 10:00:00');
+        $newest = $this->tripCreatedAt('2026-03-01 10:00:00');
+        $middle = $this->tripCreatedAt('2026-02-01 10:00:00');
 
         $response = $this->asSecretariat()->get(route('trip.index', ['sort' => 'no-such-sort']));
 
         $response->assertOk();
-        // No ORDER BY is applied, so the order is whatever the database returns; only the content is pinned.
-        $this->assertEqualsCanonicalizing([$first->id, $second->id], $this->listedIds($response));
+        $this->assertSame([$newest->id, $middle->id, $oldest->id], $this->listedIds($response));
     }
 
-    // Known defect (C15): the validator rules include 'sort' (in:sofia_id,place,date_created,date_start), but
-    // the validated data holds only filter and user, so a bad sort value is never rejected and
-    // the filter/user parameters are not affected by it. BusinessTripController.php:59-66.
+    // The filters keep working when the sort value is unknown.
     public function test_a_bad_sort_value_does_not_disable_the_filters(): void
     {
         $new = BusinessTrip::factory()->create();

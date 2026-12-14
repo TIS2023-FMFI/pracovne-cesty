@@ -5,7 +5,6 @@ namespace Tests\Feature\Spp;
 use App\Enums\SppStatus;
 use App\Models\SppSymbol;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
 
@@ -145,18 +144,35 @@ class SppSymbolManagementTest extends DatabaseTestCase
         $this->assertSame(0, SppSymbol::count());
     }
 
-    // Known defect (C12): agency and acronym have no "required" rule, but their columns are NOT NULL,
-    // so leaving them out passes validation and then fails with a database error (HTTP 500).
-    // SPPController.php:55-56 (validation), migration create_spp_symbols (columns).
-    public function test_creating_without_agency_passes_validation_and_fails_in_the_database(): void
+    public static function projectFieldsTheDatabaseRequires(): array
+    {
+        return ['agency' => ['agency'], 'acronym' => ['acronym']];
+    }
+
+    #[DataProvider('projectFieldsTheDatabaseRequires')]
+    public function test_creating_without_agency_or_acronym_is_rejected(string $field): void
     {
         $form = $this->validForm();
-        unset($form['agency']);
+        unset($form[$field]);
 
-        $this->withoutExceptionHandling();
-        $this->expectException(QueryException::class);
+        $response = $this->asSecretariat()->post(route('spp.store'), $form);
 
-        $this->asSecretariat()->post(route('spp.store'), $form);
+        $response->assertSessionHasErrors($field);
+        $this->assertSame(0, SppSymbol::count());
+    }
+
+    #[DataProvider('projectFieldsTheDatabaseRequires')]
+    public function test_updating_without_agency_or_acronym_is_rejected(string $field): void
+    {
+        $symbol = SppSymbol::factory()->active()->create();
+        $before = $symbol->fresh()->$field;
+        $form = $this->validForm(['spp_symbol' => $symbol->spp_symbol]);
+        unset($form[$field]);
+
+        $response = $this->asSecretariat()->put(route('spp.update', $symbol->id), $form);
+
+        $response->assertSessionHasErrors($field);
+        $this->assertSame($before, $symbol->fresh()->$field);
     }
 
     // Editing ------------------------------------------------------------------------------------

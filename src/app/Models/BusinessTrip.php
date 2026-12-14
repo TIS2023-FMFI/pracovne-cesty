@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\TripState;
 use App\Enums\TripType;
+use App\ValueObjects\MealDeductions;
+use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -40,6 +42,26 @@ class BusinessTrip extends Model
         'advance_expense_id', 'not_reimbursed_meals', 'meals_reimbursement', 'expense_estimation',
         'cancellation_reason', 'note', 'conclusion', 'is_template'
     ];
+
+    /**
+     * Number of calendar days the trip touches, the first and the last included.
+     */
+    public function durationInDays(): int
+    {
+        return CarbonPeriod::create(
+            $this->datetime_start->copy()->startOfDay(),
+            '1 day',
+            $this->datetime_end->copy()->startOfDay()
+        )->count();
+    }
+
+    /**
+     * The meals the traveller does not claim, fitted to the current length of the trip.
+     */
+    public function mealDeductions(): MealDeductions
+    {
+        return MealDeductions::fromFlags($this->not_reimbursed_meals, $this->durationInDays());
+    }
 
     // Foreign relationships
 

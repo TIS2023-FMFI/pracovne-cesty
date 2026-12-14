@@ -75,7 +75,7 @@
                             {{$user->last_name.' '.$user->first_name.' ' }}</x-overview-item>
                         @endif
                     @endforeach
-                    @if(request('user') != null)
+                    @if($selectedUser)
                         <div class="mr-2 btn-group">
                             @if($selectedUser->status == UserStatus::ACTIVE)
                                 <x-button color="danger" modal="deactivate-user">  Deaktivovať  používateľa {{$selectedUserName}}</x-button>

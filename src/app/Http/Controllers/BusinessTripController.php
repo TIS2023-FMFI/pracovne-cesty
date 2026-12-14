@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Enums\DocumentType;
+use App\Enums\Meal;
 use App\Enums\PositionTitle;
 use App\Enums\TripState;
 use App\Enums\TripType;
 use App\Enums\UserType;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
+use App\Support\PrintableText;
+use App\ValueObjects\MealDeductions;
 use App\Models\ConferenceFee;
 use App\Models\Contribution;
 use App\Models\Country;
@@ -34,6 +37,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Ismaelw\LaraTeX\LaraTeX;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Enums\PritomnostAbsenceConfirmedStatus;
 use App\Models\PritomnostUser;
@@ -41,6 +45,20 @@ use App\Mail\MailMessageTexts;
 
 class BusinessTripController extends Controller
 {
+    /** Second submit button of the secretariat's edit form: save and file the traveller's report. */
+    private const FILE_REPORT = 'file_report';
+
+    /** Fields the new-trip form enters as a separate date and time (#208). */
+    private const DATE_TIME_FIELDS = ['datetime_start', 'datetime_end'];
+
+    /** Checkbox names of the meals in the report form, per Meal case; the day index follows (b0, l0, d0, b1, ...). */
+    private const MEAL_CHECKBOX_PREFIXES = ['b', 'l', 'd'];
+
+    private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
+    private const FILE_NAME_SEPARATORS = ['/', '\\'];
+    private const FILE_NAME_REPLACEMENT = '-';
+    private const PREPAID_MARK = ' (PR)';
+
     /**
      * Returning view with details from all trips
      * @throws Exception
@@ -67,7 +85,6 @@ class BusinessTripController extends Controller
                 [
                     'filter' => 'string|nullable',
                     'user' => 'integer|nullable',
-                    'sort' => 'string|nullable|in:sofia_id,place,date_created,date_start'
                 ]
             );
 
@@ -101,11 +118,10 @@ class BusinessTripController extends Controller
 
         // Apply sorting based on the 'sort' parameter
         $trips = match ($sort) {
-            'date_created' => $trips->orderBy('created_at', 'desc'),
             'date_start' => $trips->orderBy('datetime_start', 'asc'),
             'place' => $trips->orderBy('place', 'asc'),
             'sofia_id' => $trips->orderByRaw('CAST(sofia_id AS UNSIGNED) DESC'),
-            default => $trips,
+            default => $trips->orderBy('created_at', 'desc'), // 'date_created' and any unknown value
         };
 
         // Paginate the results
@@ -146,6 +162,8 @@ class BusinessTripController extends Controller
      */
     public static function store(Request $request): RedirectResponse
     {
+        self::combineDateAndTimeFields($request);
+
         // Get the authenticated user's ID
         $authUser = Auth::user();
         $request->validate(['target_user' => 'nullable|integer']);
@@ -285,6 +303,21 @@ class BusinessTripController extends Controller
     }
 
     /**
+     * The new-trip form sends date and time separately and joins them in the browser (#208); when the browser
+     * did not (no JavaScript), join them here so the rest of the request looks the same.
+     */
+    private static function combineDateAndTimeFields(Request $request): void
+    {
+        foreach (self::DATE_TIME_FIELDS as $field) {
+            $date = $request->input($field.'_date');
+            $time = $request->input($field.'_time');
+            if (! $request->filled($field) && is_string($date) && is_string($time) && $date !== '' && $time !== '') {
+                $request->merge([$field => $date.'T'.$time]);
+            }
+        }
+    }
+
+    /**
      * Get the attachment from a business trip.
      */
     public static function getAttachment(BusinessTrip $trip): StreamedResponse
@@ -328,7 +361,7 @@ class BusinessTripController extends Controller
      */
     public static function update(Request $request, BusinessTrip $trip): RedirectResponse
     {
-        if ($trip->state === TripState::CANCELLED) {
+        if ($trip->state->isFinal()) {
             throw ValidationException::withMessages(['state' => 'Invalid state for updating.']);
         }
         // Check if the authenticated user is an admin
@@ -351,6 +384,11 @@ class BusinessTripController extends Controller
             [$isReimbursement, $validatedReimbursementData] = self::validateReimbursementData($request);
             [$isConferenceFee, $validatedConferenceFeeData] = self::validateConferenceFeeData($request);
 
+            $filesReport = $request->boolean(self::FILE_REPORT);
+            if ($filesReport && $tripState !== TripState::CONFIRMED) {
+                throw ValidationException::withMessages(['state' => 'Správu možno podať len pri potvrdenej ceste.']);
+            }
+
             if ($tripState->hasTravellerReturned()) {
                 $validatedExpensesData = self::validateExpensesData($trip, $request);
 
@@ -358,8 +396,10 @@ class BusinessTripController extends Controller
                 $validatedMealsData = self::validateMealsData($days, $request);
                 $validatedTripData['not_reimbursed_meals'] = $validatedMealsData;
 
-                array_merge($validatedTripData, $request->validate(
-                    ['conclusion' => 'required|max:5000']));
+                // Before the report is filed the secretariat may correct the trip without one (#215)
+                if ($filesReport || $tripState !== TripState::CONFIRMED) {
+                    $request->validate(['conclusion' => 'required|string|max:5000']);
+                }
             }
 
             // Only the secretariat assigns the identifier, so it is read here and not with the common trip data
@@ -401,12 +441,16 @@ class BusinessTripController extends Controller
 
                 $trip->user->update($validatedUserData);
 
+                if ($filesReport) {
+                    $validatedTripData['state'] = TripState::COMPLETED;
+                }
+
                 $oldCountryId = $trip->country_id;
 
                 // Update the trip with the provided data
                 $trip->update($validatedTripData);
 
-                self::correctNotReimbursedMeals($trip);
+                self::fitMealDeductionsToDuration($trip);
 
                 // If country changed, update both countries' trip counts
                 if ($oldCountryId !== $trip->country_id) {
@@ -447,8 +491,6 @@ class BusinessTripController extends Controller
                     $validatedMealsData = self::validateMealsData($days, $request);
                     $validatedTripData['not_reimbursed_meals'] = $validatedMealsData;
 
-                    self::correctNotReimbursedMeals($trip);
-
                     $validatedTripData = array_merge($validatedTripData, $request->validate(
                         ['conclusion' => 'required|max:5000']));
 
@@ -475,6 +517,7 @@ class BusinessTripController extends Controller
 
                 // Update the trip with the provided data
                 $trip->update($validatedTripData);
+                self::fitMealDeductionsToDuration($trip);
 
                 if($tripState === TripState::NEW){
                     $authUser = Auth::user();
@@ -800,7 +843,10 @@ class BusinessTripController extends Controller
             return response()->json(['error' => 'Business trip not found'], 404);
         }
 
-        $docType = DocumentType::from($documentType);
+        $docType = DocumentType::tryFrom($documentType);
+        if ($docType === null) {
+            abort(Response::HTTP_NOT_FOUND);
+        }
 
         $templateName = $docType->fileName();
         $templatePath = "latex.$templateName";
@@ -938,7 +984,7 @@ class BusinessTripController extends Controller
                     ? 'Mám záujem'
                     : 'Nenárokujem si';
 
-                $participationExpense = $trip->conferenceFee->amount
+                $participationExpense = self::prepaidFeeAmount($trip)
                     ?? ($trip->participationExpense->amount_eur ?? "Nenárokujem si");
 
                 $data = [
@@ -957,7 +1003,7 @@ class BusinessTripController extends Controller
                     'placeEnd' => $trip->place_end,
                     'timeEnd' => $trip->datetime_end->format('H.i'),
 
-                    'sppSymbol' => $trip->sppSymbol->spp_symbol,
+                    'sppSymbol' => $trip->sppSymbol?->spp_symbol ?? '',
                     'transportation' => $trip->transport->name,
 
                     // Cestovne
@@ -982,7 +1028,7 @@ class BusinessTripController extends Controller
                     'mealsReimbursementBool' => $trip->meals_reimbursement,
                     'mealsStart' => $trip->datetime_start,
                     'days' => self::getTripDurationInDays($trip),
-                    'notReimbursedMeals' => $trip->not_reimbursed_meals
+                    'mealDeductions' => self::mealDeductionsToPrint($trip),
                 ];
                 break;
 
@@ -1001,10 +1047,10 @@ class BusinessTripController extends Controller
                     ? 'Mám záujem'
                     : 'Nenárokujem si';
 
-                $participationExpense = $trip->conferenceFee->amount
+                $participationExpense = self::prepaidFeeAmount($trip)
                     ?? ($trip->participationExpense->amount_eur ?? "Nenárokujem si");
 
-                $participationExpenseForeign = $trip->conferenceFee->amount
+                $participationExpenseForeign = self::prepaidFeeAmount($trip)
                     ?? ($trip->participationExpense->amount_foreign ?? "Nenárokujem si");
 
                 $data = [
@@ -1024,7 +1070,7 @@ class BusinessTripController extends Controller
                     'placeEnd' => $trip->place_end,
                     'datetimeBorderCrossingEnd' => $trip->datetime_border_crossing_end->format('d.m.Y H.i'),
 
-                    'sppSymbol' => $trip->sppSymbol->spp_symbol,
+                    'sppSymbol' => $trip->sppSymbol?->spp_symbol ?? '',
                     'transportation' => $trip->transport->name,
 
                     // Cestovne
@@ -1066,7 +1112,7 @@ class BusinessTripController extends Controller
                     'mealsReimbursementBool' => $trip->meals_reimbursement,
                     'mealsStart' => $trip->datetime_start,
                     'days' => self::getTripDurationInDays($trip),
-                    'notReimbursedMeals' => $trip->not_reimbursed_meals
+                    'mealDeductions' => self::mealDeductionsToPrint($trip),
                 ];
                 break;
 
@@ -1078,13 +1124,34 @@ class BusinessTripController extends Controller
             Log::info("Creating PDF object with template view path: " . $templatePath);
 
             return (new LaraTeX($templatePath))
-                ->with($data)
-                ->download("{$trip->sofia_id}_{$trip->user->last_name}_{$templateName}.pdf");
+                ->with(PrintableText::cleanAll($data))
+                ->download(self::downloadFileName($trip, $templateName));
 
         } catch (Exception $e) {
-            Log::error("Error creating PDF object: " . $e->getMessage());
-            return response()->json(['error' => 'Failed to create PDF object: ' . $e->getMessage()], 500);
+            Log::error('Printing a document failed', ['exception' => $e, 'trip_id' => $trip->id]);
+            return response()->json(['error' => self::PRINTING_FAILED_MESSAGE], 500);
         }
+    }
+
+    /**
+     * The conference fee paid in advance, followed by the mark telling the secretariat it was prepaid;
+     * null when the trip has no such fee.
+     */
+    private static function prepaidFeeAmount(BusinessTrip $trip): ?string
+    {
+        $amount = $trip->conferenceFee->amount ?? null;
+
+        return $amount === null ? null : $amount . self::PREPAID_MARK;
+    }
+
+    /**
+     * Characters that are not allowed in a file name (identifiers look like 2026/0457) become dashes.
+     */
+    private static function downloadFileName(BusinessTrip $trip, string $templateName): string
+    {
+        $name = "{$trip->sofia_id}_{$trip->user->last_name}_{$templateName}.pdf";
+
+        return str_replace(self::FILE_NAME_SEPARATORS, self::FILE_NAME_REPLACEMENT, $name);
     }
 
     /**
@@ -1094,10 +1161,7 @@ class BusinessTripController extends Controller
      */
     private static function getTripDurationInDays(BusinessTrip $trip): int
     {
-        $startDate = (new Carbon($trip->datetime_start))->midDay();
-        $endDate = (new Carbon($trip->datetime_end))->midDay();
-
-        return CarbonPeriod::create($startDate, '1 day', $endDate)->count();
+        return $trip->durationInDays();
     }
 
     /**
@@ -1155,9 +1219,10 @@ class BusinessTripController extends Controller
             'place_end' => 'required|string|max:200',
             'datetime_start' => 'required|date',
             'datetime_end' => 'required|date|after:datetime_start',
-            'datetime_border_crossing_start' => 'sometimes|required|date',
-            'datetime_border_crossing_end' => 'sometimes|required|date',
-            'conclusion' => 'sometimes|required|string|max:5000',
+            // #203: leave, cross the border, cross back, return - in this order
+            'datetime_border_crossing_start' => 'sometimes|required|date|after_or_equal:datetime_start|before_or_equal:datetime_end',
+            'datetime_border_crossing_end' => 'sometimes|required|date|after_or_equal:datetime_border_crossing_start|before_or_equal:datetime_end',
+            'conclusion' => 'sometimes|nullable|string|max:5000',
         ];
 
         return $request->validate($rules);
@@ -1274,13 +1339,18 @@ class BusinessTripController extends Controller
             }
             $validatedExpenseData = $request->validate($rules);
 
-            $validatedExpensesData[$expenseName] = array_merge([
+            $defaults = [
                 $expenseName . '_expense_eur' => null,
                 $expenseName . '_expense_not_reimburse' => null,
-            ], $validatedExpenseData);
+            ];
+            if ($trip->type === TripType::FOREIGN) {
+                $defaults[$expenseName . '_expense_foreign'] = null;
+            }
+            $validatedExpensesData[$expenseName] = array_merge($defaults, $validatedExpenseData);
         }
         $validatedExpensesData = array_merge(
             $validatedExpensesData,
+            ['expense_estimation' => null],
             $request->validate(['expense_estimation' => 'nullable|string|max:20']),
             ['no_meals_reimbursed' => $request->has('no_meals_reimbursed')]
         );
@@ -1421,19 +1491,10 @@ class BusinessTripController extends Controller
      */
     private static function validateMealsData(int $days, Request $request): string
     {
-        $notReimbursedMeals = '';
-        $checkboxNames = ['b', 'l', 'd']; // Checkbox names prefix
-        for ($i = 0; $i < $days; $i++) {
-            foreach ($checkboxNames as $prefix) {
-                $checkboxName = $prefix . $i;
-                if (!$request->has($checkboxName)) {
-                    $notReimbursedMeals .= '0'; // Checkbox not present, mark as reimbursed
-                } else {
-                    $notReimbursedMeals .= '1'; // Checkbox present, mark as not reimbursed
-                }
-            }
-        }
-        return $notReimbursedMeals;
+        return MealDeductions::fromTicked(
+            $days,
+            static fn (int $day, Meal $meal) => $request->has(self::MEAL_CHECKBOX_PREFIXES[$meal->value].$day)
+        )->toFlags();
     }
 
     /**
@@ -1447,23 +1508,20 @@ class BusinessTripController extends Controller
     }
 
     /**
-     * @param BusinessTrip $trip
-     * @return void
-     * @throws Exception
+     * The meal deductions for the report, or null before the traveller has said anything about meals.
      */
-    public static function correctNotReimbursedMeals(BusinessTrip $trip): void
+    private static function mealDeductionsToPrint(BusinessTrip $trip): ?MealDeductions
     {
-        $days = self::getTripDurationInDays($trip);
-        $notReimbursedMeals = $trip->not_reimbursed_meals;
-        if ($notReimbursedMeals) {
-            $mealsLen = strlen($notReimbursedMeals);
-            if ($mealsLen < $days * 3) {
-                $notReimbursedMeals .= str_repeat('0', ($days * 3 - $mealsLen));
-            } elseif ($mealsLen > $days * 3) {
-                $notReimbursedMeals = substr($notReimbursedMeals, 0, $days * 3);
-            }
+        return in_array($trip->not_reimbursed_meals, [null, ''], true) ? null : $trip->mealDeductions();
+    }
 
-            $trip->update(['not_reimbursed_meals' => $notReimbursedMeals]);
+    /**
+     * After the dates of a trip change, its meal deductions have to cover exactly the new days (#204).
+     */
+    private static function fitMealDeductionsToDuration(BusinessTrip $trip): void
+    {
+        if ($trip->not_reimbursed_meals !== null) {
+            $trip->update(['not_reimbursed_meals' => $trip->mealDeductions()->toFlags()]);
         }
     }
 }
