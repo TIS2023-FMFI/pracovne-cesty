@@ -47,6 +47,7 @@ class FrameworkBehaviourTest extends DatabaseTestCase
         $credentials = ['username' => $pritomnostUser->username, 'password' => 'shared-secret'];
 
         $this->post(route('user.login'), $credentials);
+        $this->assertAuthenticated();
         Auth::logout();
         $this->post(route('user.login'), $credentials);
 
