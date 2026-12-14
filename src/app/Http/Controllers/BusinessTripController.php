@@ -24,6 +24,7 @@ use App\Rules\EuroAmountRule;
 use App\Rules\KeepableFileName;
 use App\Rules\LastsAtMostAYear;
 use App\Services\ExpenseReceiptStore;
+use App\Services\PritomnostGateway;
 use App\Rules\ValidIban;
 use App\Support\DocumentSettings;
 use App\Support\FormDraft;
@@ -697,7 +698,7 @@ class BusinessTripController extends Controller
 
         if (self::isSyncRequired($oldTripData, $trip->getAttributes())) {
             if ($trip->user->pritomnostUser()->first()) {
-                $status = SynchronizationController::updateSingleBusinessTrip($trip->id);
+                $status = app(PritomnostGateway::class)->moveTripAbsences($trip);
 
                 if (!$status) {
                     // The trip itself is saved; only the attendance record is behind
@@ -814,7 +815,7 @@ class BusinessTripController extends Controller
         Mail::to($recipient)->send($email);
 
         if ($trip->user->pritomnostUser()->first()) {
-            $status = SynchronizationController::deleteCancelledBusinessTrip($trip->id);
+            $status = app(PritomnostGateway::class)->removeTripAbsences($trip);
 
             if (!$status) {
                 return redirect()
@@ -894,7 +895,7 @@ class BusinessTripController extends Controller
         Mail::to($recipient)->send($email);
 
         if ($trip->user->pritomnostUser()->first()) {
-            $status = SynchronizationController::createSingleBusinessTrip($trip->id, PritomnostAbsenceConfirmedStatus::UNCONFIRMED);
+            $status = app(PritomnostGateway::class)->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED);
 
             if (!$status) {
                 return redirect()

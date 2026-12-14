@@ -8,6 +8,7 @@ use App\Mail\SimpleMail;
 use App\Models\InvitationLink;
 use App\Models\PritomnostUser;
 use App\Models\User;
+use App\Services\PritomnostGateway;
 use App\Rules\EmailAddress;
 use App\Support\InvitationOutcome;
 use Carbon\Carbon;
@@ -153,13 +154,14 @@ class UserController extends Controller
      * Authenticate the user.
      *
      * @param Request $request
+     * @param PritomnostGateway $pritomnost
      * @return RedirectResponse
      */
-    public function authenticate(Request $request): RedirectResponse
+    public function authenticate(Request $request, PritomnostGateway $pritomnost): RedirectResponse
     {
         $credentials = $request->validate(['username' => 'required|string', 'password' => 'required|string']);
         try {
-            SynchronizationController::syncSingleUser($credentials['username']);
+            $pritomnost->syncUser($credentials['username']);
         } catch (PritomnostAccountNeedsLinking $needsLinking) {
             return self::refuseLoginUntilLinked($credentials, $needsLinking);
         }
