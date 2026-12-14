@@ -8,7 +8,6 @@ use App\Models\User;
 use Hash;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
-
 class UserFactory extends Factory
 {
     /**
@@ -16,6 +15,9 @@ class UserFactory extends Factory
      * without a real one; user synchronisation with Pritomnost skips them.
      */
     private const HIGHEST_REAL_PERSONAL_ID = 10790001;
+
+    /** Length of users.academic_degrees. */
+    private const ACADEMIC_DEGREES_MAX_LENGTH = 30;
 
     protected $model = User::class;
 
@@ -30,16 +32,7 @@ class UserFactory extends Factory
 
         $gender = fake()->randomElement(['female', 'male']);
 
-        $titles = [];
-        for ($i = 0; $i < 3; $i++) {
-            $title = $skFake->optional()->title();
-
-            if (!is_null($title)) {
-                $titles[] = $title;
-            }
-        }
-
-        $titles = implode(', ', $titles);
+        $titles = $this->academicDegrees();
 
         return [
             'first_name' => $skFake->firstName($gender),
@@ -58,8 +51,26 @@ class UserFactory extends Factory
             'last_login' => fake()->dateTimeThisDecade(),
 
             'iban' => fake()->iban('SK'),
-            'spp_user_type' => fake()->numberBetween(1, 10)
+            'spp_user_type' => fake()->numberBetween(1, 10),
         ];
+    }
+
+    /**
+     * Up to two random degrees; more would not fit the column.
+     */
+    private function academicDegrees(): string
+    {
+        $degrees = '';
+        for ($i = 0; $i < 2; $i++) {
+            $degree = fake('sk_SK')->optional()->title();
+            $candidate = $degrees === '' ? (string) $degree : $degrees.', '.$degree;
+
+            if ($degree !== null && mb_strlen($candidate) <= self::ACADEMIC_DEGREES_MAX_LENGTH) {
+                $degrees = $candidate;
+            }
+        }
+
+        return $degrees;
     }
 
     public function employee(): static

@@ -17,7 +17,7 @@ class InvitationLinkFactory extends Factory
     public function definition(): array
     {
         return [
-            'email' => fake()->email(),
+            'email' => fake()->unique()->safeEmail(),
             'token' => bin2hex(random_bytes(20)),
             'expires_at' => fake()->dateTimeBetween('-1 week', '+2 weeks'),
             'used' => fake()->boolean(),

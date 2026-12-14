@@ -23,7 +23,7 @@ class SppSymbolFactory extends Factory
             ]),
             'functional_region' => fake()->numerify('0####'),
             'financial_centre' => '107240',
-            'grantee' => User::factory(),
+            'grantee' => User::factory()->employee(),
             'status' => fake()->randomElement(SppStatus::cases()),
             'agency' => fake()->company(),
             'acronym' => fake()->regexify('[A-Z]-\d{4}')

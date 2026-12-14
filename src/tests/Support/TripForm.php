@@ -14,7 +14,7 @@ use App\Models\User;
  */
 final class TripForm
 {
-    private const DATETIME_LOCAL_FORMAT = 'Y-m-d\TH:i';
+    public const DATETIME_LOCAL_FORMAT = 'Y-m-d\TH:i';
 
     private const HOME_COUNTRY = 'Slovensko';
 
