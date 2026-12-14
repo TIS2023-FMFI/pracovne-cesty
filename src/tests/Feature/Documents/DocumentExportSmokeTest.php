@@ -28,7 +28,7 @@ class DocumentExportSmokeTest extends DatabaseTestCase
         }
     }
 
-    /** The control sheet is a Word document since 1.6.6 (ControlSheetDocumentTest). */
+    /** The control sheet and the payment order are Word and Excel documents (ControlSheetDocumentTest, PaymentOrderDocumentTest). */
     public static function documentsWithATripThatAllowsThem(): array
     {
         return [
@@ -39,10 +39,6 @@ class DocumentExportSmokeTest extends DatabaseTestCase
             'compensation agreement for an external traveller' => [
                 DocumentType::COMPENSATION_AGREEMENT,
                 static fn () => BusinessTrip::factory()->for(User::factory()->extern())->confirmed(),
-            ],
-            'payment order for a conference fee' => [
-                DocumentType::PAYMENT_ORDER,
-                static fn () => self::tripWithConferenceFee(),
             ],
             'report from a domestic trip' => [
                 DocumentType::DOMESTIC_REPORT,

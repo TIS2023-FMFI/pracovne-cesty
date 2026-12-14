@@ -26,10 +26,14 @@ enum DocumentType: int
         };
     }
 
-    /** The control sheet is filled into the secretariat's Word template (1.6.6); the others are still PDF. */
+    /** The control sheet and the payment order are the secretariat's Word and Excel templates (1.6.6, 1.6.3). */
     public function icon(): string
     {
-        return $this === self::CONTROL_SHEET ? 'fa-file-word' : 'fa-file-pdf';
+        return match ($this) {
+            self::CONTROL_SHEET => 'fa-file-word',
+            self::PAYMENT_ORDER => 'fa-file-excel',
+            default => 'fa-file-pdf',
+        };
     }
 
     public function inSlovak(): string

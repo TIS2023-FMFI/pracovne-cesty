@@ -8,7 +8,7 @@ use PhpOffice\PhpWord\TemplateProcessor;
  * A Word document from the secretariat (resources/templates) whose ${marks} are filled in. The values are
  * plain text: they are escaped for XML here, so an "&" in a name cannot break the document.
  */
-final class WordTemplate
+final class WordTemplate implements FillableTemplate
 {
     public function __construct(private readonly string $templatePath)
     {
@@ -19,10 +19,6 @@ final class WordTemplate
         return new self(resource_path("templates/{$name}.docx"));
     }
 
-    /**
-     * @param array<string, string> $values mark => text
-     * @return string path of the filled document, a temporary file the caller sends and deletes
-     */
     public function filledWith(array $values): string
     {
         $processor = new TemplateProcessor($this->templatePath);
@@ -31,5 +27,15 @@ final class WordTemplate
         }
 
         return $processor->save();
+    }
+
+    public function extension(): string
+    {
+        return 'docx';
+    }
+
+    public function contentType(): string
+    {
+        return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     }
 }

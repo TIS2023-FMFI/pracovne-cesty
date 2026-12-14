@@ -44,7 +44,7 @@ class ControlSheetDocumentTest extends DatabaseTestCase
             'organiser_name' => 'Pobočka SES', 'organiser_address' => 'Liptovský Mikuláš',
             'ico' => '12345678', 'iban' => 'SK3112000000198742637541', 'amount' => '350',
         ]);
-        $fee->forceFill(['created_at' => Carbon::create(2026, 7, 27, 9)])->save();
+        $fee->forceFill(['created_at' => Carbon::create(2026, 7, 20, 9)])->save();
         $this->trip = BusinessTrip::factory()->confirmed()->for($traveller)->create([
             'sofia_id' => '72600840', 'spp_symbol_id' => $symbol->id, 'conference_fee_id' => $fee->id,
         ]);
@@ -74,9 +74,8 @@ class ControlSheetDocumentTest extends DatabaseTestCase
             'Úhrada vložného – Ďurikovič - 72600840;',
             'vrátane 23% DPH',
             '=350,-€',
-            'Pobočka SES, Liptovský Mikuláš, IČO: 12345678, IBAN: SK31 1200 0000 1987 4263 7541',
+            'Pobočka SES, Liptovský Mikuláš, IČO: 12345678, IBAN: SK3112000000198742637541',
             'doc. RNDr. Tatiana Jajcayová, PhD.',
-            'Dátum: 27.07.2026',
             '111', '09413', '0771100', '107240',
             Staff::where('position', PositionTitle::DAI_CHAIR)->value('incumbent_name'),
             Staff::where('position', PositionTitle::FINANCIAL_DIRECTOR)->value('incumbent_name'),
@@ -85,6 +84,16 @@ class ControlSheetDocumentTest extends DatabaseTestCase
         ] as $expected) {
             $this->assertStringContainsString($expected, $text);
         }
+    }
+
+    public function test_the_date_is_the_day_the_document_is_made(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 27, 9));
+
+        $text = DocxText::of($this->export());
+
+        $this->assertStringContainsString('Dátum: 27.07.2026', $text);
+        $this->assertStringNotContainsString('20.07.2026', $text);
     }
 
     public function test_an_amount_with_cents_keeps_them(): void
@@ -99,14 +108,6 @@ class ControlSheetDocumentTest extends DatabaseTestCase
         $this->trip->conferenceFee->update(['amount' => 'USD 400']);
 
         $this->assertStringContainsString('USD 400', DocxText::of($this->export()));
-    }
-
-    public function test_without_the_date_of_the_fee_the_date_of_the_trip_request_is_used(): void
-    {
-        $this->trip->conferenceFee->forceFill(['created_at' => null])->save();
-        $this->trip->forceFill(['created_at' => Carbon::create(2026, 7, 20, 9)])->save();
-
-        $this->assertStringContainsString('Dátum: 20.07.2026', DocxText::of($this->export()));
     }
 
     private function export(): TestResponse

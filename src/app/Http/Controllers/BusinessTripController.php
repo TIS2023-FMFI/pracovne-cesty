@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Documents\ControlSheetContent;
+use App\Documents\FillableTemplate;
+use App\Documents\PaymentOrderContent;
+use App\Documents\SpreadsheetTemplate;
 use App\Documents\TripFormContent;
 use App\Documents\WordTemplate;
 use App\Enums\DocumentType;
@@ -108,10 +111,6 @@ class BusinessTripController extends Controller
     public const YEAR_PARAMETER = 'year';
 
     public const ALL_YEARS = 'all';
-
-    private const WORD_EXTENSION = 'docx';
-
-    private const WORD_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
     /** Filters of the secretariat's lists of trips that still need work. */
     private const WORK_QUEUES = ['unconfirmed', 'unaccounted'];
@@ -1168,7 +1167,8 @@ class BusinessTripController extends Controller
                 }
 
                 // A Word document from the secretariat's template (1.6.6), no longer a TeX one
-                return self::wordDocument($trip, $templateName, fn () => ControlSheetContent::of($trip, $settings)->values());
+                return self::filledDocument($trip, $templateName, WordTemplate::named($templateName),
+                    fn () => ControlSheetContent::of($trip, $settings)->values());
 
             case DocumentType::PAYMENT_ORDER:
                 if ($trip->without_reimbursement) {
@@ -1177,18 +1177,9 @@ class BusinessTripController extends Controller
                 if ($trip->conference_fee_id === null) {
                     return response()->json(['error' => 'Conference fee not requested.'], 403);
                 }
-                $data = [
-                    // ! rename fields PDF template
-                    'amount' => $trip->conferenceFee->amount ?? "Žiadne",
-                    'grantee' => $trip->conferenceFee->organiser_name ?? "---",
-                    'source' => self::fundingSource($trip, $settings),
-                    'address' => $trip->conferenceFee->organiser_address ?? "---",
-                    'functionalRegion' => $trip->sppSymbol->functional_region ?? "",
-                    'sppSymbol' => $trip->sppSymbol->spp_symbol ?? "",
-                    'financialCentre' => $trip->sppSymbol->financial_centre ?? "",
-                    'iban' => $trip->conferenceFee->iban ?? "",
-                ];
-                break;
+                // An Excel workbook from the secretariat's template (1.6.3), no longer a TeX one
+                return self::filledDocument($trip, $templateName, SpreadsheetTemplate::named($templateName),
+                    fn () => PaymentOrderContent::of($trip, $settings)->values());
 
             case DocumentType::DOMESTIC_REPORT:
                 if (!in_array($tripState, [TripState::COMPLETED, TripState::CLOSED], true)) {
@@ -1378,17 +1369,17 @@ class BusinessTripController extends Controller
     }
 
     /** @param Closure(): array<string, string> $values mark => text, gathered inside the error handling */
-    private static function wordDocument(BusinessTrip $trip, string $templateName, Closure $values): JsonResponse|BinaryFileResponse
+    private static function filledDocument(BusinessTrip $trip, string $templateName, FillableTemplate $template, Closure $values): JsonResponse|BinaryFileResponse
     {
         try {
-            $path = WordTemplate::named($templateName)->filledWith($values());
+            $path = $template->filledWith($values());
         } catch (Throwable $e) {
             Log::error('Printing a document failed', ['exception' => $e, 'trip_id' => $trip->id]);
             return response()->json(['error' => self::PRINTING_FAILED_MESSAGE], 500);
         }
 
-        return response()->download($path, self::downloadFileName($trip, $templateName, self::WORD_EXTENSION), [
-            'Content-Type' => self::WORD_CONTENT_TYPE,
+        return response()->download($path, self::downloadFileName($trip, $templateName, $template->extension()), [
+            'Content-Type' => $template->contentType(),
         ])->deleteFileAfterSend();
     }
 
