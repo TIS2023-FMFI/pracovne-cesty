@@ -12,7 +12,7 @@
             <x-content-section title="Funkcionári">
                 <x-slot:description>
                     Mená a funkcie, ktoré sa tlačia na Dohodu, Kontrolný list a Platobný príkaz. Zmena platí pre všetky
-                    dokumenty vytlačené odteraz. Vedúcej katedry chodí aj žiadosť o schválenie neprítomnosti počas cesty
+                    dokumenty vytlačené odteraz. Vedeniu katedry chodí aj žiadosť o schválenie neprítomnosti počas cesty
                     v Prítomnosti, preto pri nej treba aj osobné číslo z Prítomnosti.
                 </x-slot:description>
                 @foreach(PositionTitle::cases() as $position)

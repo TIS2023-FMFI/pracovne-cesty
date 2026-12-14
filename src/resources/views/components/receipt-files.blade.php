@@ -5,6 +5,7 @@
     $receipts = ExpenseReceiptController::listOf($trip, $kind);
     $canManage = Auth::user()->can($kind->managingAbility(), $trip);
     $accept = collect(BusinessTripController::ATTACHMENT_EXTENSIONS)->map(fn ($e) => '.'.$e)->implode(',');
+    $limitKilobytes = BusinessTripController::ATTACHMENT_MAX_KILOBYTES;
 @endphp
 
 @if($receipts !== [] || $canManage)
@@ -13,6 +14,8 @@
 <div data-expense-receipts
      data-upload-url="{{ route('trip.receipts.store', $trip) }}"
      data-kind="{{ $kind->value }}"
+     data-max-bytes="{{ $limitKilobytes * 1024 }}"
+     data-too-large="Doklad môže mať najviac {{ intdiv($limitKilobytes, 1024) }} MB."
      data-can-manage="{{ $canManage ? '1' : '0' }}">
     <ul class="list-unstyled small mb-1" data-receipt-list>
         @foreach($receipts as $receipt)

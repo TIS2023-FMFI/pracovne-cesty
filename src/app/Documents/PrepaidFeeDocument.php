@@ -6,7 +6,7 @@ use App\Enums\PositionTitle;
 use App\Models\BusinessTrip;
 use App\Models\Staff;
 use App\Support\DocumentSettings;
-use App\ValueObjects\FeeAmount;
+use App\ValueObjects\EuroAmount;
 
 /**
  * What the control sheet and the payment order for a conference fee paid in advance have in common: the
@@ -47,9 +47,9 @@ abstract class PrepaidFeeDocument
         ];
     }
 
-    protected function feeAmount(): FeeAmount
+    protected function feeAmount(): EuroAmount
     {
-        return FeeAmount::of((string) $this->trip->conferenceFee->amount);
+        return EuroAmount::of((string) $this->trip->conferenceFee->amount);
     }
 
     private static function functionary(PositionTitle $position): string

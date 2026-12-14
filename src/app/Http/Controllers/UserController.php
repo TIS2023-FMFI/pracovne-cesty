@@ -34,7 +34,7 @@ class UserController extends Controller
 
     private const DAYS_AN_INVITATION_IS_VALID = 7;
 
-    private const LOGIN_FAILED = 'Zadané meno alebo heslo nie sú správne, alebo je váš účet deaktivovaný.';
+    private const LOGIN_FAILED = 'Zadané meno alebo heslo nie sú správne, alebo je Váš účet deaktivovaný.';
 
     private const ACCOUNT_NEEDS_LINKING = 'Váš účet treba prepojiť s Dochádzkou, obráťte sa na sekretariát.';
 
@@ -132,7 +132,7 @@ class UserController extends Controller
      */
     private function validInvitationFor(Request $request): InvitationLink
     {
-        return InvitationLink::findValid($request->input('token')) ?? abort(403, 'Invalid token');
+        return InvitationLink::findValid($request->input('token')) ?? abort(response()->view('users.invitation-invalid', [], 403));
     }
 
     /**
@@ -146,7 +146,7 @@ class UserController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect()->route('homepage')->with('message', 'Boli ste úspešne odhlásená/ný.');
+        return redirect()->route('homepage')->with('message', 'Odhlásenie prebehlo úspešne.');
     }
 
     /**
@@ -168,7 +168,7 @@ class UserController extends Controller
 
         if ($user && Auth::attempt($credentials)) {
             $request->session()->regenerate();
-            return redirect()->route('homepage')->with('message', 'Boli ste úspešne prihlásená/ný.');
+            return redirect()->intended(route('homepage'))->with('message', 'Prihlásenie prebehlo úspešne.');
         }
 
         return back()->with('message', self::LOGIN_FAILED);
@@ -345,9 +345,9 @@ class UserController extends Controller
             $message = "Vybraný používteľ neexistuje.";
         }else{
             if(User::activateUserWithId($userId)){
-                $message = "Používateľ bol úspešne aktivovaný.";
+                $message = "Účet bol aktivovaný.";
             }else{
-                $message = "Používateľa sa nepodarilo aktivovať.";
+                $message = "Účet sa nepodarilo aktivovať.";
             }
         }
         return redirect()->route('homepage',['inactive'=>$request['inactive'], 'sort'=>$request['sort']])->with('message',$message);
@@ -364,9 +364,9 @@ class UserController extends Controller
                 $message = "Nemôžete deaktivovať svoj vlastný účet.";
             }else{
                 if(User::deactivateUserWithId($userId)){
-                    $message = "Používateľ bol úspešne deaktivovaný.";
+                    $message = "Účet bol deaktivovaný.";
                 }else{
-                    $message = "Používateľa sa nepodarilo deaktivovať.";
+                    $message = "Účet sa nepodarilo deaktivovať.";
                 }
             }
             return redirect()->route('homepage',['inactive'=>$request['inactive'], 'sort'=>$request['sort']])->with('message',$message);

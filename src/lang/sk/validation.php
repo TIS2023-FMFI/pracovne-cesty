@@ -147,6 +147,13 @@ return [
     'uppercase'            => 'Číslo :attribute musí byť veľké.',
     'url'                  => ':Attribute musí mať formát URL.',
     'uuid'                 => ':Attribute musí byť platné UUID.',
+    // Messages where the general one would read badly (QA 13. 12.)
+    'custom'               => [
+        'event_url' => ['url' => 'Odkaz na udalosť zadajte celý, napr. https://www.konferencia.sk.'],
+        'upload_name' => ['uploaded' => 'Prílohu sa nepodarilo nahrať.'],
+        'files.*' => ['uploaded' => 'Doklad sa nepodarilo nahrať.'],
+        'fee_invoices.*' => ['uploaded' => 'Faktúru sa nepodarilo nahrať.'],
+    ],
     'attributes'           => [
         'address'                  => 'adresa',
         'affiliate_url'            => 'affiliate URL',
@@ -271,6 +278,11 @@ return [
         'reimburse' => 'náhrada',
         'conclusion' => 'výsledky cesty',
         'cancellation_reason' => 'dôvod storna',
-        'note' => 'poznámka'
+        'note' => 'poznámka',
+        'institution' => 'inštitúcia',
+        'event_url' => 'odkaz na udalosť',
+        'sofia_id' => 'identifikátor SOFIA',
+        'files.*' => 'doklad',
+        'fee_invoices.*' => 'faktúra',
     ],
 ];

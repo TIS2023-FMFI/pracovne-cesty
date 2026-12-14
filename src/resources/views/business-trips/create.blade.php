@@ -107,7 +107,7 @@
                     </x-content-section>
 
                     <x-tooltip
-                        text='Pod pojmom "Koniec cesty" sa rozumie konkrétne miesto, kde sa vaša cesta skutočne ukončí
+                        text='Pod pojmom "Koniec cesty" sa rozumie konkrétne miesto, kde sa Vaša cesta skutočne ukončí
                         (napríklad návrat domov), a nie miesto, kam primárne cestujete za účelom pracovnej cesty.
                         Príklad: "vyrážam z Bratislavy na konferenciu do Viedne, odkiaľ sa potom vrátim priamo domov
                         do Trnavy". Koniec cesty je v tomto prípade Trnava, zataľ čo Viedeň je "Cieľ cesty", ktorý sa
@@ -218,7 +218,7 @@
                     <div class="col-md col-12" x-show="!withoutReimbursement">
                         <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1:" :values="$spp_symbols"
                            :selected="$old_spp_symbol_id" />
-                        <small class="form-text text-muted">Chýba vám ŠPP prvok? Napíšte sekretariátu.</small>
+                        <small class="form-text text-muted">Chýba Vám ŠPP prvok? Napíšte sekretariátu.</small>
                     </div>
                     <div class="col-md col-12" x-show="!withoutReimbursement">
                         <x-checkbox name="reimbursement" label="Refundovať" control="reimbursementShow"></x-checkbox>

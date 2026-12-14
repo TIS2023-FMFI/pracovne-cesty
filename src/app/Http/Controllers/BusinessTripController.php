@@ -20,6 +20,7 @@ use App\Enums\UserType;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Rules\AllowedAttachment;
+use App\Rules\EuroAmountRule;
 use App\Rules\KeepableFileName;
 use App\Rules\LastsAtMostAYear;
 use App\Services\ExpenseReceiptStore;
@@ -28,6 +29,8 @@ use App\Support\DocumentSettings;
 use App\Support\FormDraft;
 use App\Support\PrintableText;
 use App\Support\SlovakDate;
+use App\Support\TripListPeriod;
+use App\ValueObjects\EuroAmount;
 use App\ValueObjects\MealDeductions;
 use App\Models\ConferenceFee;
 use App\Models\Contribution;
@@ -111,8 +114,6 @@ class BusinessTripController extends Controller
 
     public const YEAR_PARAMETER = 'year';
 
-    public const ALL_YEARS = 'all';
-
     /** Filters of the secretariat's lists of trips that still need work. */
     private const WORK_QUEUES = ['unconfirmed', 'unaccounted'];
 
@@ -175,12 +176,13 @@ class BusinessTripController extends Controller
             $users = null;
         }
 
-        // Only the trips starting in the chosen year, this one unless asked otherwise (1.7.9, O29)
-        $selectedYear = self::listedYear($request);
-        $years = self::yearsToChoose($user->hasRole('admin') ? BusinessTrip::query() : $user->businessTrips(), $selectedYear);
-        if ($selectedYear !== null) {
-            $trips = $trips->whereYear('datetime_start', $selectedYear);
-        }
+        // The current trips unless a year or all of them are chosen (1.7.9, O29, QA 13. 12.)
+        $period = TripListPeriod::fromQuery(
+            $request->query(self::YEAR_PARAMETER),
+            in_array($request->query('filter'), self::WORK_QUEUES, true)
+        );
+        $years = self::yearsToChoose($user->hasRole('admin') ? BusinessTrip::query() : $user->businessTrips(), $period->year());
+        $trips = $period->applyTo($trips);
 
         // Apply sorting based on the 'sort' parameter
         $trips = match ($sort) {
@@ -198,24 +200,8 @@ class BusinessTripController extends Controller
             'trips' => $trips,
             'users' => $users,
             'years' => $years,
-            'selectedYear' => $selectedYear,
+            'period' => $period,
         ]);
-    }
-
-    /**
-     * The year whose trips the list shows: a year from the query, all of them, or this year when none is usable.
-     * The secretariat's work queues list every year unless a year is chosen (Peter, 24. 11.): a trip from
-     * December still waits for confirmation or accounting in January.
-     */
-    private static function listedYear(Request $request): ?int
-    {
-        $year = $request->query(self::YEAR_PARAMETER);
-        $isWorkQueue = in_array($request->query('filter'), self::WORK_QUEUES, true);
-        if ($year === self::ALL_YEARS || ($year === null && $isWorkQueue)) {
-            return null;
-        }
-
-        return is_string($year) && preg_match('/^\d{4}$/', $year) === 1 ? (int) $year : now()->year;
     }
 
     /**
@@ -239,7 +225,7 @@ class BusinessTripController extends Controller
         if ($request->has('user') && Auth::user()->hasRole('admin')) {
             $selectedUser = User::find($request->query('user'));
             if (!$selectedUser) {
-                return redirect()->route('homepage')->withErrors('Používateľ nebol nájdený.');
+                return redirect()->route('homepage')->withErrors('Účet sa nenašiel.');
             }
         }
 
@@ -280,7 +266,7 @@ class BusinessTripController extends Controller
 
         if (!$targetUser) {
             Log::error("User not found for ID: " . $request->input('target_user'));
-            return redirect()->back()->withErrors("Používateľ nebol nájdený.");
+            return redirect()->back()->withErrors("Účet sa nenašiel.");
         }
 
         Gate::authorize('createFor', [BusinessTrip::class, $targetUser]);
@@ -897,7 +883,7 @@ class BusinessTripController extends Controller
 
         $recipient = $trip->user->email;
         $message = MailMessageTexts::getDefaultMessageTextUser($trip)
-        . ' bola úspešne spracovaná administrátorom a bol jej pridelený identifikátor.' . PHP_EOL
+        . ' bola spracovaná a bol jej pridelený identifikátor.' . PHP_EOL
         . 'Prosíme Vás, aby ste sa dostavili na podpísanie cestovného príkazu.';
         $viewTemplate = 'emails.sign_request_user';
 
@@ -919,7 +905,7 @@ class BusinessTripController extends Controller
 
             // Duplicitny mail z Aplikácia/class/day.php
             $message = 'Nová žiadosť na schválenie ' . PHP_EOL
-            . 'Žiadateľ*ka: ' . $trip->user->pritomnostUser->name . ' ' . $trip->user->pritomnostUser->surname . PHP_EOL
+            . 'Meno: ' . $trip->user->pritomnostUser->name . ' ' . $trip->user->pritomnostUser->surname . PHP_EOL
             . 'Typ neprítomnosti: ' . $trip->type->inSlovak() . ' pracovná cesta' . PHP_EOL
             . 'Dátum: ' . SlovakDate::date($trip->datetime_start) . PHP_EOL
             . 'Pre schválenie žiadosti pokračujte do systému Prítomnosť na Pracovisku.';
@@ -972,7 +958,7 @@ class BusinessTripController extends Controller
 
         $recipient = $trip->user->email;
         $message = MailMessageTexts::getDefaultMessageTextUser($trip)
-        . ' bola vyúčtovaná administrátorom.' . PHP_EOL .
+        . ' bola vyúčtovaná.' . PHP_EOL .
         'Prosíme Vás, aby ste sa so všetkými potrebnými dokladmi dostavili na podpísanie vyúčtovania pracovnej cesty.';
         $viewTemplate = 'emails.accounting_sign_request_user';
 
@@ -1057,7 +1043,7 @@ class BusinessTripController extends Controller
 
         // Redirect or respond with a success message
         return redirect()->route('trip.edit', $trip->id)
-            ->with('message', 'Poznámka pre administrátora bola pridaná.');
+            ->with('message', 'Poznámka bola pridaná.');
     }
 
     /**
@@ -1662,11 +1648,13 @@ class BusinessTripController extends Controller
     private static function validateConferenceFeeData(Request $request): array
     {
         if ($request->has('conference_fee')) {
+            self::keepEuroAmountsInOneForm($request, ['amount']);
             $validatedConferenceFee = $request->validate([
                 'organiser_name' => 'required|string|max:100',
                 'ico' => 'nullable|string|max:8',
                 'organiser_address' => 'required|string|max:200',
                 'organiser_iban' => ['required', 'string', ValidIban::orIbanlessAccount()],
+                // A fee abroad may be due in another currency ('USD 400'), so only an amount in euros is unified
                 'amount' => 'required|string|max:20',
             ]);
 
@@ -1678,6 +1666,35 @@ class BusinessTripController extends Controller
         }
 
         return array(false, array());
+    }
+
+    /**
+     * "12 €" or "150,-" is stored as "12" or "150", so the documents print it and write it out in words
+     * (QA 13. 12.); what is not an amount is left for the validation to refuse.
+     */
+    private static function keepEuroAmountsInOneForm(Request $request, array $fields): void
+    {
+        foreach ($fields as $field) {
+            $typed = $request->input($field);
+            $amount = is_string($typed) ? EuroAmount::parse($typed) : null;
+            if ($amount !== null) {
+                $request->merge([$field => $amount->canonical()]);
+            }
+        }
+    }
+
+    /**
+     * An amount typed before the check (QA 13. 12.) is kept as it is, so it does not block an unrelated correction;
+     * a new or changed amount must be one.
+     */
+    private static function euroAmountRules(Request $request, string $field, ?string $stored): array
+    {
+        $rules = ['nullable', 'string', 'max:20'];
+        if ($request->input($field) !== $stored) {
+            $rules[] = new EuroAmountRule();
+        }
+
+        return $rules;
     }
 
     /**
@@ -1697,8 +1714,9 @@ class BusinessTripController extends Controller
         $validatedExpensesData = [];
 
         foreach ($expenses as $expenseName) {
+            self::keepEuroAmountsInOneForm($request, [$expenseName . '_expense_eur']);
             $rules = [
-                $expenseName . '_expense_eur' => 'nullable|string|max:20',
+                $expenseName . '_expense_eur' => self::euroAmountRules($request, $expenseName . '_expense_eur', $trip->{$expenseName . 'Expense'}?->amount_eur),
                 $expenseName . '_expense_not_reimburse' => 'nullable',
             ];
 

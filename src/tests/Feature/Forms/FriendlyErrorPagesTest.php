@@ -40,6 +40,18 @@ class FriendlyErrorPagesTest extends DatabaseTestCase
     }
 
     /**
+     * The size check used to run before the session: the page then drew the guest header, whose
+     * forgot-password form has no $errors yet, and failed with a server error instead of explaining.
+     */
+    public function test_a_guest_over_the_post_limit_also_gets_the_explanation(): void
+    {
+        $response = $this->call('POST', route('trip.store'), [], [], [], ['CONTENT_LENGTH' => $this->bytesAbovePostMaxSize()]);
+
+        $response->assertStatus(413)
+            ->assertSee('Odoslané súbory sú príliš veľké.');
+    }
+
+    /**
      * Laravel skips the CSRF check under test, so the mismatch is raised by a route behind the same handler.
      */
     public function test_an_expired_page_explains_what_to_do(): void

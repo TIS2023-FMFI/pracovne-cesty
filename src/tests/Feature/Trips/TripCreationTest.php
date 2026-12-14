@@ -210,7 +210,7 @@ class TripCreationTest extends DatabaseTestCase
         ]));
 
         $fee = BusinessTrip::sole()->conferenceFee;
-        $this->assertSame(['ACM', 'SK3112000000198742637541', 'EUR 350'], [$fee->organiser_name, $fee->iban, $fee->amount]);
+        $this->assertSame(['ACM', 'SK3112000000198742637541', '350'], [$fee->organiser_name, $fee->iban, $fee->amount], 'an amount in euros is kept in one form since QA 13. 12.');
     }
 
     public function test_a_conference_fee_needs_the_organiser(): void

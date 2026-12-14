@@ -115,6 +115,16 @@ class RegistrationTest extends DatabaseTestCase
         $response->assertSee('name="password_confirmation"', false);
     }
 
+    public function test_an_already_used_invitation_link_explains_what_to_do(): void
+    {
+        $link = InvitationLink::factory()->used()->create();
+
+        $this->get(route('user.register', ['token' => $link->token]))
+            ->assertForbidden()
+            ->assertSee('Pozvánka už bola použitá alebo jej platnosť vypršala.')
+            ->assertSee('Ak už máte účet, prihláste sa.');
+    }
+
     public function test_registration_form_is_refused_without_a_token(): void
     {
         $this->get(route('user.register'))->assertForbidden();

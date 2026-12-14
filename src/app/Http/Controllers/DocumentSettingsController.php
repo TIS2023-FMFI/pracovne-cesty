@@ -26,7 +26,7 @@ class DocumentSettingsController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
-        $validated = $request->validate(self::rules());
+        $validated = $request->validate(self::rules(), self::messages(), self::attributes());
 
         DB::transaction(static function () use ($validated) {
             foreach ($validated['staff'] as $position => $person) {
@@ -36,6 +36,28 @@ class DocumentSettingsController extends Controller
         });
 
         return redirect()->route('document-settings.edit')->with('message', 'Nastavenia dokumentov boli uložené.');
+    }
+
+    /** The refused number is named, the generic "označený … je neplatný" said nothing (QA 13. 12.). */
+    private static function messages(): array
+    {
+        return ['staff.'.Staff::ABSENCE_APPROVER->value.'.personal_id.exists' => 'V Prítomnosti nie je nikto s osobným číslom :input.'];
+    }
+
+    /** The labels of the form, so a message names the field the secretariat sees. */
+    private static function attributes(): array
+    {
+        $attributes = [];
+        foreach (PositionTitle::cases() as $position) {
+            $attributes['staff.'.$position->value.'.position_name'] = 'funkcia';
+            $attributes['staff.'.$position->value.'.incumbent_name'] = 'meno s titulmi';
+        }
+        $attributes['staff.'.Staff::ABSENCE_APPROVER->value.'.personal_id'] = 'osobné číslo v Prítomnosti';
+        foreach (array_keys(DocumentSettings::FIELDS) as $key) {
+            $attributes['settings.'.$key] = DocumentSettings::label($key);
+        }
+
+        return $attributes;
     }
 
     private static function rules(): array

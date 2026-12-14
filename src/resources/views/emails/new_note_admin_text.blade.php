@@ -1,4 +1,4 @@
-Vážený admin,
+Dobrý deň,
 
 k jednej z ciest bola pridaná nová poznámka.
 {{ $messageText }}

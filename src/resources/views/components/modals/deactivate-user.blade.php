@@ -5,11 +5,11 @@
     $selectedUser = $selectedUserId ? User::find($selectedUserId) : null;
     $selectedUserName = $selectedUser ? $selectedUser->first_name.' '.$selectedUser->last_name : '';
 @endphp
-<x-modal title="Deaktivovať používateľa" name="deactivate-user">
+<x-modal title="Deaktivovať účet" name="deactivate-user">
     <form action="{{ route('user.deactivate') }}" method="POST">
         @csrf
         <x-content-section>
-            <p>Naozaj chcete deaktivovať používateľa <b>{{$selectedUserName}}</b>?</p>
+            <p>Naozaj chcete deaktivovať účet <b>{{$selectedUserName}}</b>?</p>
             <input type="hidden" name="user" value="{{ request('user') }}">
             <input type="hidden" name="sort" value="{{ request('sort') }}">
             <input type="hidden" name="inactive" value="{{ request('inactive') }}">

@@ -70,7 +70,9 @@ class DocumentSettingsTest extends DatabaseTestCase
             ->put(route('document-settings.update'), $this->form(['staff' => [PositionTitle::DAI_CHAIR->value => [
                 'position_name' => 'vedúca KAI', 'incumbent_name' => 'doc. Nová Vedúca', 'personal_id' => '10799998',
             ]]]))
-            ->assertSessionHasErrors('staff.'.PositionTitle::DAI_CHAIR->value.'.personal_id');
+            ->assertSessionHasErrors([
+                'staff.'.PositionTitle::DAI_CHAIR->value.'.personal_id' => 'V Prítomnosti nie je nikto s osobným číslom 10799998.',
+            ]);
     }
 
     public function test_without_an_absence_approver_nobody_would_be_asked_to_approve(): void
@@ -108,14 +110,14 @@ class DocumentSettingsTest extends DatabaseTestCase
             ->put(route('document-settings.update'), $this->form(['staff' => [PositionTitle::DEAN->value => [
                 'position_name' => 'dekan fakulty', 'incumbent_name' => '',
             ]]]))
-            ->assertSessionHasErrors('staff.'.PositionTitle::DEAN->value.'.incumbent_name');
+            ->assertSessionHasErrors(['staff.'.PositionTitle::DEAN->value.'.incumbent_name' => 'Pole meno s titulmi je povinné.']);
     }
 
     public function test_the_vat_rate_is_a_number(): void
     {
         $this->actingAs($this->secretariat)
             ->put(route('document-settings.update'), $this->form(['settings' => ['vat_rate' => '23 %']]))
-            ->assertSessionHasErrors('settings.vat_rate');
+            ->assertSessionHasErrors(['settings.vat_rate' => 'Sadzba DPH v % (Kontrolný list) musí byť číslo.']);
     }
 
     public function test_a_personal_number_fits_the_trip_form(): void

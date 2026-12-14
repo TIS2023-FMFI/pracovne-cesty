@@ -4,6 +4,7 @@ namespace Tests\Feature\Trips;
 
 use App\Enums\ReceiptKind;
 use App\Enums\TripState;
+use App\Http\Controllers\BusinessTripController;
 use App\Models\BusinessTrip;
 use App\Models\ExpenseReceipt;
 use App\Models\User;
@@ -126,6 +127,14 @@ class ExpenseReceiptsTest extends DatabaseTestCase
             ->assertSee(route('trip.receipt', [$this->trip, $receipt]), false)
             ->assertSee(route('trip.receipts.store', $this->trip), false)
             ->assertSee(route('trip.receipts', $this->trip), false);
+    }
+
+    /** Like the attachment, a too large receipt is caught in the browser before it is sent (QA 13. 12.). */
+    public function test_the_page_tells_the_browser_the_size_limit_of_a_receipt(): void
+    {
+        $this->actingAs($this->trip->user)->get(route('trip.edit', $this->trip))
+            ->assertSee('data-max-bytes="'.(BusinessTripController::ATTACHMENT_MAX_KILOBYTES * 1024).'"', false)
+            ->assertSee('data-too-large="Doklad môže mať najviac 10 MB."', false);
     }
 
     public function test_filing_the_report_keeps_the_uploaded_receipts(): void

@@ -1,4 +1,4 @@
-Vážený admin,
+Dobrý deň,
 
 bola upravená pracovná cesta.
 {{ $messageText }}

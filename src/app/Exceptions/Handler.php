@@ -3,10 +3,15 @@
 namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Spatie\Permission\Exceptions\UnauthorizedException;
 use Throwable;
 
 class Handler extends ExceptionHandler
 {
+    public const LOG_IN_FIRST = 'Na zobrazenie tejto stránky sa najprv prihláste.';
+
     /**
      * The list of the inputs that are never flashed to the session on validation exceptions.
      *
@@ -25,6 +30,15 @@ class Handler extends ExceptionHandler
     {
         $this->reportable(function (Throwable $e) {
             //
+        });
+
+        // A link from an e-mail reaches a logged-out traveller: log in first, then go on to the page (QA 13. 12.)
+        $this->renderable(static function (UnauthorizedException $e, Request $request) {
+            if (Auth::guest() && !$request->expectsJson()) {
+                return redirect()->guest(route('homepage'))->with('warning', self::LOG_IN_FIRST);
+            }
+
+            return null;
         });
     }
 }

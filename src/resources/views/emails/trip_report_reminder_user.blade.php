@@ -7,7 +7,7 @@
 <body>
 <div class="email-container">
     <div class="content">
-        Vážený používateľ, <br>
+        Dobrý deň, <br>
         {{ $messageText }}
     </div>
     @include('emails.partials.action_button')

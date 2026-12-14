@@ -26,7 +26,7 @@
 
         @if($isAdmin)
             <div class="mr-2 btn-group">
-                <x-button color="danger" modal="add-users">Pridať používateľov</x-button>
+                <x-button color="danger" modal="add-users">Poslať pozvánky</x-button>
             </div>
 
         <div class="mr-2 btn-group">
@@ -79,9 +79,9 @@
                     @if($selectedUser)
                         <div class="mr-2 btn-group">
                             @if($selectedUser->status == UserStatus::ACTIVE)
-                                <x-button color="danger" modal="deactivate-user">  Deaktivovať  používateľa {{$selectedUserName}}</x-button>
+                                <x-button color="danger" modal="deactivate-user">  Deaktivovať účet: {{$selectedUserName}}</x-button>
                             @else
-                                <x-button color="danger" modal="activate-user">Aktivovať používateľa {{$selectedUserName}}</x-button>
+                                <x-button color="danger" modal="activate-user">Aktivovať účet: {{$selectedUserName}}</x-button>
                             @endif
                         </div>
                     @endif
@@ -102,10 +102,11 @@
                             <div class="col-md-6 col-12 mb-2">
                                 <label class="sr-only" for="year">Rok začiatku cesty</label>
                                 <select class="custom-select" name="year" id="year" onchange="this.form.submit();">
+                                    <option value="{{ \App\Support\TripListPeriod::CURRENT }}" {{ $period->isChosen(\App\Support\TripListPeriod::CURRENT) ? 'selected' : '' }}>Aktuálne cesty</option>
                                     @foreach($years as $year)
-                                        <option value="{{ $year }}" {{ $selectedYear === $year ? 'selected' : '' }}>Cesty začínajúce v roku {{ $year }}</option>
+                                        <option value="{{ $year }}" {{ $period->isChosen($year) ? 'selected' : '' }}>Cesty začínajúce v roku {{ $year }}</option>
                                     @endforeach
-                                    <option value="{{ \App\Http\Controllers\BusinessTripController::ALL_YEARS }}" {{ $selectedYear === null ? 'selected' : '' }}>Všetky roky</option>
+                                    <option value="{{ \App\Support\TripListPeriod::ALL }}" {{ $period->isChosen(\App\Support\TripListPeriod::ALL) ? 'selected' : '' }}>Všetky roky</option>
                                 </select>
                             </div>
                             <div class="col-md-6 col-12">

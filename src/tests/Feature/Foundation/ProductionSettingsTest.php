@@ -30,12 +30,7 @@ class ProductionSettingsTest extends TestCase
 
     public function test_listed_proxies_may_have_spaces_and_a_stray_comma(): void
     {
-        putenv('CESTY_TRUSTED_PROXIES= 10.0.0.1 ,10.0.1.0/24,');
-        try {
-            $proxies = (require config_path('cesty.php'))['trusted_proxies'];
-        } finally {
-            putenv('CESTY_TRUSTED_PROXIES');
-        }
+        $proxies = $this->configWith('cesty', 'CESTY_TRUSTED_PROXIES', ' 10.0.0.1 ,10.0.1.0/24,')['trusted_proxies'];
 
         $this->assertSame(['10.0.0.1', '10.0.1.0/24'], $proxies);
     }
@@ -61,15 +56,28 @@ class ProductionSettingsTest extends TestCase
 
     private function configWithout(string $file, string $variable): array
     {
+        return $this->configWith($file, $variable, null);
+    }
+
+    /**
+     * Reads a configuration file with the variable set (or, for null, removed) in all three places env() looks.
+     * Setting it with putenv() alone is not enough: a value from .env sits in $_SERVER, which env() reads first.
+     */
+    private function configWith(string $file, string $variable, ?string $value): array
+    {
         $saved = [getenv($variable), $_ENV[$variable] ?? null, $_SERVER[$variable] ?? null];
-        putenv($variable);
-        unset($_ENV[$variable], $_SERVER[$variable]);
+        if ($value === null) {
+            putenv($variable);
+            unset($_ENV[$variable], $_SERVER[$variable]);
+        } else {
+            putenv("{$variable}={$value}");
+            $_ENV[$variable] = $_SERVER[$variable] = $value;
+        }
         try {
             return require config_path("{$file}.php");
         } finally {
-            if ($saved[0] !== false) {
-                putenv("{$variable}={$saved[0]}");
-            }
+            putenv($saved[0] === false ? $variable : "{$variable}={$saved[0]}");
+            unset($_ENV[$variable], $_SERVER[$variable]);
             if ($saved[1] !== null) {
                 $_ENV[$variable] = $saved[1];
             }

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Trips;
 
 use App\Enums\TripState;
+use App\Exceptions\Handler;
 use App\Models\BusinessTrip;
 use App\Models\Country;
 use App\Models\User;
@@ -103,7 +104,7 @@ class TripLifecycleTest extends DatabaseTestCase
         $trip->refresh();
         $this->assertSame(TripState::COMPLETED, $trip->state);
         $this->assertSame('Stretnutie prebehlo podľa plánu.', $trip->conclusion);
-        $this->assertSame('25.50', $trip->travellingExpense->amount_eur);
+        $this->assertSame('25,50', $trip->travellingExpense->amount_eur);
         $this->assertSame(3 * 3, strlen($trip->not_reimbursed_meals));
     }
 
@@ -387,8 +388,9 @@ class TripLifecycleTest extends DatabaseTestCase
         $response->assertForbidden();
     }
 
-    // The 403 comes from the role middleware of the route group (there is no 'auth' middleware); confirm, cancel
+    // The refusal comes from the role middleware of the route group (there is no 'auth' middleware); confirm, cancel
     // and close have no policy and rely on that group alone, so this must fail if the group is ever loosened.
+    // Since QA 13. 12. the refused guest is sent to log in instead of getting a bare 403.
     #[DataProvider('actionsOnATrip')]
     public function test_guest_cannot_touch_a_trip(string $method, string $routeName): void
     {
@@ -396,7 +398,8 @@ class TripLifecycleTest extends DatabaseTestCase
 
         $response = $this->{$method}(route($routeName, ['trip' => $trip, 'fileType' => 0]));
 
-        $response->assertForbidden();
+        $response->assertRedirect(route('homepage'))->assertSessionHas('warning', Handler::LOG_IN_FIRST);
+        $this->assertGuest();
     }
 
     // The secretariat account has only the 'admin' role, and the route requires 'traveller'.
