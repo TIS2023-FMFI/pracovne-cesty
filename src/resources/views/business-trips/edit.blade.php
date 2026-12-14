@@ -145,8 +145,8 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                 <div class="form-row">
                     <div class="col-md col-12">
-                        <x-simple-input name="personal_id" label="Osobné číslo" :readonly="!$isAdmin"
-                                        :value="$trip->user->personal_id ?? ''"/>
+                        <x-simple-input name="personal_number" label="Osobné číslo" :readonly="!$isAdmin"
+                                        :value="$personalNumber"/>
                     </div>
                     <div class="col-md col-12">
                         <x-simple-input name="department" label="Pracovisko" :value="$trip->user->department"/>

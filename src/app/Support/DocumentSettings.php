@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Documents\PersonalNumber;
 use App\Models\DocumentSetting;
 use Illuminate\Support\Str;
 
@@ -24,13 +25,20 @@ final class DocumentSettings
         'funding_source' => ['Zdroj financovania (ak ho ŠPP prvok nemá vlastný)', '111'],
         'vat_rate' => ['Sadzba DPH v % (Kontrolný list)', '23'],
         'organisational_unit' => ['Organizačný útvar (Platobný príkaz)', 'Katedra aplikovanej informatiky'],
+        'personal_number_student' => ['Osobné číslo – študenti a doktorandi', '10790002'],
+        'personal_number_extern' => ['Osobné číslo – externisti', '10790004'],
     ];
 
     private const TEXT_RULE = 'required|string|max:255';
 
+    /** As long as the field of the trip form. */
+    private const PERSONAL_NUMBER_RULE = 'required|string|max:'.PersonalNumber::MAX_LENGTH;
+
     /** Settings that are not free text; a VAT rate typed as "23 %" would print "23 % % DPH". */
     private const RULES = [
         'vat_rate' => 'required|numeric|between:0,100',
+        'personal_number_student' => self::PERSONAL_NUMBER_RULE,
+        'personal_number_extern' => self::PERSONAL_NUMBER_RULE,
     ];
 
     private const LABEL = 0;

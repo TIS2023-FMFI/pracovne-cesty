@@ -27,7 +27,6 @@ final class TripForm
             'first_name' => $traveller->first_name,
             'last_name' => $traveller->last_name,
             'academic_degrees' => $traveller->academic_degrees,
-            'personal_id' => $traveller->personal_id,
             'department' => 'KAI',
             'address' => $traveller->address,
             'iban' => 'SK3112000000198742637541',

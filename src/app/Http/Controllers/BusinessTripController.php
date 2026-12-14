@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Documents\ControlSheetContent;
 use App\Documents\FillableTemplate;
 use App\Documents\PaymentOrderContent;
+use App\Documents\PersonalNumber;
 use App\Documents\SpreadsheetTemplate;
 use App\Documents\TripFormContent;
 use App\Documents\WordTemplate;
@@ -244,6 +245,7 @@ class BusinessTripController extends Controller
 
         return view('business-trips.create', [
             'selectedUser' => $selectedUser,
+            'personalNumber' => PersonalNumber::usualFor($selectedUser ?? Auth::user(), DocumentSettings::current()),
         ]);
     }
 
@@ -467,6 +469,7 @@ class BusinessTripController extends Controller
         return view('business-trips.edit', [
             'trip' => $trip,
             'days' => $days,
+            'personalNumber' => PersonalNumber::on($trip, DocumentSettings::current()),
             'listUrl' => self::rememberedListUrl(),
         ]);
     }
@@ -508,7 +511,7 @@ class BusinessTripController extends Controller
             $validatedUserData = self::validateUserData($request);
 
             $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request)
-                + self::validateInstitution($request, $trip);
+                + self::validateInstitution($request, $trip) + self::validatePersonalNumber($request, $trip);
             $companionIds = self::validateCompanions($request, $trip->user);
             $validatedTripContributionsData = self::validateTripContributionsData($request);
             $withoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
@@ -1332,7 +1335,7 @@ class BusinessTripController extends Controller
                 break;
 
             case DocumentType::TRIP_FORM:
-                $content = TripFormContent::of($trip);
+                $content = TripFormContent::of($trip, $settings);
                 $data = [
                     'sections' => $content->sections(),
                     'longTexts' => $content->longTexts(),
@@ -1430,14 +1433,20 @@ class BusinessTripController extends Controller
             'address' => $rule . '|string|max:200',
         ];
 
-        // Only the secretariat may change the personal number
-        if ($user->hasRole('admin')) {
-            $rules['personal_id'] = 'required|string|max:10';
-        }
-
         // Validate user data
         $validatedUserData = $request->validate($rules);
         return $validatedUserData;
+    }
+
+    /** Only the secretariat may type a personal number for the trip; a form without the field changes nothing. */
+    private static function validatePersonalNumber(Request $request, BusinessTrip $trip): array
+    {
+        $validated = $request->validate(['personal_number' => 'sometimes|nullable|string|max:'.PersonalNumber::MAX_LENGTH]);
+
+        return array_map(
+            static fn (?string $typed) => PersonalNumber::overrideFrom($typed, $trip->user, DocumentSettings::current()),
+            $validated
+        );
     }
 
     /**

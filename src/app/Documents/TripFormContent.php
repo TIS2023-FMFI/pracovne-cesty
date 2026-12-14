@@ -8,6 +8,7 @@ use App\Models\BusinessTrip;
 use App\Models\Expense;
 use App\Models\ExpenseReceipt;
 use App\Models\User;
+use App\Support\DocumentSettings;
 use App\Support\PrintableText;
 use App\Support\SlovakDate;
 
@@ -31,13 +32,13 @@ final class TripFormContent
         'other' => 'Iné',
     ];
 
-    private function __construct(private readonly BusinessTrip $trip)
+    private function __construct(private readonly BusinessTrip $trip, private readonly DocumentSettings $settings)
     {
     }
 
-    public static function of(BusinessTrip $trip): self
+    public static function of(BusinessTrip $trip, DocumentSettings $settings): self
     {
-        return new self($trip);
+        return new self($trip, $settings);
     }
 
     /** @return array<string, array<string, string>> section title => [label => value] */
@@ -84,7 +85,7 @@ final class TripFormContent
 
         return [
             'Meno' => $user->nameWithDegrees(),
-            'Osobné číslo' => $user->personal_id,
+            'Osobné číslo' => PersonalNumber::on($this->trip, $this->settings),
             'Pracovisko' => $user->department,
             'Adresa' => $user->address,
         ];

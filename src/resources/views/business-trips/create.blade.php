@@ -72,7 +72,7 @@
 
                 <div class="form-row">
                     <div class="col-md col-12">
-                        <x-simple-input name="personal_id" label="Osobné číslo" :readonly="true" :value="$user->personal_id ?? ''"/>
+                        <x-simple-input name="personal_number" label="Osobné číslo" :readonly="true" :value="$personalNumber"/>
                     </div>
                     <div class="col-md col-12">
                         <x-simple-input name="department" label="Pracovisko" :value="$user->department ?? ''"/>

@@ -17,6 +17,7 @@ class RegistrationTest extends DatabaseTestCase
 
         $user = User::where('email', $link->email)->sole();
         $this->assertSame(UserType::EXTERN, $user->user_type);
+        $this->assertNull($user->personal_id, 'only people in Pritomnost have a number linking them (1.6.7)');
         $this->assertTrue($user->hasRole('traveller'));
         $this->assertTrue($link->fresh()->used);
         $response->assertRedirect(route('homepage'));

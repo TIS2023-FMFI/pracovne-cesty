@@ -107,7 +107,6 @@ class UserController extends Controller
         $user = User::create([
             'first_name' => $request->first_name,
             'last_name' => $request->last_name,
-            'personal_id' => $request->user_types == UserType::STUDENT->value ? '10790002' : '10790004',
             'email' => $link->email,
             'username' => $request->username,
             'password' => Hash::make($request->password)
