@@ -17,6 +17,8 @@
                 </x-slot:description>
                 @foreach(PositionTitle::cases() as $position)
                     @php $person = $staff->get($position->value); @endphp
+                    <h3 class="h6 mt-3 mb-1">{{ $position->role() }}</h3>
+                    <p class="small text-muted mb-1">Tlačí sa na: {{ $position->printedOn() }}</p>
                     <div class="form-row">
                         <div class="col-md-5 col-12">
                             <x-simple-input name="staff[{{ $position->value }}][position_name]" label="Funkcia"
