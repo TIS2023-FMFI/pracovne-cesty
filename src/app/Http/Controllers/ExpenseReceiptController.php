@@ -5,13 +5,13 @@ namespace App\Http\Controllers;
 use App\Enums\ReceiptKind;
 use App\Models\BusinessTrip;
 use App\Models\ExpenseReceipt;
+use App\Rules\KeepableFileName;
 use App\Services\ExpenseReceiptStore;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -29,9 +29,6 @@ class ExpenseReceiptController extends Controller
 {
     public const MAX_RECEIPTS_PER_KIND = 10;
 
-    /** Length of expense_receipts.original_name. */
-    private const MAX_FILE_NAME_LENGTH = 255;
-
     public function __construct(private readonly ExpenseReceiptStore $store)
     {
     }
@@ -41,7 +38,7 @@ class ExpenseReceiptController extends Controller
         $validated = $request->validate([
             'kind' => ['required', Rule::enum(ReceiptKind::class)],
             'files' => ['required', 'array', 'min:1', self::roomForReceipts($trip, $request)],
-            'files.*' => [...BusinessTripController::attachmentRules(), self::keepableFileName()],
+            'files.*' => [...BusinessTripController::attachmentRules(), new KeepableFileName()],
         ], [
             'kind.*' => 'Doklady možno priložiť len k cestovnému, ubytovaniu, vložnému, poisteniu, iným nákladom a k faktúre k vložnému.',
             'files.required' => 'Vyberte súbor s dokladom.',
@@ -113,16 +110,6 @@ class ExpenseReceiptController extends Controller
             $kept = $kind ? $trip->receipts()->where('kind', $kind)->count() : 0;
             if ($kept + count(array_filter((array) $files)) > self::MAX_RECEIPTS_PER_KIND) {
                 $fail('K jednému druhu nákladov možno mať najviac '.self::MAX_RECEIPTS_PER_KIND.' dokladov.');
-            }
-        };
-    }
-
-    /** The original name is kept to name the download; a name longer than its column cannot be kept. */
-    public static function keepableFileName(): Closure
-    {
-        return static function (string $attribute, mixed $file, Closure $fail): void {
-            if ($file instanceof UploadedFile && mb_strlen($file->getClientOriginalName()) > self::MAX_FILE_NAME_LENGTH) {
-                $fail('Názov súboru je príliš dlhý, skráťte ho na najviac '.self::MAX_FILE_NAME_LENGTH.' znakov.');
             }
         };
     }
