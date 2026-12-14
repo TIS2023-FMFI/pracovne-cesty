@@ -22,8 +22,8 @@ class TripPritomnostSyncTest extends DatabaseTestCase
 {
     private const IDENTIFIER = '2026-0042';
 
-    /** Personal number of the person who approves absences in Pritomnost (PritomnostUser::REQUEST_VALIDATOR_ID). */
-    private const ABSENCE_APPROVER_PERSONAL_ID = '822';
+    /** Personal number of the person who approves absences in Pritomnost, as configured on the production server. */
+    private const ABSENCE_APPROVER_PERSONAL_ID = '10700490';
 
     private const APPROVAL_REQUEST_TEMPLATE = 'emails.synced_trip_request_admin';
 
@@ -86,6 +86,31 @@ class TripPritomnostSyncTest extends DatabaseTestCase
             fn (SimpleMail $mail) => $mail->hasTo($approver->email)
                 && $mail->viewTemplate === self::APPROVAL_REQUEST_TEMPLATE
         );
+    }
+
+    public function test_the_absence_approver_is_taken_from_the_configuration(): void
+    {
+        config(['cesty.absence_approver_personal_id' => '4711']);
+        [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
+        $configuredApprover = PritomnostUser::factory()->create(['personal_id' => '4711']);
+        $defaultApprover = PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
+
+        $this->confirm($trip);
+
+        Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($configuredApprover->email));
+        Mail::assertNotSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($defaultApprover->email));
+    }
+
+    public function test_an_empty_setting_keeps_the_production_approver(): void
+    {
+        putenv('CESTY_ABSENCE_APPROVER_PERSONAL_ID=');
+        try {
+            $configured = (require config_path('cesty.php'))['absence_approver_personal_id'];
+        } finally {
+            putenv('CESTY_ABSENCE_APPROVER_PERSONAL_ID');
+        }
+
+        $this->assertSame(self::ABSENCE_APPROVER_PERSONAL_ID, $configured);
     }
 
     public function test_trip_of_somebody_unknown_to_pritomnost_writes_nothing_there(): void

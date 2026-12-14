@@ -13,9 +13,9 @@ class DatabaseSeeder extends Seeder
     {
         // Run in the hierarchical order
         $this->call([
-            // Factory-less
+            // Factory-less. Only reference data: the sample SPP symbols of SppSymbolSeeder need a grantee
+            // (a user) and belong to made-up data, not to a new installation (finding C7).
             CodebookSeeder::class,
-            SppSymbolSeeder::class,
 
             // For development only
 
