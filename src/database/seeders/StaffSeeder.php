@@ -29,7 +29,9 @@ class StaffSeeder extends Seeder
         Staff::create([
             'position' => PositionTitle::DAI_CHAIR,
             'position_name' => 'vedúca KAI',
-            'incumbent_name' => 'doc. RNDr. Tatiana Jajcayová, PhD.'
+            'incumbent_name' => 'doc. RNDr. Tatiana Jajcayová, PhD.',
+            // Approves absences in Pritomnost (1.6.8): the production value
+            'personal_id' => '10700490',
         ]);
 
         Staff::create([

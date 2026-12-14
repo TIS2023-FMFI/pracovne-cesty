@@ -45,6 +45,8 @@ class DocumentSettingsController extends Controller
             $rules['staff.'.$position->value.'.position_name'] = 'required|string|max:100';
             $rules['staff.'.$position->value.'.incumbent_name'] = 'required|string|max:200';
         }
+        // Without a number known to Pritomnost nobody would be asked to approve the absences of confirmed trips.
+        $rules['staff.'.Staff::ABSENCE_APPROVER->value.'.personal_id'] = 'required|string|max:10|exists:dochadzka.users,personal_id';
         foreach (array_keys(DocumentSettings::FIELDS) as $key) {
             $rules['settings.'.$key] = DocumentSettings::rule($key);
         }

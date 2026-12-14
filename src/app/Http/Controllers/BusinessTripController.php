@@ -926,8 +926,8 @@ class BusinessTripController extends Controller
             $viewTemplate = 'emails.synced_trip_request_admin';
             $subjectLine = 'Žiadosť o schválenie neprítomnosti (' . SlovakDate::date($trip->datetime_start) . ')';
 
-            foreach (PritomnostUser::getRequestValidators() as $requestValidator) {
-                $recipient = $requestValidator->email;
+            foreach (PritomnostUser::absenceApprovers() as $approver) {
+                $recipient = $approver->email;
                 $email = new SimpleMail($message, $recipient, $viewTemplate, $subjectLine);
                 Mail::to($recipient)->send($email);
             }
