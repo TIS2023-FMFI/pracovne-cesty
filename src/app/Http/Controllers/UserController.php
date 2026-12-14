@@ -8,8 +8,8 @@ use App\Mail\SimpleMail;
 use App\Models\InvitationLink;
 use App\Models\PritomnostUser;
 use App\Models\User;
-use App\Services\PritomnostGateway;
 use App\Rules\EmailAddress;
+use App\Services\PritomnostGateway;
 use App\Support\InvitationOutcome;
 use Carbon\Carbon;
 use Exception;
@@ -24,7 +24,6 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Str;
-
 
 class UserController extends Controller
 {
@@ -41,9 +40,6 @@ class UserController extends Controller
 
     /**
      * Display the registration form to the holder of a valid invitation link.
-     *
-     * @param Request $request
-     * @return View
      */
     public function create(Request $request): View
     {
@@ -55,8 +51,6 @@ class UserController extends Controller
     /**
      * Process the data submitted from the registration form and create a new user.
      *
-     * @param Request $request
-     * @return RedirectResponse
      * @throws Exception
      */
     public function store(Request $request): RedirectResponse
@@ -93,7 +87,7 @@ class UserController extends Controller
                 'last_name' => 'required|string|max:50',
                 'username' => 'required|string|max:255|unique:users,username|unique:\App\Models\PritomnostUser,username',
                 'password' => 'required|string|min:8|max:255|confirmed',
-                'user_types' => 'required|in:' . $validUserTypes
+                'user_types' => 'required|in:'.$validUserTypes,
             ],
             $customMessages,
             $customAttributes
@@ -110,7 +104,7 @@ class UserController extends Controller
             'last_name' => $request->last_name,
             'email' => $link->email,
             'username' => $request->username,
-            'password' => Hash::make($request->password)
+            'password' => Hash::make($request->password),
         ]);
 
         $user->user_type = UserType::from($request->user_types);
@@ -127,9 +121,6 @@ class UserController extends Controller
 
     /**
      * Find the invitation identified by the token in the request; refuse the request without one.
-     *
-     * @param Request $request
-     * @return InvitationLink
      */
     private function validInvitationFor(Request $request): InvitationLink
     {
@@ -138,24 +129,18 @@ class UserController extends Controller
 
     /**
      * Log the user out of the application.
-     *
-     * @param Request $request
-     * @return RedirectResponse
      */
     public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         return redirect()->route('homepage')->with('message', 'Odhlásenie prebehlo úspešne.');
     }
 
     /**
      * Authenticate the user.
-     *
-     * @param Request $request
-     * @param PritomnostGateway $pritomnost
-     * @return RedirectResponse
      */
     public function authenticate(Request $request, PritomnostGateway $pritomnost): RedirectResponse
     {
@@ -166,10 +151,11 @@ class UserController extends Controller
             return self::refuseLoginUntilLinked($credentials, $needsLinking);
         }
         $user = User::where('username', $credentials['username'])
-                ->where('status', 1)->first();
+            ->where('status', 1)->first();
 
         if ($user && Auth::attempt($credentials)) {
             $request->session()->regenerate();
+
             return redirect()->intended(route('homepage'))->with('message', 'Prihlásenie prebehlo úspešne.');
         }
 
@@ -185,11 +171,12 @@ class UserController extends Controller
     {
         $pritomnostPassword = PritomnostUser::where('username', $credentials['username'])->value('password');
 
-        if (!password_verify($credentials['password'], (string) $pritomnostPassword)) {
+        if (! password_verify($credentials['password'], (string) $pritomnostPassword)) {
             return back()->with('message', self::LOGIN_FAILED);
         }
 
         Log::warning($needsLinking->getMessage());
+
         return back()->with('warning', self::ACCOUNT_NEEDS_LINKING);
     }
 
@@ -197,11 +184,12 @@ class UserController extends Controller
      *    http://localhost:8097/some/link/to/click -> https://kempelen.dai.fmph.uniba.sk/cesty/some/link/to/click
      *
      * @param a URL to be translated
+     *
      * @Return a translated URL
      */
     private function htmlReverseProxy($url)
     {
-        return str_replace("http://localhost:8097", "https://kempelen.dai.fmph.uniba.sk/cesty", $url);
+        return str_replace('http://localhost:8097', 'https://kempelen.dai.fmph.uniba.sk/cesty', $url);
     }
 
     /**
@@ -209,13 +197,11 @@ class UserController extends Controller
      * An address that already has an account is not invited (the secretariat is told whether to activate it);
      * an earlier invitation of the same address is renewed with a new link instead of inserted again.
      *
-     * @param Request $request
-     * @return RedirectResponse
      * @throws Exception
      */
     public function invite(Request $request): RedirectResponse
     {
-        $outcome = new InvitationOutcome();
+        $outcome = new InvitationOutcome;
         foreach (self::distinctAddresses((string) $request->input('email')) as $email) {
             $this->inviteAddress($email, $outcome);
         }
@@ -243,6 +229,7 @@ class UserController extends Controller
     {
         if (Validator::make(['email' => $email], ['email' => EmailAddress::rules()])->fails()) {
             $outcome->malformed($email);
+
             return;
         }
 
@@ -253,6 +240,7 @@ class UserController extends Controller
             } else {
                 $outcome->hasDeactivatedAccount($email);
             }
+
             return;
         }
 
@@ -275,7 +263,7 @@ class UserController extends Controller
     private function sendInvitation(InvitationLink $link): void
     {
         $url = $this->htmlReverseProxy(route('user.register', ['token' => $link->token]));
-        $messageText = "Pre registráciu kliknite na tento odkaz: " . $url;
+        $messageText = 'Pre registráciu kliknite na tento odkaz: '.$url;
 
         Mail::to($link->email)->send(
             new SimpleMail($messageText, $link->email, 'emails.registration_externist', 'Pracovné cesty - registrácia')
@@ -284,16 +272,13 @@ class UserController extends Controller
 
     /**
      * Process password reset request and send reset link
-     *
-     * @param Request $request
-     * @return RedirectResponse
      */
     public function forgotPassword(Request $request): RedirectResponse
     {
         $request->validate(['email' => EmailAddress::rules()]);
 
         $user = User::where('email', $request->input('email'))->first();
-        if ($user && !$user->user_type->isExternal()) {
+        if ($user && ! $user->user_type->isExternal()) {
             return redirect()->route('homepage')
                 ->with('warning', 'Vaše heslo nemôže byť zmenené v Pracovných cestách kvôli vášmu existujúcemu účtu v Prítomnosti.');
         }
@@ -309,9 +294,6 @@ class UserController extends Controller
 
     /**
      * Reset password for the given user
-     *
-     * @param Request $request
-     * @return RedirectResponse
      */
     public function resetPassword(Request $request): RedirectResponse
     {
@@ -325,7 +307,7 @@ class UserController extends Controller
             $request->only('email', 'password', 'password_confirmation', 'token'),
             static function (User $user, string $password) {
                 $user->forceFill([
-                    'password' => Hash::make($password)
+                    'password' => Hash::make($password),
                 ])->setRememberToken(Str::random(60));
 
                 $user->save();
@@ -343,34 +325,36 @@ class UserController extends Controller
     {
         $userId = $request['user'];
         $user = $userId ? User::find($userId) : null;
-        if($user == null){
-            $message = "Vybraný používteľ neexistuje.";
-        }else{
-            if(User::activateUserWithId($userId)){
-                $message = "Účet bol aktivovaný.";
-            }else{
-                $message = "Účet sa nepodarilo aktivovať.";
+        if ($user == null) {
+            $message = 'Vybraný používteľ neexistuje.';
+        } else {
+            if (User::activateUserWithId($userId)) {
+                $message = 'Účet bol aktivovaný.';
+            } else {
+                $message = 'Účet sa nepodarilo aktivovať.';
             }
         }
-        return redirect()->route('homepage',['inactive'=>$request['inactive'], 'sort'=>$request['sort']])->with('message',$message);
+
+        return redirect()->route('homepage', ['inactive' => $request['inactive'], 'sort' => $request['sort']])->with('message', $message);
     }
 
     public function deactivateUser(Request $request): RedirectResponse
-        {
-            $currentUserId = Auth::user()->id;
-            $userId = $request['user'];
-            $user = $userId ? User::find($userId) : null;
-            if($user == null){
-                $message = "Vybraný používteľ neexistuje.";
-            }else if($userId == $currentUserId){
-                $message = "Nemôžete deaktivovať svoj vlastný účet.";
-            }else{
-                if(User::deactivateUserWithId($userId)){
-                    $message = "Účet bol deaktivovaný.";
-                }else{
-                    $message = "Účet sa nepodarilo deaktivovať.";
-                }
+    {
+        $currentUserId = Auth::user()->id;
+        $userId = $request['user'];
+        $user = $userId ? User::find($userId) : null;
+        if ($user == null) {
+            $message = 'Vybraný používteľ neexistuje.';
+        } elseif ($userId == $currentUserId) {
+            $message = 'Nemôžete deaktivovať svoj vlastný účet.';
+        } else {
+            if (User::deactivateUserWithId($userId)) {
+                $message = 'Účet bol deaktivovaný.';
+            } else {
+                $message = 'Účet sa nepodarilo deaktivovať.';
             }
-            return redirect()->route('homepage',['inactive'=>$request['inactive'], 'sort'=>$request['sort']])->with('message',$message);
         }
+
+        return redirect()->route('homepage', ['inactive' => $request['inactive'], 'sort' => $request['sort']])->with('message', $message);
+    }
 }

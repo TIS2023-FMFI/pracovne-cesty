@@ -265,7 +265,7 @@ class ExpenseReceiptsTest extends DatabaseTestCase
     /** @return list<string> sorted names of the entries */
     private function zipEntries(TestResponse $response): array
     {
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         $zip->open($response->baseResponse->getFile()->getPathname());
         $names = [];
         for ($i = 0; $i < $zip->numFiles; $i++) {
