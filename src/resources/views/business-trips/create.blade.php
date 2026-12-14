@@ -61,7 +61,10 @@
                         <x-simple-input name="last_name" label="Priezvisko" :value="$user->last_name"/>
                     </div>
                     <div class="col-md col-12">
-                        <x-simple-input name="academic_degrees" label="Tituly" :value="$user->academic_degrees ?? ''"/>
+                        <x-simple-input name="academic_degrees" label="Tituly pred menom" :value="$user->academic_degrees ?? ''"/>
+                    </div>
+                    <div class="col-md col-12">
+                        <x-simple-input name="academic_degrees_after" label="Tituly za menom" :value="$user->academic_degrees_after ?? ''"/>
                     </div>
                 </div>
 

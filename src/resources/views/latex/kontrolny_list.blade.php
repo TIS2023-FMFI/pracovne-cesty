@@ -67,7 +67,7 @@ na vykonanie základnej finančnej kontroly v zmysle § 7 zákona č. 357/2015 Z
 		\textbf{Zdroj/finančné krytie:} \sppSymbol
 	\end{tabular} \\ \hline
 
-	\textbf{Predpokladaná cena vrátane DPH v Eur:} \amount \\ \hline
+	\textbf{Predpokladaná cena vrátane @latex($vatRate) \% DPH v Eur:} \amount \\ \hline
 
 	\begin{tabular}[c]{@{}p{\linewidth}@{}}
 		\textbf{Dodávateľ tovaru, prác a služieb (názov/meno, adresa, IČO, bankové spojenie), ak je známy:}

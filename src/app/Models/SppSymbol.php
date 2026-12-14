@@ -16,7 +16,7 @@ class SppSymbol extends Model
     ];
 
     protected $fillable = [
-        'spp_symbol',  'functional_region', 'financial_centre',
+        'spp_symbol',  'functional_region', 'financial_centre', 'source',
         'account', 'grantee', 'status', 'agency', 'acronym'
     ];
 
@@ -43,6 +43,12 @@ class SppSymbol extends Model
     public function granteeUser()
     {
         return $this->belongsTo(User::class, 'grantee');
+    }
+
+    /** Most symbols are financed from the faculty's usual source; only the others record their own. */
+    public function fundingSource(string $usualSource): string
+    {
+        return filled($this->source) ? $this->source : $usualSource;
     }
 
 }

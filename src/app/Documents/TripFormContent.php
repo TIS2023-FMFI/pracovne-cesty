@@ -83,7 +83,7 @@ final class TripFormContent
         $user = $this->trip->user;
 
         return [
-            'Meno' => trim(($user->academic_degrees ?? '').' '.$user->first_name.' '.$user->last_name),
+            'Meno' => $user->nameWithDegrees(),
             'Osobné číslo' => $user->personal_id,
             'Pracovisko' => $user->department,
             'Adresa' => $user->address,

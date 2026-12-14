@@ -113,6 +113,12 @@ $isEditMode = isset($editing_spp);
                                         value="{{ $isEditMode ? $editing_spp->acronym : old('acronym') }}"></x-simple-input>
                     </div>
                 </div>
+                <div class="form-row">
+                    <div class="col-md-6 col-12">
+                        <x-simple-input name="source" label="Zdroj financovania (prázdne = {{ $default_funding_source }}):"
+                                        value="{{ $isEditMode ? $editing_spp->source : old('source') }}"></x-simple-input>
+                    </div>
+                </div>
 
                 {{-- Submit Button --}}
                 <div class="d-flex justify-content-end">

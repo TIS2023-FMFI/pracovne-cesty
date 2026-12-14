@@ -46,7 +46,7 @@ class DocumentSettingsController extends Controller
             $rules['staff.'.$position->value.'.incumbent_name'] = 'required|string|max:200';
         }
         foreach (array_keys(DocumentSettings::FIELDS) as $key) {
-            $rules['settings.'.$key] = 'required|string|max:255';
+            $rules['settings.'.$key] = DocumentSettings::rule($key);
         }
 
         return $rules;

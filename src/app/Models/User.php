@@ -32,7 +32,7 @@ class User extends Authenticatable
 
     // Mass assignable attributes
     protected $fillable = [
-        'first_name', 'last_name', 'academic_degrees',
+        'first_name', 'last_name', 'academic_degrees', 'academic_degrees_after',
         'personal_id', 'department', 'address',
         'email', 'username', 'password', 'status',
         'iban', 'spp_user_type', 'personal_id_dochadzka'
@@ -81,6 +81,20 @@ class User extends Authenticatable
         return $this->first_name . ' ' . $this->last_name;
     }
 
+    /** The name as documents print it: "prof. RNDr. Roman Ďurikovič, PhD." */
+    public function nameWithDegrees(): string
+    {
+        $name = trim(($this->academic_degrees ?? '') . ' ' . $this->fullName());
+
+        return filled($this->academic_degrees_after) ? $name . ', ' . $this->academic_degrees_after : $name;
+    }
+
+    /** All titles in one line, for documents that print them apart from the name: "prof. RNDr., PhD." */
+    public function degrees(): string
+    {
+        return collect([$this->academic_degrees, $this->academic_degrees_after])->filter()->join(', ');
+    }
+
     public static function getSortedByLastName() : Collection {
         return self::orderBy('last_name', 'asc')->get();
     }
@@ -115,10 +129,6 @@ class User extends Authenticatable
         if($user == null){
             return '';
         }
-        $degrees = '';
-        if($user->academic_degrees !== null){
-            $degrees = $user->academic_degrees;
-        }
-        return $degrees . ' ' . $user->first_name . ' ' . $user->last_name;
+        return $user->nameWithDegrees();
     }
 }

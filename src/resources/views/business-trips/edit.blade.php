@@ -128,8 +128,12 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                         <x-simple-input name="last_name" label="Priezvisko" :value="$trip->user->last_name"/>
                     </div>
                     <div class="col-md col-12">
-                        <x-simple-input name="academic_degrees" label="Tituly"
+                        <x-simple-input name="academic_degrees" label="Tituly pred menom"
                                         :value="$trip->user->academic_degrees ?? ''"/>
+                    </div>
+                    <div class="col-md col-12">
+                        <x-simple-input name="academic_degrees_after" label="Tituly za menom"
+                                        :value="$trip->user->academic_degrees_after ?? ''"/>
                     </div>
                 </div>
 
