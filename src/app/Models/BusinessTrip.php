@@ -9,7 +9,6 @@ use App\ValueObjects\MealDeductions;
 use Carbon\CarbonInterface;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,6 +17,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BusinessTrip extends Model
 {
+    /** Disk of the attachment typed in with the trip (invitation, event page). */
+    public const ATTACHMENTS_DISK = 'uploads';
+
     use HasFactory;
 
     protected $casts = [
@@ -33,7 +35,7 @@ class BusinessTrip extends Model
 
         'meals_reimbursement' => 'boolean',
         'without_reimbursement' => 'boolean',
-        'is_template' => 'boolean'
+        'is_template' => 'boolean',
     ];
 
     protected $fillable = [
@@ -44,7 +46,7 @@ class BusinessTrip extends Model
         'amount_eur_3', 'travelling_expense_id', 'accommodation_expense_id',
         'participation_expense_id', 'insurance_expense_id', 'other_expense_id', 'allowance_expense_id',
         'advance_expense_id', 'not_reimbursed_meals', 'meals_reimbursement', 'expense_estimation',
-        'cancellation_reason', 'note', 'conclusion', 'is_template', 'without_reimbursement'
+        'cancellation_reason', 'note', 'conclusion', 'is_template', 'without_reimbursement',
     ];
 
     /** The report is due this many days after the trip ends, as the Compensation Agreement states (O42). */
@@ -105,8 +107,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the user associated with the business trip
-     *
-     * @return BelongsTo
      */
     public function user(): BelongsTo
     {
@@ -115,8 +115,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the destination country of the business trip
-     *
-     * @return BelongsTo
      */
     public function country(): BelongsTo
     {
@@ -125,8 +123,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the means of transport used for the business trip
-     *
-     * @return BelongsTo
      */
     public function transport(): BelongsTo
     {
@@ -135,8 +131,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the purpose of the business trip
-     *
-     * @return BelongsTo
      */
     public function tripPurpose(): BelongsTo
     {
@@ -145,8 +139,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the conference fee associated with the business trip
-     *
-     * @return BelongsTo
      */
     public function conferenceFee(): BelongsTo
     {
@@ -155,8 +147,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the reimbursement record associated with the business trip
-     *
-     * @return BelongsTo
      */
     public function reimbursement(): BelongsTo
     {
@@ -165,8 +155,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the SPP symbol associated with the business trip
-     *
-     * @return BelongsTo
      */
     public function sppSymbol(): BelongsTo
     {
@@ -175,8 +163,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the travelling expense of the business trip
-     *
-     * @return BelongsTo
      */
     public function travellingExpense(): BelongsTo
     {
@@ -185,8 +171,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the accommodation expense of the business trip
-     *
-     * @return BelongsTo
      */
     public function accommodationExpense(): BelongsTo
     {
@@ -195,8 +179,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the participation fee expense of the business trip
-     *
-     * @return BelongsTo
      */
     public function participationExpense(): BelongsTo
     {
@@ -205,8 +187,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the insurance expense of the business trip
-     *
-     * @return BelongsTo
      */
     public function insuranceExpense(): BelongsTo
     {
@@ -215,8 +195,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the other expense of the business trip
-     *
-     * @return BelongsTo
      */
     public function otherExpense(): BelongsTo
     {
@@ -225,8 +203,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the allowance expense of the business trip
-     *
-     * @return BelongsTo
      */
     public function allowanceExpense(): BelongsTo
     {
@@ -235,8 +211,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the advance payment expense of the business trip
-     *
-     * @return BelongsTo
      */
     public function advanceExpense(): BelongsTo
     {
@@ -245,8 +219,6 @@ class BusinessTrip extends Model
 
     /**
      * Get the contributions associated with the business trip
-     *
-     * @return BelongsToMany
      */
     public function contributions(): BelongsToMany
     {
@@ -254,14 +226,10 @@ class BusinessTrip extends Model
             ->withPivot(['detail', 'created_at', 'updated_at']);
     }
 
-
     // Accessors
 
     /**
      * Get all business trip records
-     *
-     * @param array|string $columns
-     * @return Builder
      */
     public static function getAll(array|string $columns = ['*']): Builder
     {
@@ -270,10 +238,6 @@ class BusinessTrip extends Model
 
     /**
      * Get all business trips in the specified state
-     *
-     * @param TripState $state
-     * @param array|string $columns
-     * @return Builder
      */
     protected static function getByState(TripState $state, array|string $columns = ['*']): Builder
     {
@@ -297,9 +261,6 @@ class BusinessTrip extends Model
 
     /**
      * Get all the unconfirmed business trips from the database
-     *
-     * @param array|string $columns
-     * @return Builder
      */
     public static function unconfirmed(array|string $columns = ['*']): Builder
     {
@@ -309,9 +270,6 @@ class BusinessTrip extends Model
     /**
      * Get all the unaccounted (i.e. completed but not closed) business trips
      * from the database
-     *
-     * @param array|string $columns
-     * @return Builder
      */
     public static function unaccounted(array|string $columns = ['*']): Builder
     {
@@ -321,9 +279,6 @@ class BusinessTrip extends Model
     /**
      * Get the confirmed business trips that ended on the given calendar day
      * and still wait for the traveller's report
-     *
-     * @param CarbonInterface $day
-     * @return Builder
      */
     public static function awaitingReportEndedOn(CarbonInterface $day): Builder
     {
@@ -333,10 +288,6 @@ class BusinessTrip extends Model
 
     /**
      * Get all business trips of the specified type
-     *
-     * @param TripType $type
-     * @param array|string $columns
-     * @return Builder
      */
     protected static function getByType(TripType $type, array|string $columns = ['*']): Builder
     {
@@ -346,9 +297,6 @@ class BusinessTrip extends Model
 
     /**
      * Get domestic business trips
-     *
-     * @param array|string $columns
-     * @return Builder
      */
     public static function domestic(array|string $columns = ['*']): Builder
     {
@@ -357,9 +305,6 @@ class BusinessTrip extends Model
 
     /**
      * Get foreign business trips
-     *
-     * @param array|string $columns
-     * @return Builder
      */
     public static function foreign(array|string $columns = ['*']): Builder
     {
@@ -370,9 +315,7 @@ class BusinessTrip extends Model
      * Check if a given sofia_id already exists in the database.
      * Allow for duplicates of the value '0000'.
      *
-     * @param $sofiaId
-     * @param $tripId
-     * @return boolean
+     * @return bool
      */
     public static function isDuplicateSofiaId($sofiaId, $tripId = null)
     {
@@ -389,27 +332,24 @@ class BusinessTrip extends Model
             ->exists();
     }
 
-     /**
+    /**
      * Checks if there is another trip in database with same user id, place, start date and end date
      * that is not cancelled
      *
-     * @param int $user_id
-     * @param string $place
-     * @param string $datetime_start
-     * @param string $datetime_end
-     * @return boolean
+     * @return bool
      */
-     public static function isDuplicate(int $user_id, string $place, string $datetime_start, string $datetime_end)
-     {
-         $duplicates = self::select()
-         ->where('user_id', $user_id)
-         ->where('place', $place)
-         ->whereDate('datetime_start', $datetime_start)
-         ->whereDate('datetime_end', $datetime_end)
-         ->where('state', '!=', TripState::CANCELLATION_REQUEST)
-         ->where('state', '!=', TripState::CANCELLED)->get();
-          return count($duplicates) > 0;
-     }
+    public static function isDuplicate(int $user_id, string $place, string $datetime_start, string $datetime_end)
+    {
+        $duplicates = self::select()
+            ->where('user_id', $user_id)
+            ->where('place', $place)
+            ->whereDate('datetime_start', $datetime_start)
+            ->whereDate('datetime_end', $datetime_end)
+            ->where('state', '!=', TripState::CANCELLATION_REQUEST)
+            ->where('state', '!=', TripState::CANCELLED)->get();
+
+        return count($duplicates) > 0;
+    }
 
     public function hasAttachment(): bool
     {

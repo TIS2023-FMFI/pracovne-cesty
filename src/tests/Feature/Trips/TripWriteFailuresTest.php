@@ -8,9 +8,11 @@ use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
 use Tests\DatabaseTestCase;
@@ -110,6 +112,20 @@ class TripWriteFailuresTest extends DatabaseTestCase
             ->assertSessionHas('message', 'Pracovná cesta nebola kvôli chybe vytvorená. Zopakujte to neskôr, prosím.');
         $this->assertSame(0, BusinessTrip::count());
         Mail::assertNothingSent();
+    }
+
+    public function test_a_failed_new_trip_leaves_no_attachment_on_the_disk(): void
+    {
+        Storage::fake('uploads');
+        $traveller = User::factory()->employee()->create();
+        $this->failWritesTo(DB::getDefaultConnection(), 'countries');
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
+            'upload_name' => UploadedFile::fake()->create('pozvanka.pdf', 20, 'application/pdf'),
+        ]));
+
+        $this->assertSame(0, BusinessTrip::count());
+        $this->assertSame([], Storage::disk('uploads')->allFiles());
     }
 
     public function test_a_failed_write_of_a_report_keeps_the_trip_as_it_was_and_says_so(): void

@@ -60,7 +60,7 @@ class ConfirmTripRequest extends FormRequest
     /** The typed Pritomnost number, null when the traveller is not in Pritomnost. */
     public function attendanceNumber(): ?string
     {
-        return $this->validated()[self::ATTENDANCE_NUMBER];
+        return $this->validated(self::ATTENDANCE_NUMBER);
     }
 
     private function trip(): BusinessTrip

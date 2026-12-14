@@ -24,7 +24,7 @@ class CancelTripRequest extends FormRequest
     }
 
     /** The reason the cancelled trip keeps: the sent one, or the one it has when none was sent. */
-    public function reasonFor(BusinessTrip $trip): mixed
+    public function reasonFor(BusinessTrip $trip): ?string
     {
         return $this->has(self::REASON) ? $this->input(self::REASON) : $trip->cancellation_reason;
     }

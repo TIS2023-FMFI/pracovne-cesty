@@ -38,8 +38,6 @@ use Throwable;
  */
 class TripWorkflow
 {
-    private const UPLOADS_DISK = 'uploads';
-
     /** Columns of a trip that Pritomnost shows: when one changes, the absences move. */
     private const COLUMNS_SHOWN_IN_PRITOMNOST = ['datetime_start', 'datetime_end', 'type'];
 
@@ -56,14 +54,15 @@ class TripWorkflow
     public function create(User $traveller, TripSubmission $submission, User $sender): BusinessTrip
     {
         $feeInvoices = [];
+        $storedAttachment = null;
 
         try {
-            $trip = DB::transaction(function () use ($traveller, $submission, $sender, &$feeInvoices) {
+            $trip = DB::transaction(function () use ($traveller, $submission, $sender, &$feeInvoices, &$storedAttachment) {
                 if ($submission->ibanForProfile !== null) {
                     User::updateIbanOfUserWithId($traveller->id, $submission->ibanForProfile);
                 }
 
-                $trip = BusinessTrip::create($submission->tripData + ['user_id' => $traveller->id]);
+                $trip = BusinessTrip::create(['user_id' => $traveller->id] + $submission->tripData);
                 $this->saveCompanions($trip, $submission->companionIds);
                 if ($submission->reimbursement !== null) {
                     $this->saveReimbursement($trip, $submission->reimbursement);
@@ -76,7 +75,7 @@ class TripWorkflow
                     $this->saveContributions($trip, $submission->contributions);
                 }
                 if ($submission->attachment !== null) {
-                    $this->storeAttachment($trip, $submission->attachment);
+                    $storedAttachment = $this->storeAttachment($trip, $submission->attachment);
                 }
 
                 $traveller->update($submission->travellerData);
@@ -86,6 +85,9 @@ class TripWorkflow
             });
         } catch (Throwable $e) {
             $this->receipts->discardFiles($feeInvoices);
+            if ($storedAttachment !== null) {
+                Storage::disk(BusinessTrip::ATTACHMENTS_DISK)->delete($storedAttachment);
+            }
             Log::error('Creating a business trip failed', ['exception' => $e, 'user_id' => $traveller->id]);
 
             throw new TripNotSaved($e);
@@ -193,7 +195,7 @@ class TripWorkflow
     }
 
     /** The secretariat cancels the trip; its absences are removed from Pritomnost. */
-    public function cancel(BusinessTrip $trip, mixed $reason): AbsenceSync
+    public function cancel(BusinessTrip $trip, ?string $reason): AbsenceSync
     {
         if (! $trip->state->canBecome(TripState::CANCELLED)) {
             throw TripStateNotAllowed::forCancellation();
@@ -255,17 +257,17 @@ class TripWorkflow
     public function replaceAttachment(BusinessTrip $trip, UploadedFile $file): void
     {
         $previous = $trip->upload_name;
-        $stored = Storage::disk(self::UPLOADS_DISK)->putFile('', $file);
+        $stored = Storage::disk(BusinessTrip::ATTACHMENTS_DISK)->putFile('', $file);
 
         try {
             DB::transaction(fn () => $trip->update(['upload_name' => $stored, 'upload_original_name' => $file->getClientOriginalName()]));
         } catch (Exception $e) {
-            Storage::disk(self::UPLOADS_DISK)->delete($stored);
+            Storage::disk(BusinessTrip::ATTACHMENTS_DISK)->delete($stored);
             throw $e;
         }
 
         if ($previous) {
-            Storage::disk(self::UPLOADS_DISK)->delete($previous);
+            Storage::disk(BusinessTrip::ATTACHMENTS_DISK)->delete($previous);
         }
     }
 
@@ -406,10 +408,13 @@ class TripWorkflow
         ]);
     }
 
-    private function storeAttachment(BusinessTrip $trip, UploadedFile $file): void
+    /** @return string the name the file is stored under */
+    private function storeAttachment(BusinessTrip $trip, UploadedFile $file): string
     {
-        $stored = Storage::disk(self::UPLOADS_DISK)->putFile('', $file);
+        $stored = Storage::disk(BusinessTrip::ATTACHMENTS_DISK)->putFile('', $file);
         $trip->update(['upload_name' => $stored, 'upload_original_name' => $file->getClientOriginalName()]);
+
+        return $stored;
     }
 
     /** @param list<int>|null $companionIds null leaves the companions as they are */

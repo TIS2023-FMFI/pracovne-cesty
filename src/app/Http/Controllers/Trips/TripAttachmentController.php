@@ -15,13 +15,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class TripAttachmentController extends Controller
 {
-    private const UPLOADS_DISK = 'uploads';
-
     public function __construct(private readonly TripWorkflow $workflow) {}
 
     public function show(BusinessTrip $trip): StreamedResponse
     {
-        $disk = Storage::disk(self::UPLOADS_DISK);
+        $disk = Storage::disk(BusinessTrip::ATTACHMENTS_DISK);
         if (! $trip->upload_name || $disk->missing($trip->upload_name)) {
             abort(404, 'File not found');
         }
