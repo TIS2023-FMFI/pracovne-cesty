@@ -20,8 +20,6 @@ use Tests\Support\DocxText;
  */
 class ControlSheetDocumentTest extends DatabaseTestCase
 {
-    private const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-
     private BusinessTrip $trip;
 
     protected function setUp(): void
@@ -54,7 +52,9 @@ class ControlSheetDocumentTest extends DatabaseTestCase
     {
         $response = $this->export();
 
-        $response->assertHeader('content-type', self::DOCX);
+        // Sent as plain bytes: the main Apache in front of Cesty re-encodes every response whose type mentions xml
+        // (mod_xml2enc), which broke the Office files on production; the .docx file name still opens them.
+        $response->assertHeader('content-type', 'application/octet-stream');
         $this->assertStringContainsString('_kontrolny_list.docx', $response->headers->get('content-disposition'));
     }
 
