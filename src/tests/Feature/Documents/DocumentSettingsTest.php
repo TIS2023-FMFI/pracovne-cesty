@@ -43,6 +43,16 @@ class DocumentSettingsTest extends DatabaseTestCase
             ->assertSee('1/2023');
     }
 
+    public function test_each_functionary_says_which_role_it_is_and_where_it_is_printed(): void
+    {
+        $response = $this->actingAs($this->secretariat)->get(route('document-settings.edit'))->assertOk();
+
+        foreach (PositionTitle::cases() as $position) {
+            $response->assertSee($position->role())->assertSee($position->printedOn());
+        }
+        $response->assertSee('Vedúci katedry')->assertSee('Rozpočtár');
+    }
+
     public function test_the_secretariat_sees_who_approves_absences(): void
     {
         $this->actingAs($this->secretariat)->get(route('document-settings.edit'))
