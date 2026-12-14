@@ -41,8 +41,8 @@ Route::get('/home', static function (Request $request) {
 })
     ->name('homepage');
 
-//Instruction
-Route::get('/instructions', static function(){
+// Instruction
+Route::get('/instructions', static function () {
     return view('instructions');
 })
     ->name('instructions');
@@ -144,7 +144,6 @@ Route::controller(BusinessTripController::class)
             });
     });
 
-
 // User management
 Route::controller(UserController::class)
     ->prefix('user')
@@ -158,14 +157,14 @@ Route::controller(UserController::class)
                     ->middleware('role:admin')
                     ->name('invite');
 
-                //Activate an inactive user
-                //Intended for the activate submit button
-                Route::post('/activateUser',  'activateUser')
+                // Activate an inactive user
+                // Intended for the activate submit button
+                Route::post('/activateUser', 'activateUser')
                     ->middleware('role:admin')
                     ->name('activate');
 
-                //Deactivate an active user
-                //Intended for the deactivate submit button
+                // Deactivate an active user
+                // Intended for the deactivate submit button
                 Route::post('/deactivateUser', 'deactivateUser')
                     ->middleware('role:admin')
                     ->name('deactivate');
@@ -215,7 +214,6 @@ Route::controller(UserController::class)
                     ->name('update');
             });
     });
-
 
 // SPP management
 // Functionaries and organisation details on the documents (release 1.6)

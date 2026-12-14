@@ -14,19 +14,18 @@ use App\Enums\PositionTitle;
 use App\Enums\TripState;
 use App\Enums\TripType;
 use App\Models\BusinessTrip;
+use App\Models\Staff;
+use App\Models\User;
 use App\Support\DocumentSettings;
 use App\Support\PrintableText;
 use App\Support\SlovakDate;
 use App\Support\TripListPeriod;
 use App\ValueObjects\MealDeductions;
-use App\Models\Staff;
-use App\Models\User;
 use Closure;
 use Exception;
-use Throwable;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -34,6 +33,7 @@ use Illuminate\Support\Facades\Validator;
 use Ismaelw\LaraTeX\LaraTeX;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class BusinessTripController extends Controller
 {
@@ -41,8 +41,11 @@ class BusinessTripController extends Controller
     public const LIST_QUERY_SESSION_KEY = 'trips.list_query';
 
     private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
+
     private const FILE_NAME_SEPARATORS = ['/', '\\'];
+
     private const FILE_NAME_REPLACEMENT = '-';
+
     private const PREPAID_MARK = ' (PR)';
 
     public const YEAR_PARAMETER = 'year';
@@ -52,14 +55,15 @@ class BusinessTripController extends Controller
 
     /**
      * Returning view with details from all trips
+     *
      * @throws Exception
      */
     public static function index(Request $request)
     {
         $user = Auth::user();
 
-        if (!$user) {
-            throw new Exception();
+        if (! $user) {
+            throw new Exception;
         }
 
         session([self::LIST_QUERY_SESSION_KEY => (string) $request->getQueryString()]);
@@ -84,7 +88,7 @@ class BusinessTripController extends Controller
             $trips = BusinessTrip::query();
 
             // If the filter parameters are correct
-            if (!$validator->fails()) {
+            if (! $validator->fails()) {
                 $selectedUser = User::find($selectedUser);
 
                 // Only a single parameter can be used
@@ -95,7 +99,7 @@ class BusinessTripController extends Controller
                         'unaccounted' => BusinessTrip::unaccounted(),
                         default => BusinessTrip::query(),
                     };
-                } else if ($selectedUser) {
+                } elseif ($selectedUser) {
                     $trips = $selectedUser->businessTrips();
                 }
             }
@@ -157,7 +161,7 @@ class BusinessTripController extends Controller
         $selectedUser = null;
         if ($request->has('user') && Auth::user()->hasRole('admin')) {
             $selectedUser = User::find($request->query('user'));
-            if (!$selectedUser) {
+            if (! $selectedUser) {
                 return redirect()->route('homepage')->withErrors('Účet sa nenašiel.');
             }
         }
@@ -170,6 +174,7 @@ class BusinessTripController extends Controller
 
     /**
      * Returning the view with the trip editing form
+     *
      * @throws Exception
      */
     public static function edit(BusinessTrip $trip)
@@ -199,11 +204,13 @@ class BusinessTripController extends Controller
      * verifies the trip's existence and the PDF template, prepares data based on
      * the document type, and creates the PDF, which is returned as a binary file.
      *
-     * @param int $tripId The ID of the business trip.
-     * @param int $documentType ID of the document type to be exported.
+     * @param  int  $tripId  The ID of the business trip.
+     * @param  int  $documentType  ID of the document type to be exported.
      * @return JsonResponse|BinaryFileResponse Returns a JsonResponse in case of
-     *         errors or a BinaryFileResponse with the generated PDF.
+     *                                         errors or a BinaryFileResponse with the generated PDF.
+     *
      * @throws Exception If there is an error during PDF creation or manipulation.
+     *
      * @example
      * $response = $object->exportPdf(123, 0);
      */
@@ -212,7 +219,7 @@ class BusinessTripController extends Controller
         $trip = BusinessTrip::find($tripId);
         $tripUserType = $trip->user->user_type;
         $tripState = $trip->state;
-        if (!$trip) {
+        if (! $trip) {
             return response()->json(['error' => 'Business trip not found'], 404);
         }
 
@@ -234,31 +241,32 @@ class BusinessTripController extends Controller
                     return response()->json(['error' => 'Document not applicable for domestic trips.'], 403);
                 }
                 $tripDurationFormatted = $trip->datetime_start->format('d.m.Y')
-                    . ' -- '
-                    . $trip->datetime_end->format('d.m.Y');
+                    .' -- '
+                    .$trip->datetime_end->format('d.m.Y');
 
                 $name = $trip->user->nameWithDegrees();
 
                 $data = [
                     'orderNumber' => $trip->sofia_id,
                     'tripDuration' => $tripDurationFormatted,
-                    'address' => $trip->place . ', ' . $trip->country->name,
+                    'address' => $trip->place.', '.$trip->country->name,
                     'name' => $name,
                 ];
                 break;
 
             case DocumentType::COMPENSATION_AGREEMENT:
-                if (!$tripUserType->isExternal()) {
+                if (! $tripUserType->isExternal()) {
                     return response()->json(['error' => 'Unauthorized document type for user.'], 403);
                 }
                 $contributions = $trip->contributions;
                 $dean = Staff::where('position', PositionTitle::DEAN)->first();
                 $secretary = Staff::where('position', PositionTitle::SECRETARY)->first();
 
-        $grantee_id = $trip->sppSymbol?->grantee;
-                $grantee_name = "";
-        if ($grantee_id !== null && $grantee_id != $userIdWithoutGrantee) // this user is the grantee of SPP symbols whose field is left empty to be filled in manually
-            $grantee_name = User::getFullNameOfUserWithID($grantee_id);
+                $grantee_id = $trip->sppSymbol?->grantee;
+                $grantee_name = '';
+                if ($grantee_id !== null && $grantee_id != $userIdWithoutGrantee) { // this user is the grantee of SPP symbols whose field is left empty to be filled in manually
+                    $grantee_name = User::getFullNameOfUserWithID($grantee_id);
+                }
 
                 $data = [
                     'firstName' => $trip->user->first_name,
@@ -269,27 +277,27 @@ class BusinessTripController extends Controller
                     'contributionB' => $contributions->contains('id', 2) ? '\checkmark\ ' : '',
                     'contributionC' => $contributions->contains('id', 3) ? '\checkmark\ ' : '',
                     'department' => $trip->user->department,
-                    'place' => $trip->country->name . ', ' . $trip->place,
+                    'place' => $trip->country->name.', '.$trip->place,
                     'datetimeStart' => $trip->datetime_start->format('d.m.Y'),
                     'datetimeEnd' => $trip->datetime_end->format('d.m.Y'),
                     'transportation' => $trip->transport->name,
                     'tripPurpose' => $trip
-                            ->tripPurpose
-                            ->name . (isset($trip->purpose_details) ? ' -- ' . $trip->purpose_details : ''),
-                    'fund' => "",
-                    'functionalRegion' => $trip->sppSymbol->functional_region ?? "",
-                    'financialCentre' => $trip->sppSymbol->financial_centre ?? "",
-                    'sppSymbol' => $trip->sppSymbol->spp_symbol ?? "",
+                        ->tripPurpose
+                        ->name.(isset($trip->purpose_details) ? ' -- '.$trip->purpose_details : ''),
+                    'fund' => '',
+                    'functionalRegion' => $trip->sppSymbol->functional_region ?? '',
+                    'financialCentre' => $trip->sppSymbol->financial_centre ?? '',
+                    'sppSymbol' => $trip->sppSymbol->spp_symbol ?? '',
                     'account' => $settings->value($trip->type === TripType::DOMESTIC ? 'account_domestic' : 'account_foreign'),
                     'grantee' => $grantee_name,
                     'iban' => $trip->iban,
-                    'incumbentNameA' => $dean->incumbent_name ?? "",
-                    'incumbentNameB' => $secretary->incumbent_name ?? "",
-                    'positionNameA' => $dean->position_name ?? "",
-                    'positionNameB' => $secretary->position_name ?? "",
-                    'contributionAText' => $contributions->where('id', 1)->first()?->pivot->detail ?? "",
-                    'contributionBText' => $contributions->where('id', 2)->first()?->pivot->detail ?? "",
-                    'contributionCText' => $contributions->where('id', 3)->first()?->pivot->detail ?? "",
+                    'incumbentNameA' => $dean->incumbent_name ?? '',
+                    'incumbentNameB' => $secretary->incumbent_name ?? '',
+                    'positionNameA' => $dean->position_name ?? '',
+                    'positionNameB' => $secretary->position_name ?? '',
+                    'contributionAText' => $contributions->where('id', 1)->first()?->pivot->detail ?? '',
+                    'contributionBText' => $contributions->where('id', 2)->first()?->pivot->detail ?? '',
+                    'contributionCText' => $contributions->where('id', 3)->first()?->pivot->detail ?? '',
                 ];
                 break;
 
@@ -312,12 +320,13 @@ class BusinessTripController extends Controller
                 if ($trip->conference_fee_id === null) {
                     return response()->json(['error' => 'Conference fee not requested.'], 403);
                 }
+
                 // An Excel workbook from the secretariat's template (1.6.3), no longer a TeX one
                 return self::filledDocument($trip, $templateName, SpreadsheetTemplate::named($templateName),
                     fn () => PaymentOrderContent::of($trip, $settings)->values());
 
             case DocumentType::DOMESTIC_REPORT:
-                if (!in_array($tripState, [TripState::COMPLETED, TripState::CLOSED], true)) {
+                if (! in_array($tripState, [TripState::COMPLETED, TripState::CLOSED], true)) {
                     return response()->json(['error' => 'Report not available for current trip state.'], 403);
                 }
                 if ($trip->type !== TripType::DOMESTIC) {
@@ -333,7 +342,7 @@ class BusinessTripController extends Controller
                     : 'Nenárokujem si';
 
                 $participationExpense = self::prepaidFeeAmount($trip)
-                    ?? ($trip->participationExpense->amount_eur ?? "Nenárokujem si");
+                    ?? ($trip->participationExpense->amount_eur ?? 'Nenárokujem si');
 
                 $data = [
                     'sofiaID' => $trip->sofia_id,
@@ -355,10 +364,10 @@ class BusinessTripController extends Controller
                     'transportation' => $trip->transport->name,
 
                     // Cestovne
-                    'travellingExpense' => $trip->travellingExpense->amount_eur ?? "Nenárokujem si",
+                    'travellingExpense' => $trip->travellingExpense->amount_eur ?? 'Nenárokujem si',
 
                     // Ubytovanie
-                    'accommodationExpense' => $trip->accommodationExpense->amount_eur ?? "Nenárokujem si",
+                    'accommodationExpense' => $trip->accommodationExpense->amount_eur ?? 'Nenárokujem si',
 
                     // Stravne
                     'mealsReimbursement' => $mealsReimbursementText,
@@ -367,14 +376,14 @@ class BusinessTripController extends Controller
                     'participationExpense' => $participationExpense,
 
                     // Ine vydavky
-                    'otherExpenses' => $trip->otherExpense->amount_eur ?? "Nenárokujem si",
+                    'otherExpenses' => $trip->otherExpense->amount_eur ?? 'Nenárokujem si',
 
                     'conclusion' => $trip->conclusion,
                     'iban' => $trip->iban,
                     'address' => $trip->user->address,
 
                     'withoutReimbursement' => $trip->without_reimbursement,
-                    'mealsReimbursementBool' => $trip->meals_reimbursement && !$trip->without_reimbursement,
+                    'mealsReimbursementBool' => $trip->meals_reimbursement && ! $trip->without_reimbursement,
                     'mealsStart' => $trip->datetime_start,
                     'days' => self::getTripDurationInDays($trip),
                     'mealDeductions' => self::mealDeductionsToPrint($trip),
@@ -382,7 +391,7 @@ class BusinessTripController extends Controller
                 break;
 
             case DocumentType::FOREIGN_REPORT:
-                if (!in_array($tripState, [TripState::COMPLETED, TripState::CLOSED], true)) {
+                if (! in_array($tripState, [TripState::COMPLETED, TripState::CLOSED], true)) {
                     return response()->json(['error' => 'Report not available for current trip state.'], 403);
                 }
                 if ($trip->type !== TripType::FOREIGN) {
@@ -397,15 +406,15 @@ class BusinessTripController extends Controller
                     : 'Nenárokujem si';
 
                 $participationExpense = self::prepaidFeeAmount($trip)
-                    ?? ($trip->participationExpense->amount_eur ?? "Nenárokujem si");
+                    ?? ($trip->participationExpense->amount_eur ?? 'Nenárokujem si');
 
                 $participationExpenseForeign = self::prepaidFeeAmount($trip)
-                    ?? ($trip->participationExpense->amount_foreign ?? "Nenárokujem si");
+                    ?? ($trip->participationExpense->amount_foreign ?? 'Nenárokujem si');
 
                 $data = [
                     'sofiaID' => $trip->sofia_id,
 
-                    'name' => $trip->user->first_name . ' ' . $trip->user->last_name,
+                    'name' => $trip->user->first_name.' '.$trip->user->last_name,
                     'department' => $trip->user->department,
 
                     'datetimeStart' => $trip->datetime_start->format('d.m.Y H.i'),
@@ -423,12 +432,12 @@ class BusinessTripController extends Controller
                     'transportation' => $trip->transport->name,
 
                     // Cestovne
-                    'travellingExpenseForeign' => $trip->travellingExpense->amount_foreign ?? "Nenárokujem si",
-                    'travellingExpense' => $trip->travellingExpense->amount_eur ?? "Nenárokujem si",
+                    'travellingExpenseForeign' => $trip->travellingExpense->amount_foreign ?? 'Nenárokujem si',
+                    'travellingExpense' => $trip->travellingExpense->amount_eur ?? 'Nenárokujem si',
 
                     // Ubytovanie
-                    'accommodationExpenseForeign' => $trip->accommodationExpense->amount_foreign ?? "Nenárokujem si",
-                    'accommodationExpense' => $trip->accommodationExpense->amount_eur ?? "Nenárokujem si",
+                    'accommodationExpenseForeign' => $trip->accommodationExpense->amount_foreign ?? 'Nenárokujem si',
+                    'accommodationExpense' => $trip->accommodationExpense->amount_eur ?? 'Nenárokujem si',
 
                     // Stravne
                     'mealsReimbursementForeign' => $mealsReimbursementText,
@@ -439,27 +448,27 @@ class BusinessTripController extends Controller
                     'participationExpense' => $participationExpense,
 
                     // Poistenie
-                    'insuranceExpenseForeign' => $trip->insuranceExpense->amount_foreign ?? "Nenárokujem si",
-                    'insuranceExpense' => $trip->insuranceExpense->amount_eur ?? "Nenárokujem si",
+                    'insuranceExpenseForeign' => $trip->insuranceExpense->amount_foreign ?? 'Nenárokujem si',
+                    'insuranceExpense' => $trip->insuranceExpense->amount_eur ?? 'Nenárokujem si',
 
                     // Ine vydavky
-                    'otherExpensesForeign' => $trip->otherExpense->amount_foreign ?? "Nenárokujem si",
-                    'otherExpenses' => $trip->otherExpense->amount_eur ?? "Nenárokujem si",
+                    'otherExpensesForeign' => $trip->otherExpense->amount_foreign ?? 'Nenárokujem si',
+                    'otherExpenses' => $trip->otherExpense->amount_eur ?? 'Nenárokujem si',
 
                     // Allowance (vreckove) is expected not to be reimbursed
-		            'allowanceForeign' => "Nenárokujem si",
-		            'allowance' => "Nenárokujem si",
+                    'allowanceForeign' => 'Nenárokujem si',
+                    'allowance' => 'Nenárokujem si',
 
                     // Zaloha
-                    'advanceExpenseForeign' => $trip->advanceExpense->amount_foreign ?? "Nenárokujem si",
-                    'advanceExpense' => $trip->advanceExpense->amount_eur ?? "Nenárokujem si",
+                    'advanceExpenseForeign' => $trip->advanceExpense->amount_foreign ?? 'Nenárokujem si',
+                    'advanceExpense' => $trip->advanceExpense->amount_eur ?? 'Nenárokujem si',
 
                     'invitationCaseCharges' => $trip->expense_estimation,
                     'conclusion' => $trip->conclusion,
                     'iban' => $trip->iban,
 
                     'withoutReimbursement' => $trip->without_reimbursement,
-                    'mealsReimbursementBool' => $trip->meals_reimbursement && !$trip->without_reimbursement,
+                    'mealsReimbursementBool' => $trip->meals_reimbursement && ! $trip->without_reimbursement,
                     'mealsStart' => $trip->datetime_start,
                     'days' => self::getTripDurationInDays($trip),
                     'mealDeductions' => self::mealDeductionsToPrint($trip),
@@ -480,7 +489,7 @@ class BusinessTripController extends Controller
         }
 
         try {
-            Log::info("Creating PDF object with template view path: " . $templatePath);
+            Log::info('Creating PDF object with template view path: '.$templatePath);
 
             return (new LaraTeX($templatePath))
                 ->with(PrintableText::cleanAll($data + $settings->forTemplates()))
@@ -488,6 +497,7 @@ class BusinessTripController extends Controller
 
         } catch (Exception $e) {
             Log::error('Printing a document failed', ['exception' => $e, 'trip_id' => $trip->id]);
+
             return response()->json(['error' => self::PRINTING_FAILED_MESSAGE], 500);
         }
     }
@@ -500,7 +510,7 @@ class BusinessTripController extends Controller
     {
         $amount = $trip->conferenceFee->amount ?? null;
 
-        return $amount === null ? null : $amount . self::PREPAID_MARK;
+        return $amount === null ? null : $amount.self::PREPAID_MARK;
     }
 
     /** @param Closure(): array<string, string> $values mark => text, gathered inside the error handling */
@@ -510,6 +520,7 @@ class BusinessTripController extends Controller
             $path = $template->filledWith($values());
         } catch (Throwable $e) {
             Log::error('Printing a document failed', ['exception' => $e, 'trip_id' => $trip->id]);
+
             return response()->json(['error' => self::PRINTING_FAILED_MESSAGE], 500);
         }
 
@@ -529,8 +540,6 @@ class BusinessTripController extends Controller
     }
 
     /**
-     * @param BusinessTrip $trip
-     * @return int
      * @throws Exception
      */
     private static function getTripDurationInDays(BusinessTrip $trip): int
@@ -553,5 +562,4 @@ class BusinessTripController extends Controller
     {
         return in_array($trip->not_reimbursed_meals, [null, ''], true) ? null : $trip->mealDeductions();
     }
-
 }
