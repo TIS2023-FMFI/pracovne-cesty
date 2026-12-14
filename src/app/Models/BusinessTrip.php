@@ -29,6 +29,7 @@ class BusinessTrip extends Model
         'datetime_border_crossing_end' => 'datetime',
 
         'meals_reimbursement' => 'boolean',
+        'without_reimbursement' => 'boolean',
         'is_template' => 'boolean'
     ];
 
@@ -40,7 +41,7 @@ class BusinessTrip extends Model
         'amount_eur_3', 'travelling_expense_id', 'accommodation_expense_id',
         'participation_expense_id', 'insurance_expense_id', 'other_expense_id', 'allowance_expense_id',
         'advance_expense_id', 'not_reimbursed_meals', 'meals_reimbursement', 'expense_estimation',
-        'cancellation_reason', 'note', 'conclusion', 'is_template'
+        'cancellation_reason', 'note', 'conclusion', 'is_template', 'without_reimbursement'
     ];
 
     /**

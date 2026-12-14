@@ -22,6 +22,8 @@
 
 \newcommand{\placeholder}[1]{< #1 >}
 
+@php $withoutReimbursementText = 'Bez náhrady'; @endphp
+
 \newcommand{\sofiaID}{@latex($sofiaID)}
 \newcommand{\name}{@latex($name)}
 \newcommand{\department}{@latex($department)}
@@ -39,11 +41,11 @@
 \newcommand{\sppSymbol}{@latex($sppSymbol)}
 \newcommand{\transportation}{@latex($transportation)}
 
-\newcommand{\travellingExpense}{@latex($travellingExpense)}
-\newcommand{\accommodationExpense}{@latex($accommodationExpense)}
-\newcommand{\mealsReimbursement}{@latex($mealsReimbursement)}
-\newcommand{\participationExpense}{@latex($participationExpense)}
-\newcommand{\otherExpenses}{@latex($otherExpenses)}
+\newcommand{\travellingExpense}{@latex($withoutReimbursement ? $withoutReimbursementText : $travellingExpense)}
+\newcommand{\accommodationExpense}{@latex($withoutReimbursement ? $withoutReimbursementText : $accommodationExpense)}
+\newcommand{\mealsReimbursement}{@latex($withoutReimbursement ? $withoutReimbursementText : $mealsReimbursement)}
+\newcommand{\participationExpense}{@latex($withoutReimbursement ? $withoutReimbursementText : $participationExpense)}
+\newcommand{\otherExpenses}{@latex($withoutReimbursement ? $withoutReimbursementText : $otherExpenses)}
 
 \newcommand{\conclusion}{@latex($conclusion)}
 \newcommand{\iban}{@latex($iban)}

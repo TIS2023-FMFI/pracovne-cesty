@@ -22,6 +22,8 @@
 
 \newcommand{\placeholder}[1]{< #1 >}
 
+@php $withoutReimbursementText = 'Bez náhrady'; @endphp
+
 \newcommand{\sofiaID}{@latex($sofiaID)}
 \newcommand{\name}{@latex($name)}
 \newcommand{\department}{@latex($department)}
@@ -40,29 +42,29 @@
 \newcommand{\sppSymbol}{@latex($sppSymbol)}
 \newcommand{\transportation}{@latex($transportation)}
 
-\newcommand{\travellingExpenseForeign}{@latex($travellingExpenseForeign)}
-\newcommand{\travellingExpense}{@latex($travellingExpense)}
+\newcommand{\travellingExpenseForeign}{@latex($withoutReimbursement ? $withoutReimbursementText : $travellingExpenseForeign)}
+\newcommand{\travellingExpense}{@latex($withoutReimbursement ? $withoutReimbursementText : $travellingExpense)}
 
-\newcommand{\accommodationExpenseForeign}{@latex($accommodationExpenseForeign)}
-\newcommand{\accommodationExpense}{@latex($accommodationExpense)}
+\newcommand{\accommodationExpenseForeign}{@latex($withoutReimbursement ? $withoutReimbursementText : $accommodationExpenseForeign)}
+\newcommand{\accommodationExpense}{@latex($withoutReimbursement ? $withoutReimbursementText : $accommodationExpense)}
 
-\newcommand{\mealsReimbursementForeign}{@latex($mealsReimbursementForeign)}
-\newcommand{\mealsReimbursement}{@latex($mealsReimbursement)}
+\newcommand{\mealsReimbursementForeign}{@latex($withoutReimbursement ? $withoutReimbursementText : $mealsReimbursementForeign)}
+\newcommand{\mealsReimbursement}{@latex($withoutReimbursement ? $withoutReimbursementText : $mealsReimbursement)}
 
-\newcommand{\participationExpenseForeign}{@latex($participationExpenseForeign)}
-\newcommand{\participationExpense}{@latex($participationExpense)}
+\newcommand{\participationExpenseForeign}{@latex($withoutReimbursement ? $withoutReimbursementText : $participationExpenseForeign)}
+\newcommand{\participationExpense}{@latex($withoutReimbursement ? $withoutReimbursementText : $participationExpense)}
 
-\newcommand{\insuranceExpenseForeign}{@latex($insuranceExpenseForeign)}
-\newcommand{\insuranceExpense}{@latex($insuranceExpense)}
+\newcommand{\insuranceExpenseForeign}{@latex($withoutReimbursement ? $withoutReimbursementText : $insuranceExpenseForeign)}
+\newcommand{\insuranceExpense}{@latex($withoutReimbursement ? $withoutReimbursementText : $insuranceExpense)}
 
-\newcommand{\otherExpensesForeign}{@latex($otherExpensesForeign)}
-\newcommand{\otherExpenses}{@latex($otherExpenses)}
+\newcommand{\otherExpensesForeign}{@latex($withoutReimbursement ? $withoutReimbursementText : $otherExpensesForeign)}
+\newcommand{\otherExpenses}{@latex($withoutReimbursement ? $withoutReimbursementText : $otherExpenses)}
 
-\newcommand{\allowanceForeign}{@latex($allowanceForeign)}
-\newcommand{\allowance}{@latex($allowance)}
+\newcommand{\allowanceForeign}{@latex($withoutReimbursement ? $withoutReimbursementText : $allowanceForeign)}
+\newcommand{\allowance}{@latex($withoutReimbursement ? $withoutReimbursementText : $allowance)}
 
-\newcommand{\advanceExpenseForeign}{@latex($advanceExpenseForeign)}
-\newcommand{\advanceExpense}{@latex($advanceExpense)}
+\newcommand{\advanceExpenseForeign}{@latex($withoutReimbursement ? $withoutReimbursementText : $advanceExpenseForeign)}
+\newcommand{\advanceExpense}{@latex($withoutReimbursement ? $withoutReimbursementText : $advanceExpense)}
 
 \newcommand{\invitationCaseCharges}{@latex($invitationCaseCharges)}
 \newcommand{\conclusion}{@latex($conclusion)}

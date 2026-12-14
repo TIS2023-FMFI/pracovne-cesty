@@ -88,7 +88,8 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             </div>
         </div>
 
-        <form method="POST" action="{{ route('trip.update', ['trip' => $trip->id]) }}" enctype="multipart/form-data">
+        <form method="POST" action="{{ route('trip.update', ['trip' => $trip->id]) }}" enctype="multipart/form-data"
+              x-data="{ withoutReimbursement: {{ old('without_reimbursement', $trip->without_reimbursement) ? 'true' : 'false' }} }">
             @csrf
             @method('PUT')
             <input type="hidden" name="trip_form" value="1">
@@ -143,7 +144,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                         <x-simple-input name="department" label="Pracovisko" :value="$trip->user->department"/>
                     </div>
                 </div>
-                <div class="form-row">
+                <div class="form-row" x-show="!withoutReimbursement">
                     <div class="col-md-6 col-12">
                         <x-simple-input name="iban" label="Číslo účtu" :value="$trip->iban ?? ''"/>
                     </div>
@@ -334,17 +335,25 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                     dátum.
                 </x-slot:description>
 
-                <div class="form-row align-items-center">
-                    <div class="col-md col-12">
-                        <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1 (vyberte prázdny, ak sa doplní ručne):" :values="$spp_symbols"
-                                          :selected="$old_spp_symbol_id"/>
+                <div class="form-row">
+                    <div class="col-12 mb-2">
+                        <x-checkbox name="without_reimbursement" value="1" label="Cesta bez náhrady (nič sa nepreplatí, ŠPP prvok netreba)"
+                                    control="withoutReimbursement" :checked="$trip->without_reimbursement"/>
                     </div>
-                    <div class="col-md col-12">
+                </div>
+                <div class="form-row align-items-center">
+                    <div class="col-md col-12" x-show="!withoutReimbursement">
+                        <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1:" :values="$spp_symbols"
+                                          :selected="$old_spp_symbol_id"/>
+                        <small class="form-text text-muted">Chýba vám ŠPP prvok? Napíšte sekretariátu.</small>
+                    </div>
+                    <div class="col-md col-12" x-show="!withoutReimbursement">
                         <x-checkbox name="reimbursement" label="Refundovať" control="reimbursementShow"
                                     :checked="$isReimbursed"></x-checkbox>
                     </div>
                 </div>
 
+                <div x-show="!withoutReimbursement">
                 <x-hideable-section control="reimbursementShow">
                     <div class="form-row">
                         <div class="col-md col-12">
@@ -358,6 +367,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                         </div>
                     </div>
                 </x-hideable-section>
+                </div>
             </x-content-section>
 
             @php
@@ -371,6 +381,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             <x-content-section
                 title="Úhrada konferenčného poplatku"
+                x-show="!withoutReimbursement"
                 x-data="{conferenceFeeShow: {{ $wantsConferenceFee ? 'true' : 'false' }} }"
                 :disabled="(!$isAdmin && $tripState != TripState::NEW) || $tripState == TripState::CANCELLED">
 
@@ -436,6 +447,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             $doesNotWantMeals = $hasOldInput ? old('no_meals_reimbursed') !== null : !$mealsReimbursement;
             @endphp
 
+            @unless($trip->without_reimbursement)
             <x-content-section
                 title="Náklady"
                 x-data="{mealsTableHide: {{ $doesNotWantMeals ? 'true' : 'false'}} }"
@@ -641,6 +653,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                     </div>
                 </x-content-section>
             </x-content-section>
+            @endunless
 
             <x-content-section
                 title="Správa"
@@ -802,7 +815,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 <x-document-export-icon :id="$trip->id" :docType="DocumentType::COMPENSATION_AGREEMENT"/>
                 @endif
 
-                @if($wantsConferenceFee)
+                @if($wantsConferenceFee && !$trip->without_reimbursement)
                 <x-document-export-icon :id="$trip->id" :docType="DocumentType::PAYMENT_ORDER"/>
                 <x-document-export-icon :id="$trip->id" :docType="DocumentType::CONTROL_SHEET"/>
                 @endif
