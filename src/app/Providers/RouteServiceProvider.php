@@ -30,10 +30,6 @@ class RouteServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
-        });
-
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(self::LOGIN_ATTEMPTS_PER_MINUTE)
                 ->by(self::usernameIn($request).'|'.$request->ip())
@@ -45,10 +41,6 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         $this->routes(function () {
-            Route::middleware('api')
-                ->prefix('api')
-                ->group(base_path('routes/api.php'));
-
             Route::middleware('web')
                 ->group(base_path('routes/web.php'));
         });

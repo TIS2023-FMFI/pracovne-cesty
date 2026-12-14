@@ -391,14 +391,22 @@ class TripLifecycleTest extends DatabaseTestCase
     // The refusal comes from the role middleware of the route group (there is no 'auth' middleware); confirm, cancel
     // and close have no policy and rely on that group alone, so this must fail if the group is ever loosened.
     // Since QA 13. 12. the refused guest is sent to log in instead of getting a bare 403.
+    // A form sent after the login expired is told so (2D.1: since Laravel 13 a browser's same-origin form passes
+    // the CSRF check, so it no longer ends on the "page expired" page) and comes back to the form after logging in.
     #[DataProvider('actionsOnATrip')]
     public function test_guest_cannot_touch_a_trip(string $method, string $routeName): void
     {
         $trip = BusinessTrip::factory()->create();
+        $formPage = route('trip.edit', $trip);
 
-        $response = $this->{$method}(route($routeName, ['trip' => $trip, 'fileType' => 0]));
+        $response = $this->from($formPage)->{$method}(route($routeName, ['trip' => $trip, 'fileType' => 0]));
 
-        $response->assertRedirect(route('homepage'))->assertSessionHas('warning', Handler::LOG_IN_FIRST);
+        $sentForm = $method !== 'get';
+        $response->assertRedirect(route('homepage'))
+            ->assertSessionHas('warning', $sentForm ? Handler::LOGIN_EXPIRED_FORM_KEPT : Handler::LOG_IN_FIRST);
+        if ($sentForm) {
+            $response->assertSessionHas('url.intended', $formPage);
+        }
         $this->assertGuest();
     }
 

@@ -12,6 +12,9 @@ class Handler extends ExceptionHandler
 {
     public const LOG_IN_FIRST = 'Na zobrazenie tejto stránky sa najprv prihláste.';
 
+    public const LOGIN_EXPIRED_FORM_KEPT = 'Platnosť prihlásenia vypršala a formulár sa neodoslal. Prihláste sa znova; '
+        .'rozpísané údaje Vám formulár ponúkne obnoviť, prílohu treba vybrať znova.';
+
     /**
      * The list of the inputs that are never flashed to the session on validation exceptions.
      *
@@ -33,9 +36,12 @@ class Handler extends ExceptionHandler
         });
 
         // A link from an e-mail reaches a logged-out traveller: log in first, then go on to the page (QA 13. 12.)
+        // A form sent after the login expired: say so and come back to the form, where the draft is offered (2D.1)
         $this->renderable(static function (UnauthorizedException $e, Request $request) {
-            if (Auth::guest() && !$request->expectsJson()) {
-                return redirect()->guest(route('homepage'))->with('warning', self::LOG_IN_FIRST);
+            if (Auth::guest() && ! $request->expectsJson()) {
+                $warning = $request->isMethod('GET') ? self::LOG_IN_FIRST : self::LOGIN_EXPIRED_FORM_KEPT;
+
+                return redirect()->guest(route('homepage'))->with('warning', $warning);
             }
 
             return null;

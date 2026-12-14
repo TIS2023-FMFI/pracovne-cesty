@@ -3,6 +3,7 @@
 namespace Tests\Unit\ValueObjects;
 
 use App\ValueObjects\Iban;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class IbanTest extends TestCase
@@ -35,7 +36,7 @@ class IbanTest extends TestCase
         ];
     }
 
-    /** @dataProvider validIbans */
+    #[DataProvider('validIbans')]
     public function test_a_correct_iban_has_valid_check_digits(string $typed): void
     {
         $this->assertTrue(Iban::of($typed)->hasValidCheckDigits());
@@ -55,7 +56,7 @@ class IbanTest extends TestCase
         ];
     }
 
-    /** @dataProvider mistypedIbans */
+    #[DataProvider('mistypedIbans')]
     public function test_a_mistyped_iban_is_recognised(string $typed): void
     {
         $this->assertFalse(Iban::of($typed)->hasValidCheckDigits());
