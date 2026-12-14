@@ -25,6 +25,13 @@ use App\Rules\KeepableFileName;
 use App\Rules\LastsAtMostAYear;
 use App\Services\ExpenseReceiptStore;
 use App\Services\PritomnostGateway;
+use App\Http\Requests\Trips\AddTripNoteRequest;
+use App\Http\Requests\Trips\CancelTripRequest;
+use App\Http\Requests\Trips\ConfirmTripRequest;
+use App\Http\Requests\Trips\ReplaceTripAttachmentRequest;
+use App\Http\Requests\Trips\RequestTripCancellationRequest;
+use App\Http\Requests\Trips\StoreTripRequest;
+use App\Http\Requests\Trips\UpdateTripRequest;
 use App\Rules\ValidIban;
 use App\Support\DocumentSettings;
 use App\Support\FormDraft;
@@ -72,41 +79,11 @@ use App\Mail\MailMessageTexts;
 
 class BusinessTripController extends Controller
 {
-    /** Second submit button of the secretariat's edit form: save and file the traveller's report. */
-    private const FILE_REPORT = 'file_report';
-
-    /** The result of validating an optional part of the form that was not requested: [is requested, its data]. */
-    private const NOTHING_REQUESTED = [false, []];
-
     /** Session key under which the query string of the last shown trip list is remembered. */
     public const LIST_QUERY_SESSION_KEY = 'trips.list_query';
 
     /** The trip is "bez náhrady": no SPP symbol, nothing to reimburse. */
     private const WITHOUT_REIMBURSEMENT = 'without_reimbursement';
-
-    /** Sent by the form when it offers the list of companions (see validateCompanions). */
-    public const COMPANIONS_LISTED = 'companions_listed';
-
-    public const LINK_OR_DOCUMENT_MESSAGE = 'Vyplňte odkaz na udalosť alebo nahrajte dokument (napr. pozvánku).';
-
-    /** Fields the new-trip form enters as a separate date and time (#208). */
-    private const DATE_TIME_FIELDS = ['datetime_start', 'datetime_end'];
-
-    /** How far back and ahead a NEW trip may start; a start outside is taken for a mistyped year. */
-    private const NEW_TRIP_START_YEARS_BACK = 1;
-
-    private const NEW_TRIP_START_YEARS_AHEAD = 2;
-
-    private const MISTYPED_START_YEAR = 'Skontrolujte rok začiatku cesty.';
-
-    /** Checkbox names of the meals in the report form, per Meal case; the day index follows (b0, l0, d0, b1, ...). */
-    private const MEAL_CHECKBOX_PREFIXES = ['b', 'l', 'd'];
-
-    /** Largest attachment accepted, in kilobytes (Laravel's `max` unit). */
-    public const ATTACHMENT_MAX_KILOBYTES = 10240;
-
-    /** Extensions of attachments: invitations, posters, programmes and e-mails. */
-    public const ATTACHMENT_EXTENSIONS = AllowedAttachment::EXTENSIONS;
 
     private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
     private const FILE_NAME_SEPARATORS = ['/', '\\'];
@@ -236,17 +213,6 @@ class BusinessTripController extends Controller
         ]);
     }
 
-    /** Validation rules of the `upload_name` attachment; a failed upload fails the `file` rule. */
-    public static function attachmentRules(): array
-    {
-        return [
-            'nullable',
-            'file',
-            'max:'.self::ATTACHMENT_MAX_KILOBYTES,
-            new AllowedAttachment(),
-        ];
-    }
-
     /**
      * Parsing data from the $request in form
      * Also managing uploaded files from the form
@@ -255,63 +221,32 @@ class BusinessTripController extends Controller
      *
      * @throws Exception
      */
-    public static function store(Request $request): RedirectResponse
+    public static function store(StoreTripRequest $request): RedirectResponse
     {
-        self::combineDateAndTimeFields($request);
-
-        // Get the authenticated user's ID
-        $authUser = Auth::user();
-        $request->validate(['target_user' => 'nullable|integer']);
-        $targetUserId = $request->input('target_user');
-        $targetUser = $targetUserId ? User::find($targetUserId) : $authUser;
+        $targetUser = $request->traveller();
 
         if (!$targetUser) {
             Log::error("User not found for ID: " . $request->input('target_user'));
             return redirect()->back()->withErrors("Účet sa nenašiel.");
         }
 
-        Gate::authorize('createFor', [BusinessTrip::class, $targetUser]);
+        $validatedUserData = $request->travellerData();
+        $validatedTripData = $request->tripData();
+        $companionIds = $request->companionIds();
 
-        // Validate all necessary data
-        self::validateNewTripStart($request);
-        $validatedUserData = self::validateUserData($request);
-        $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request)
-            + self::validateInstitution($request, null);
-        $validatedTripData = array_merge($validatedTripData,
-            $request->validate([
-                // O20: what the trip is for must be documented by a link to the event or a document
-                'event_url' => 'nullable|required_without:upload_name|url|max:200',
-                'upload_name' => [...self::attachmentRules(), new KeepableFileName()],
-            ], [
-                'event_url.required_without' => self::LINK_OR_DOCUMENT_MESSAGE,
-            ]));
-        unset($validatedTripData['upload_name']);
-        $companionIds = self::validateCompanions($request, $targetUser);
+        $validatedReimbursementData = $request->reimbursement();
+        $isReimbursement = $validatedReimbursementData !== null;
+        $validatedConferenceFeeData = $request->conferenceFee();
+        $isConferenceFee = $validatedConferenceFeeData !== null;
 
-        $withoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
-        [$isReimbursement, $validatedReimbursementData] = $withoutReimbursement ? self::NOTHING_REQUESTED : self::validateReimbursementData($request);
-        [$isConferenceFee, $validatedConferenceFeeData] = $withoutReimbursement ? self::NOTHING_REQUESTED : self::validateConferenceFeeData($request);
-
-        $areContributions = false;
-        if ($targetUser->user_type->isExternal()) {
-            $validatedTripContributionsData = self::validateTripContributionsData($request);
-            $areContributions = true;
-        }
+        $validatedTripContributionsData = $request->contributionsOfExternalTraveller();
+        $areContributions = $validatedTripContributionsData !== null;
 
         // Add the authenticated user's ID to the validated data
         $validatedTripData['user_id'] = $targetUser->id;
 
-        //check for duplicity
-        $date_start = date('Y-m-d', strtotime($validatedTripData['datetime_start']));
-        $date_end = date('Y-m-d', strtotime($validatedTripData['datetime_end']));
-        if(BusinessTrip::isDuplicate($validatedTripData['user_id'], $validatedTripData['place'], $date_start, $date_end))
-        {
-
-            return redirect()->back()->withInput()->withErrors(["duplicate" => "Cesta s rovnakými údajmi už v systéme existuje a preto táto cesta nebola uložená."]);
-        }
-
         // Invoices only come with a requested fee; the hidden fee section still sends its file input
-        $feeInvoiceFiles = $isConferenceFee ? self::validateFeeInvoices($request) : [];
+        $feeInvoiceFiles = $request->feeInvoices();
         $feeInvoices = [];
 
         // Start DB transaction before writing
@@ -319,8 +254,8 @@ class BusinessTripController extends Controller
 
         try {
             // Logic to store iban
-            if (isset($request->storeIban) && !$withoutReimbursement) {
-                User::updateIbanOfUserWithId($targetUser->id, $request->iban);
+            if ($request->ibanForProfile() !== null) {
+                User::updateIbanOfUserWithId($targetUser->id, $request->ibanForProfile());
             }
 
             // Logic to store the trip based on the validated data
@@ -340,8 +275,8 @@ class BusinessTripController extends Controller
             }
 
             // Handle file uploads
-            if ($request->hasFile('upload_name')) {
-                $file = $request->file('upload_name');
+            $file = $request->attachment();
+            if ($file !== null) {
 
                 // Store the file in the storage/app/trips directory
                 $upload_name = Storage::disk('uploads')->putFile('', $file);
@@ -409,21 +344,6 @@ class BusinessTripController extends Controller
     }
 
     /**
-     * The new-trip form sends date and time separately and joins them in the browser (#208); when the browser
-     * did not (no JavaScript), join them here so the rest of the request looks the same.
-     */
-    private static function combineDateAndTimeFields(Request $request): void
-    {
-        foreach (self::DATE_TIME_FIELDS as $field) {
-            $date = $request->input($field.'_date');
-            $time = $request->input($field.'_time');
-            if (! $request->filled($field) && is_string($date) && is_string($time) && $date !== '' && $time !== '') {
-                $request->merge([$field => $date.'T'.$time]);
-            }
-        }
-    }
-
-    /**
      * Get the attachment from a business trip.
      */
     public static function getAttachment(BusinessTrip $trip): StreamedResponse
@@ -475,7 +395,7 @@ class BusinessTripController extends Controller
      * @throws ValidationException
      * @throws Exception
      */
-    public static function update(Request $request, BusinessTrip $trip): RedirectResponse
+    public static function update(UpdateTripRequest $request, BusinessTrip $trip): RedirectResponse
     {
         // Check if the authenticated user is an admin
         $user = Auth::user();
@@ -495,47 +415,23 @@ class BusinessTripController extends Controller
 
         // Admin updating the trip
         if ($isAdmin) {
-            $validatedUserData = self::validateUserData($request);
+            $validatedUserData = $request->travellerData();
+            $validatedTripData = $request->correctedTripData();
+            $companionIds = $request->companionIds();
+            $validatedTripContributionsData = $request->contributions();
+            $withoutReimbursement = $request->withoutReimbursement();
+            $validatedReimbursementData = $request->reimbursement();
+            $isReimbursement = $validatedReimbursementData !== null;
+            $validatedConferenceFeeData = $request->conferenceFee();
+            $isConferenceFee = $validatedConferenceFeeData !== null;
 
-            $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request)
-                + self::validateInstitution($request, $trip) + self::validatePersonalNumber($request, $trip);
-            $companionIds = self::validateCompanions($request, $trip->user);
-            $validatedTripContributionsData = self::validateTripContributionsData($request);
-            $withoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
-            [$isReimbursement, $validatedReimbursementData] = $withoutReimbursement ? self::NOTHING_REQUESTED : self::validateReimbursementData($request);
-            [$isConferenceFee, $validatedConferenceFeeData] = $withoutReimbursement ? self::NOTHING_REQUESTED : self::validateConferenceFeeData($request);
-
-            $filesReport = $request->boolean(self::FILE_REPORT);
+            $filesReport = $request->filesReport();
             if ($filesReport && $tripState !== TripState::CONFIRMED) {
                 throw ValidationException::withMessages(['state' => 'Správu možno podať len pri potvrdenej ceste.']);
             }
 
-            if ($tripState->hasTravellerReturned()) {
-                // The secretariat may switch the mode in this very save, so the submitted choice decides
-                if (!$withoutReimbursement) {
-                    $validatedExpensesData = self::validateExpensesData($trip, $request);
-
-                    $days = self::getTripDurationInDays($trip);
-                    $validatedMealsData = self::validateMealsData($days, $request);
-                    $validatedTripData['not_reimbursed_meals'] = $validatedMealsData;
-                }
-
-                // Before the report is filed the secretariat may correct the trip without one (#215)
-                if ($filesReport || $tripState !== TripState::CONFIRMED) {
-                    $request->validate(['conclusion' => 'required|string|max:5000']);
-                }
-            }
-
-            // Only the secretariat assigns the identifier, so it is read here and not with the common trip data
-            $sofiaId = self::identifierRequestedFor($trip, $request);
-            if ($sofiaId !== $trip->sofia_id) {
-                if (BusinessTrip::isDuplicateSofiaId($sofiaId, $trip->id)) {
-                    return redirect()
-                        ->back()
-                        ->withErrors(["sofia_id" => "Tento identifikátor je už v systéme použitý."])
-                        ->withInput();
-                }
-                $validatedTripData['sofia_id'] = $sofiaId;
+            if ($request->claimsExpenses()) {
+                $validatedExpensesData = $request->expenses();
             }
 
             // Start DB transaction before writing
@@ -605,28 +501,19 @@ class BusinessTripController extends Controller
             // Validate based on trip state
             switch ($tripState) {
                 case TripState::NEW:
-                    $validatedUserData = self::validateUserData($request);
-                    $validatedTripData = self::validateUpdatableTripData($request) + self::validateFixedTripData($request)
-                        + self::validateInstitution($request, $trip);
-                    $validatedTripData = array_merge($validatedTripData, self::validateEventLink($request, $trip));
-                    $companionIds = self::validateCompanions($request, $trip->user);
+                    $validatedUserData = $request->travellerData();
+                    $validatedTripData = $request->editedTripData();
+                    $companionIds = $request->companionIds();
                     $switchedToWithoutReimbursement = $validatedTripData[self::WITHOUT_REIMBURSEMENT];
 
                     break;
 
                 case TripState::CONFIRMED:
-                    $validatedTripData = self::validateUpdatableTripData($request);
+                    $validatedTripData = $request->reportedTripData();
 
                     if (!$trip->without_reimbursement) {
-                        $validatedExpensesData = self::validateExpensesData($trip, $request);
-
-                        $days = self::getTripDurationInDays($trip);
-                        $validatedMealsData = self::validateMealsData($days, $request);
-                        $validatedTripData['not_reimbursed_meals'] = $validatedMealsData;
+                        $validatedExpensesData = $request->expenses();
                     }
-
-                    $validatedTripData = array_merge($validatedTripData, $request->validate(
-                        ['conclusion' => 'required|max:5000']));
 
                     break;
 
@@ -678,7 +565,6 @@ class BusinessTripController extends Controller
                     ->with('message', 'Údaje o ceste neboli kvôli chybe aktualizované. Skúste to neskôr, prosím.');
             }
         }
-
 
         // Sending mails
         $message = MailMessageTexts::getDefaultMessageTextAdmin($trip);
@@ -743,13 +629,10 @@ class BusinessTripController extends Controller
      * Adds or replaces the attachment of an existing trip (#205), on its own so that nothing else has to be
      * saved or filed with it. The old file is deleted only after the trip points to the new one.
      */
-    public static function replaceAttachment(Request $request, BusinessTrip $trip): JsonResponse
+    public static function replaceAttachment(ReplaceTripAttachmentRequest $request, BusinessTrip $trip): JsonResponse
     {
-        $rules = array_filter(self::attachmentRules(), static fn ($rule) => $rule !== 'nullable');
-        $request->validate(['upload_name' => ['required', ...$rules, new KeepableFileName()]]);
-
         $previous = $trip->upload_name;
-        $file = $request->file('upload_name');
+        $file = $request->attachment();
         $stored = Storage::disk('uploads')->putFile('', $file);
 
         try {
@@ -780,23 +663,19 @@ class BusinessTripController extends Controller
         return false;
     }
 
-
     /**
      * Updating state of the trip to cancelled
      * Adding cancellation reason
      * @throws ValidationException
      */
-    public static function cancel(Request $request, BusinessTrip $trip): RedirectResponse
+    public static function cancel(CancelTripRequest $request, BusinessTrip $trip): RedirectResponse
     {
         // Check if the trip is in a valid state for cancellation
         if (!in_array($trip->state, [TripState::NEW, TripState::CONFIRMED, TripState::CANCELLATION_REQUEST], true)) {
             throw ValidationException::withMessages(['state' => 'Invalid state for cancellation.']);
         }
         // Cancel the trip and add cancellation reason if provided
-        $data = ['state' => TripState::CANCELLED];
-        if ($request->has('cancellation_reason')) {
-            $data['cancellation_reason'] = $request->input('cancellation_reason');
-        }
+        $data = ['state' => TripState::CANCELLED, 'cancellation_reason' => $request->reasonFor($trip)];
         $trip->update($data);
 
         // Decrement the trips count for the country
@@ -831,7 +710,7 @@ class BusinessTripController extends Controller
      * Updating state of the trip to confirmed
      * @throws ValidationException|Exception
      */
-    public static function confirm(Request $request, BusinessTrip $trip): RedirectResponse
+    public static function confirm(ConfirmTripRequest $request, BusinessTrip $trip): RedirectResponse
     {
         // Check if the trip is in a valid state for confirmation
         if ($trip->state !== TripState::NEW) {
@@ -841,28 +720,9 @@ class BusinessTripController extends Controller
         // Get the authenticated user's ID
         $targetUser = $trip->user;
 
-        // Travellers outside the staff are linked to Pritomnost by a number the secretariat types in;
-        // a number Pritomnost does not know would leave their absences unwritten.
-        $rule = '';
-        if($targetUser->user_type != UserType::EMPLOYEE){
-            // Optional: externists and many students are not in Pritomnost at all (until stage 2 pairs accounts).
-            $rule = ['nullable', 'int', Rule::exists(PritomnostUser::class, 'personal_id')];
-        }
-
-        // Validate the sofia_id
-        $validatedData = $request->validate([
-            'sofia_id' => 'required|string|max:40',
-            'dochadzka_id' => $rule,
-        ], [
-            'dochadzka_id.exists' => 'Osobné číslo :input v Dochádzke neexistuje. Ak cestujúci v Dochádzke nie je, nechajte pole prázdne.',
-        ]);
-
-        // Check if the sofia_id is a duplicate
-        if (BusinessTrip::isDuplicateSofiaId($validatedData['sofia_id'], $trip->id)) {
-            return redirect()
-                ->back()
-                ->withErrors(["sofia_id" => "Tento identifikátor je už v systéme použitý."])
-                ->withInput();
+        $validatedData = ['sofia_id' => $request->identifier()];
+        if ($request->linksAttendanceAccount()) {
+            $validatedData['dochadzka_id'] = $request->attendanceNumber();
         }
 
         // Confirm the trip and record sofia_id
@@ -977,12 +837,9 @@ class BusinessTripController extends Controller
      * Updating state of the trip to cancellation request
      * @throws ValidationException
      */
-    public static function requestCancellation(Request $request, BusinessTrip $trip): RedirectResponse
+    public static function requestCancellation(RequestTripCancellationRequest $request, BusinessTrip $trip): RedirectResponse
     {
-        // Validate the cancellation reason
-        $validatedData = $request->validate([
-            'cancellation_reason' => 'required|string|max:1000',
-        ]);
+        $validatedData = ['cancellation_reason' => $request->reason()];
 
         // Check if the current state of the trip allows cancellation request
         if (in_array($trip->state, [TripState::NEW, TripState::CONFIRMED], true)) {
@@ -1016,12 +873,9 @@ class BusinessTripController extends Controller
     /**
      * Adding comment to trip
      */
-    public static function addComment(Request $request, BusinessTrip $trip): RedirectResponse
+    public static function addComment(AddTripNoteRequest $request, BusinessTrip $trip): RedirectResponse
     {
-        // Validate the incoming request
-        $validatedData = $request->validate([
-            'note' => 'required|string|max:5000',
-        ]);
+        $validatedData = ['note' => $request->note()];
 
         // Update the trip's note with the new comment
         $trip->update($validatedData);
@@ -1394,49 +1248,6 @@ class BusinessTripController extends Controller
     }
 
     /**
-     * @param Request $request
-     * @return array
-     * @throws Exception
-     */
-    private static function validateUserData(Request $request): array
-    {
-        $user = Auth::user();
-
-        if (!$user) {
-            throw new Exception();
-        }
-
-        $rule = 'nullable';
-        if ($user->user_type->isExternal()) {
-            $rule = 'required';
-        }
-
-        $rules = [
-            'first_name' => 'required|string|max:50',
-            'last_name' => 'required|string|max:50',
-            'academic_degrees' => 'nullable|string|max:30',
-            'academic_degrees_after' => 'nullable|string|max:30',
-            'department' => 'required|string|max:10',
-            'address' => $rule . '|string|max:200',
-        ];
-
-        // Validate user data
-        $validatedUserData = $request->validate($rules);
-        return $validatedUserData;
-    }
-
-    /** Only the secretariat may type a personal number for the trip; a form without the field changes nothing. */
-    private static function validatePersonalNumber(Request $request, BusinessTrip $trip): array
-    {
-        $validated = $request->validate(['personal_number' => 'sometimes|nullable|string|max:'.PersonalNumber::MAX_LENGTH]);
-
-        return array_map(
-            static fn (?string $typed) => PersonalNumber::overrideFrom($typed, $trip->user, DocumentSettings::current()),
-            $validated
-        );
-    }
-
-    /**
      * Until change auditing (2B.7) a correction of a closed trip leaves at least a trace in the log: who, which
      * trip and which of its columns changed. Values stay out of the log, they may be personal data. Changes in
      * related records (expenses, conference fee, the traveller's data) are not listed; auditing will cover them.
@@ -1454,24 +1265,6 @@ class BusinessTripController extends Controller
         ]);
     }
 
-    /**
-     * The optional invoice for a conference fee paid in advance, sent with a new trip (O49); later it is added on
-     * the trip page like a receipt. Same files and limits as receipts.
-     *
-     * @return list<UploadedFile>
-     */
-    private static function validateFeeInvoices(Request $request): array
-    {
-        $request->validate([
-            'fee_invoices' => ['nullable', 'array', 'max:'.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND],
-            'fee_invoices.*' => [...self::attachmentRules(), new KeepableFileName()],
-        ], [
-            'fee_invoices.max' => 'Faktúr k vložnému môže byť najviac '.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND.'.',
-        ]);
-
-        return array_values(array_filter((array) $request->file('fee_invoices')));
-    }
-
     /** The source printed in the budget table of the control sheet and the payment order (task 1.6.5). */
     private static function fundingSource(BusinessTrip $trip, DocumentSettings $settings): string
     {
@@ -1480,268 +1273,11 @@ class BusinessTripController extends Controller
         return $trip->sppSymbol?->fundingSource($usualSource) ?? $usualSource;
     }
 
-    /**
-     * A new trip starts at most a year back and two years ahead: a start outside is a mistyped year
-     * (production 16. 11. 2026: 0206 instead of 2026). Existing trips are not held to this, so old ones stay editable.
-     */
-    private static function validateNewTripStart(Request $request): void
-    {
-        $request->validate([
-            'datetime_start' => [
-                'date',
-                'after_or_equal:' . now()->subYears(self::NEW_TRIP_START_YEARS_BACK)->toDateTimeString(),
-                'before_or_equal:' . now()->addYears(self::NEW_TRIP_START_YEARS_AHEAD)->toDateTimeString(),
-            ],
-        ], [
-            'datetime_start.after_or_equal' => self::MISTYPED_START_YEAR,
-            'datetime_start.before_or_equal' => self::MISTYPED_START_YEAR,
-        ]);
-    }
-
-    /**
-     * @param Request $request
-     * @return array
-     * @throws Exception
-     */
-    private static function validateUpdatableTripData(Request $request): array
-    {
-        $user = Auth::user();
-
-        if (!$user) {
-            throw new Exception();
-        }
-
-        $rules = [
-            'transport_id' => 'required|exists:transports,id',
-            'place_start' => 'required|string|max:200',
-            'place_end' => 'required|string|max:200',
-            'datetime_start' => 'required|date',
-            'datetime_end' => ['required', 'date', 'after:datetime_start', new LastsAtMostAYear('datetime_start')],
-            // #203: leave, cross the border, cross back, return - in this order
-            'datetime_border_crossing_start' => 'sometimes|required|date|after_or_equal:datetime_start|before_or_equal:datetime_end',
-            'datetime_border_crossing_end' => 'sometimes|required|date|after_or_equal:datetime_border_crossing_start|before_or_equal:datetime_end',
-            'conclusion' => 'sometimes|nullable|string|max:5000',
-        ];
-
-        return $request->validate($rules);
-    }
-
-    /**
-     * The identifier the trip should carry after this request: the posted one, or the current one when none was posted.
-     *
-     * @param BusinessTrip $trip
-     * @param Request $request
-     * @return string
-     */
-    private static function identifierRequestedFor(BusinessTrip $trip, Request $request): string
-    {
-        $validated = $request->validate(['sofia_id' => 'string|max:40']);
-
-        return $validated['sofia_id'] ?? $trip->sofia_id;
-    }
-
-    /**
-     * O20: a trip documents its purpose by a link or a document. A link that is the only such proof cannot be
-     * emptied; older trips with neither stay editable.
-     */
-    private static function validateEventLink(Request $request, BusinessTrip $trip): array
-    {
-        $isOnlyProof = $trip->event_url !== null && $trip->event_url !== '' && $trip->upload_name === null;
-
-        return $request->validate([
-            'event_url' => [$isOnlyProof ? 'required' : 'nullable', 'url', 'max:200'],
-        ], [
-            'event_url.required' => self::LINK_OR_DOCUMENT_MESSAGE,
-        ]);
-    }
-
-    /**
-     * The institution the trip goes to: required for a new trip and once filled in; older trips without it stay editable.
-     */
-    private static function validateInstitution(Request $request, ?BusinessTrip $trip): array
-    {
-        $isRequired = $trip === null || $trip->institution !== null;
-
-        return $request->validate([
-            'institution' => [$isRequired ? 'required' : 'nullable', 'string', 'max:200'],
-        ]);
-    }
-
-    /**
-     * Colleagues travelling along, or null when the form did not offer the list (a section the user may not
-     * change is disabled and sends nothing, so an empty choice cannot be told from an absent one otherwise).
-     */
-    private static function validateCompanions(Request $request, User $traveller): ?array
-    {
-        if (! $request->has(self::COMPANIONS_LISTED)) {
-            return null;
-        }
-
-        $validated = $request->validate([
-            'companions' => 'nullable|array',
-            'companions.*' => ['integer', 'distinct', Rule::notIn([$traveller->id]), Rule::exists(User::class, 'id')],
-        ]);
-
-        return $validated['companions'] ?? [];
-    }
-
     private static function syncCompanions(BusinessTrip $trip, ?array $companionIds): void
     {
         if ($companionIds !== null) {
             $trip->companions()->sync($companionIds);
         }
-    }
-
-    private static function validateFixedTripData(Request $request): array
-    {
-        $validatedData = $request->validate([
-            'iban' => ['exclude_if:'.self::WITHOUT_REIMBURSEMENT.',true', 'required', 'string', ValidIban::required()],
-            'country_id' => 'required|exists:countries,id',
-            'transport_id' => 'required|exists:transports,id',
-            'place' => 'required|string|max:200',
-            'trip_purpose_id' => 'required|integer|min:0',
-            'purpose_details' => 'nullable|string|max:200',
-            // exclude_if below compares with this field; the boolean rule keeps both reading the same yes/no
-            self::WITHOUT_REIMBURSEMENT => 'boolean',
-            'spp_symbol_id' => 'exclude_if:'.self::WITHOUT_REIMBURSEMENT.',true|required|exists:spp_symbols,id',
-        ]);
-
-        // A trip "bez náhrady" is paid from no SPP symbol at all
-        $validatedData[self::WITHOUT_REIMBURSEMENT] = $request->boolean(self::WITHOUT_REIMBURSEMENT);
-        if ($validatedData[self::WITHOUT_REIMBURSEMENT]) {
-            $validatedData['spp_symbol_id'] = null;
-            $validatedData['iban'] = '';
-        }
-
-        // Set the type of trip based on the selected country
-        $selectedCountry = $validatedData['country_id'];
-        $validatedData['type'] = self::getTripType($selectedCountry);
-
-        return $validatedData;
-    }
-
-    /**
-     * @param Request $request
-     * @return array
-     */
-    private static function validateReimbursementData(Request $request): array
-    {
-        if ($request->has('reimbursement')) {
-            $validatedReimbursementData = $request->validate([
-                'reimbursement_spp_symbol_id' => 'required|exists:spp_symbols,id',
-                'reimbursement_date' => 'required|date',
-            ]);
-
-            return array(true, self::array_key_replace(
-                'reimbursement_spp_symbol_id',
-                'spp_symbol_id',
-                $validatedReimbursementData
-            ));
-        }
-
-        return array(false, array());
-    }
-
-    /**
-     * @param Request $request
-     * @return array
-     */
-    private static function validateConferenceFeeData(Request $request): array
-    {
-        if ($request->has('conference_fee')) {
-            self::keepEuroAmountsInOneForm($request, ['amount']);
-            $validatedConferenceFee = $request->validate([
-                'organiser_name' => 'required|string|max:100',
-                'ico' => 'nullable|string|max:8',
-                'organiser_address' => 'required|string|max:200',
-                'organiser_iban' => ['required', 'string', ValidIban::orIbanlessAccount()],
-                // A fee abroad may be due in another currency ('USD 400'), so only an amount in euros is unified
-                'amount' => 'required|string|max:20',
-            ]);
-
-            return array(true, self::array_key_replace(
-                'organiser_iban',
-                'iban',
-                $validatedConferenceFee
-            ));
-        }
-
-        return array(false, array());
-    }
-
-    /**
-     * "12 €" or "150,-" is stored as "12" or "150", so the documents print it and write it out in words
-     * (QA 13. 12.); what is not an amount is left for the validation to refuse.
-     */
-    private static function keepEuroAmountsInOneForm(Request $request, array $fields): void
-    {
-        foreach ($fields as $field) {
-            $typed = $request->input($field);
-            $amount = is_string($typed) ? EuroAmount::parse($typed) : null;
-            if ($amount !== null) {
-                $request->merge([$field => $amount->canonical()]);
-            }
-        }
-    }
-
-    /**
-     * An amount typed before the check (QA 13. 12.) is kept as it is, so it does not block an unrelated correction;
-     * a new or changed amount must be one.
-     */
-    private static function euroAmountRules(Request $request, string $field, ?string $stored): array
-    {
-        $rules = ['nullable', 'string', 'max:20'];
-        if ($request->input($field) !== $stored) {
-            $rules[] = new EuroAmountRule();
-        }
-
-        return $rules;
-    }
-
-    /**
-     * @param BusinessTrip $trip
-     * @param Request $request
-     * @return array
-     */
-    private static function validateExpensesData(BusinessTrip $trip, Request $request): array
-    {
-        $expenses = ['travelling', 'accommodation', 'insurance', 'other'];
-        if ($trip->conferenceFee === null) {
-            $expenses[] = 'participation';
-        }
-        if ($trip->type === TripType::FOREIGN) {
-            $expenses[] = 'advance';
-        }
-        $validatedExpensesData = [];
-
-        foreach ($expenses as $expenseName) {
-            self::keepEuroAmountsInOneForm($request, [$expenseName . '_expense_eur']);
-            $rules = [
-                $expenseName . '_expense_eur' => self::euroAmountRules($request, $expenseName . '_expense_eur', $trip->{$expenseName . 'Expense'}?->amount_eur),
-                $expenseName . '_expense_not_reimburse' => 'nullable',
-            ];
-
-            if ($trip->type === TripType::FOREIGN) {
-                $rules[$expenseName . '_expense_foreign'] = 'nullable|string|max:20';
-            }
-            $validatedExpenseData = $request->validate($rules);
-
-            $defaults = [
-                $expenseName . '_expense_eur' => null,
-                $expenseName . '_expense_not_reimburse' => null,
-            ];
-            if ($trip->type === TripType::FOREIGN) {
-                $defaults[$expenseName . '_expense_foreign'] = null;
-            }
-            $validatedExpensesData[$expenseName] = array_merge($defaults, $validatedExpenseData);
-        }
-        $validatedExpensesData = array_merge(
-            $validatedExpensesData,
-            ['expense_estimation' => null],
-            $request->validate(['expense_estimation' => 'nullable|string|max:20']),
-            ['no_meals_reimbursed' => $request->has('no_meals_reimbursed')]
-        );
-        return $validatedExpensesData;
     }
 
     /**
@@ -1756,7 +1292,6 @@ class BusinessTripController extends Controller
             'meals_reimbursement' => !$validatedExpensesData['no_meals_reimbursed']
         ]);
         unset($validatedExpensesData['expense_estimation'], $validatedExpensesData['no_meals_reimbursed']);
-
 
         foreach ($validatedExpensesData as $name => $expenseData) {
             $data = [
@@ -1774,34 +1309,6 @@ class BusinessTripController extends Controller
                 $expense->update($data);
             }
         }
-    }
-
-    /**
-     * @param Request $request
-     * @return array
-     */
-    private static function validateTripContributionsData(Request $request): array
-    {
-        // Contributions validation
-        $checkedContributions = [];
-        $contributionIds = Contribution::all()->pluck( 'id');
-
-        // Check for checked contributions checkboxes
-        foreach ($contributionIds as $id) {
-            if ($request->has('contribution_' . $id)) {
-                $validatedContributionData = $request->validate([
-                    'contribution_' . $id . '_detail' => 'nullable|string|max:200',
-                ]);
-                $updContributionData = self::array_key_replace(
-                    'contribution_' . $id . '_detail',
-                    'detail',
-                    $validatedContributionData
-                );
-                $updContributionData['contribution_id'] = $id;
-                $checkedContributions[$id] = $updContributionData;
-            }
-        }
-        return $checkedContributions;
     }
 
     /**
@@ -1869,29 +1376,6 @@ class BusinessTripController extends Controller
                 $trip->contributions()->detach($id);
             }
         }
-    }
-
-    /**
-     * @param Request $request
-     * @param int $days
-     * @return string
-     */
-    private static function validateMealsData(int $days, Request $request): string
-    {
-        return MealDeductions::fromTicked(
-            $days,
-            static fn (int $day, Meal $meal) => $request->has(self::MEAL_CHECKBOX_PREFIXES[$meal->value].$day)
-        )->toFlags();
-    }
-
-    /**
-     * @param int $selectedCountry
-     * @return TripType
-     */
-    private static function getTripType(int $selectedCountry): TripType
-    {
-        return $selectedCountry === Country::getIdOf('Slovensko')
-            ? TripType::DOMESTIC : TripType::FOREIGN;
     }
 
     /**

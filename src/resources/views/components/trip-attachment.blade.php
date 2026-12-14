@@ -1,8 +1,8 @@
-@use('App\Http\Controllers\BusinessTripController')
+@use('App\Rules\AllowedAttachment')
 @props(['trip'])
 @php
-    $limitKilobytes = BusinessTripController::ATTACHMENT_MAX_KILOBYTES;
-    $accept = collect(BusinessTripController::ATTACHMENT_EXTENSIONS)->map(fn ($e) => '.'.$e)->implode(',');
+    $limitKilobytes = AllowedAttachment::MAX_KILOBYTES;
+    $accept = collect(AllowedAttachment::EXTENSIONS)->map(fn ($e) => '.'.$e)->implode(',');
     $limitMegabytes = intdiv($limitKilobytes, 1024);
     $replaceLabel = 'Nahrať nový súbor (nahradí doterajší)';
 @endphp

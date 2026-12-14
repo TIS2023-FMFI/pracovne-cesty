@@ -5,6 +5,7 @@ namespace App\Exceptions;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Exceptions\UnauthorizedException;
 use Throwable;
 
@@ -34,6 +35,10 @@ class Handler extends ExceptionHandler
         $this->reportable(function (Throwable $e) {
             //
         });
+
+        // A change the state of the trip does not allow is told as an error of the form (field `state`)
+        $this->map(TripStateNotAllowed::class,
+            static fn (TripStateNotAllowed $e) => ValidationException::withMessages([TripStateNotAllowed::FIELD => $e->getMessage()]));
 
         // A link from an e-mail reaches a logged-out traveller: log in first, then go on to the page (QA 13. 12.)
         // A form sent after the login expired: say so and come back to the form, where the draft is offered (2D.1)
