@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Rules\EmailAddress;
 use App\Services\PritomnostGateway;
 use App\Support\InvitationOutcome;
+use App\Support\PublicAddress;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Auth\Events\PasswordReset;
@@ -180,18 +181,6 @@ class UserController extends Controller
         return back()->with('warning', self::ACCOUNT_NEEDS_LINKING);
     }
 
-    /** Translate URL from local to one that can be accessed from Internet, example:
-     *    http://localhost:8097/some/link/to/click -> https://kempelen.dai.fmph.uniba.sk/cesty/some/link/to/click
-     *
-     * @param a URL to be translated
-     *
-     * @Return a translated URL
-     */
-    private function htmlReverseProxy($url)
-    {
-        return str_replace('http://localhost:8097', 'https://kempelen.dai.fmph.uniba.sk/cesty', $url);
-    }
-
     /**
      * Generate and send an invitation link to multiple external employees.
      * An address that already has an account is not invited (the secretariat is told whether to activate it);
@@ -262,7 +251,7 @@ class UserController extends Controller
 
     private function sendInvitation(InvitationLink $link): void
     {
-        $url = $this->htmlReverseProxy(route('user.register', ['token' => $link->token]));
+        $url = PublicAddress::of(route('user.register', ['token' => $link->token]));
         $messageText = 'Pre registráciu kliknite na tento odkaz: '.$url;
 
         Mail::to($link->email)->send(

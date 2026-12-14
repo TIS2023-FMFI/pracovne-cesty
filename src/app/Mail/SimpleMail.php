@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Support\PublicAddress;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
@@ -18,41 +19,47 @@ class SimpleMail extends Mailable
 
     /**
      * Message text.
+     *
      * @var string
      */
     public $messageText;
 
     /**
      * Recipient's e-mail address.
+     *
      * @var string
      */
     public $recipient;
 
     /**
      * The name of the e-mail display template.
+     *
      * @var string
      */
     public $viewTemplate;
 
     /**
      * The subject line of the email.
+     *
      * @var string
      */
     public $subjectLine;
 
     /**
      * Absolute URL of the page the e-mail is about; no button is shown without it.
+     *
      * @var string|null
      */
     public $actionUrl;
 
     /**
      * Creates a new instance of SimpleMail.
-     * @param string $messageText Message text.
-     * @param string $recipient Email address of the recipient.
-     * @param string $viewTemplate The name of the template.
-     * @param string $subjectLine The subject line for the email.
-     * @param string|null $actionUrl Where the "Otvoriť cestu" button leads, if the e-mail has one.
+     *
+     * @param  string  $messageText  Message text.
+     * @param  string  $recipient  Email address of the recipient.
+     * @param  string  $viewTemplate  The name of the template.
+     * @param  string  $subjectLine  The subject line for the email.
+     * @param  string|null  $actionUrl  Where the "Otvoriť cestu" button leads, if the e-mail has one.
      */
     public function __construct(string $messageText, string $recipient, string $viewTemplate, string $subjectLine, ?string $actionUrl = null)
     {
@@ -60,17 +67,18 @@ class SimpleMail extends Mailable
         $this->recipient = $recipient;
         $this->viewTemplate = $viewTemplate;
         $this->subjectLine = $subjectLine;
-        $this->actionUrl = $actionUrl;
+        $this->actionUrl = $actionUrl === null ? null : PublicAddress::of($actionUrl);
 
     }
 
     /**
      * Creates an email with the appropriate template, text version and subject line.
+     *
      * @return $this
      */
     public function build(): self
     {
-        $textTemplate = $this->viewTemplate . '_text';
+        $textTemplate = $this->viewTemplate.'_text';
 
         return $this->view($this->viewTemplate)
             ->text($textTemplate)
