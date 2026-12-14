@@ -7,6 +7,7 @@ use App\Mail\SimpleMail;
 use App\Models\InvitationLink;
 use App\Models\User;
 use App\Rules\EmailAddress;
+use App\Support\InvitationOutcome;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Auth\Events\PasswordReset;
@@ -25,6 +26,10 @@ class UserController extends Controller
 {
     /** Fields that must not travel back to the form through the session. */
     private const NEVER_FLASHED_BACK = ['password', 'password_confirmation'];
+
+    private const ADDRESS_SEPARATOR = ';';
+
+    private const DAYS_AN_INVITATION_IS_VALID = 7;
 
     /**
      * Display the registration form to the holder of a valid invitation link.
@@ -172,6 +177,8 @@ class UserController extends Controller
 
     /**
      * Generate and send an invitation link to multiple external employees.
+     * An address that already has an account is not invited (the secretariat is told whether to activate it);
+     * an earlier invitation of the same address is renewed with a new link instead of inserted again.
      *
      * @param Request $request
      * @return RedirectResponse
@@ -179,70 +186,71 @@ class UserController extends Controller
      */
     public function invite(Request $request): RedirectResponse
     {
-        $inputEmails = explode(';', $request->input('email'));
-        $cleanedEmails = array_map('trim', $inputEmails);
-
-        $validEmails = [];
-        $rejectedEmails = [];
-
-        foreach ($cleanedEmails as $email) {
-            $validator = Validator::make(
-                ['email' => $email],
-                ['email' => EmailAddress::rules()]
-            );
-
-            if ($validator->fails()) {
-                $rejectedEmails[] = $email;
-                continue;
-            }
-
-            $validEmails[] = $email;
+        $outcome = new InvitationOutcome();
+        foreach (self::distinctAddresses((string) $request->input('email')) as $email) {
+            $this->inviteAddress($email, $outcome);
         }
 
-        $existingEmails = array_merge(
-            User::whereIn('email', $validEmails)->pluck('email')->toArray(),
-            InvitationLink::whereIn('email', $validEmails)->pluck('email')->toArray()
+        return back()->with($outcome->flash());
+    }
+
+    /**
+     * The addresses separated by semicolons, each once. E-mail addresses are compared regardless of letter case,
+     * as the database does (utf8mb4_unicode_ci, unique key on invitation_links.email).
+     *
+     * @return string[]
+     */
+    private static function distinctAddresses(string $input): array
+    {
+        return collect(explode(self::ADDRESS_SEPARATOR, $input))
+            ->map(fn (string $email) => trim($email))
+            ->reject(fn (string $email) => $email === '')
+            ->unique(fn (string $email) => mb_strtolower($email))
+            ->values()
+            ->all();
+    }
+
+    private function inviteAddress(string $email, InvitationOutcome $outcome): void
+    {
+        if (Validator::make(['email' => $email], ['email' => EmailAddress::rules()])->fails()) {
+            $outcome->malformed($email);
+            return;
+        }
+
+        $user = User::where('email', $email)->first();
+        if ($user !== null) {
+            if ($user->isActive()) {
+                $outcome->hasActiveAccount($email);
+            } else {
+                $outcome->hasDeactivatedAccount($email);
+            }
+            return;
+        }
+
+        $link = InvitationLink::firstOrNew(['email' => $email]);
+        $isRenewal = $link->exists;
+        $link->fill([
+            'token' => bin2hex(random_bytes(10)),
+            'expires_at' => Carbon::now()->addDays(self::DAYS_AN_INVITATION_IS_VALID),
+            'used' => false,
+        ])->save();
+
+        $this->sendInvitation($link);
+        if ($isRenewal) {
+            $outcome->renewed($link->email);
+        } else {
+            $outcome->invited($link->email);
+        }
+    }
+
+    private function sendInvitation(InvitationLink $link): void
+    {
+        $url = $this->htmlReverseProxy(route('user.register', ['token' => $link->token]));
+        $messageText = "Pre registráciu kliknite na tento odkaz: " . $url;
+
+        Mail::to($link->email)->send(
+            new SimpleMail($messageText, $link->email, 'emails.registration_externist', 'Pracovné cesty - registrácia')
         );
-
-        $invitedEmails = [];
-
-        foreach ($validEmails as $email) {
-            if (in_array($email, $existingEmails, true)) {
-                $rejectedEmails[] = $email;
-                continue;
-            }
-
-            $token = bin2hex(random_bytes(10));
-            $expiresAt = Carbon::now()->addDays(7);
-
-            InvitationLink::create([
-                'email' => $email,
-                'token' => $token,
-                'expires_at' => $expiresAt,
-            ]);
-
-            $url = route('user.register', ['token' => $token]);
-	    $url = $this->htmlReverseProxy($url);
-            $messageText = "Pre registráciu kliknite na tento odkaz: " . $url;
-
-            Mail::to($email)->send(new SimpleMail($messageText, $email, 'emails.registration_externist', 'Pracovné cesty - registrácia'));
-            $invitedEmails[] = $email;
-        }
-
-        $message = "";
-
-        if (!empty($invitedEmails)) {
-            $invitedEmailsList = implode(', ', $invitedEmails);
-            $message .= "Pozvánky boli úspešne odoslané na tieto adresy: $invitedEmailsList";
-        }
-
-        if (!empty($rejectedEmails)) {
-            $rejectedEmailsList = implode(', ', $rejectedEmails);
-            $message .= "\nPozvánka nebola odoslaná na tieto e-maily,
-                         pretože už sú v systéme alebo nemajú správny formát: $rejectedEmailsList";
-        }
-
-        return back()->with('message', $message);
     }
 
     /**

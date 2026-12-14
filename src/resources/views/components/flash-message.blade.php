@@ -19,7 +19,7 @@
         class="fixed-top row no-gutters">
         <div class="col-lg-5 col-md-12 m-auto">
             <div class="alert alert-dark fade show" role="alert">
-                <p>{{ session('warning') }}</p>
+                <p style="white-space: pre-line">{{ session('warning') }}</p>
                 <div class="d-flex justify-items-end">
                     <button @click="show = false">Rozumiem</button>
                 </div>

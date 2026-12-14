@@ -9,6 +9,7 @@ use App\Enums\TripState;
 use App\Enums\DocumentType;
 use App\Enums\SppStatus;
 use App\Enums\UserType;
+use App\Support\FormDraft;
 use Illuminate\Support\Facades\Auth;
 
 $isAdmin = Auth::user()->hasRole('admin');
@@ -90,6 +91,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         </div>
 
         <form method="POST" action="{{ route('trip.update', ['trip' => $trip->id]) }}" enctype="multipart/form-data"
+              data-form-draft="{{ FormDraft::tripKey($trip, Auth::user()) }}"
               x-data="{ withoutReimbursement: {{ old('without_reimbursement', $trip->without_reimbursement) ? 'true' : 'false' }} }">
             @csrf
             @method('PUT')
@@ -250,7 +252,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                     </div>
                 </div>
                 @php
-                $hasFile = $trip->upload_name != null;
+                $hasFile = $trip->hasAttachment();
                 @endphp
                 <div class="form-row">
                     <div class="col-md-6 col-12">
@@ -258,7 +260,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                             <div>
                                 <a {{ $hasFile ? 'href=' . route('trip.attachment', ['trip' => $trip->id]) : ''}} class="btn">
                                 <i class="fa fa-download mr-2"></i>
-                                {{ $hasFile ? 'Stiahnuť nahratý súbor' : 'Žiadny súbor nebol nahraný' }}
+                                {{ $hasFile ? $trip->attachmentLabel() : 'Žiadny súbor nebol nahraný' }}
                                 </a>
                             </div>
                         </div>
@@ -266,12 +268,10 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 </div>
                 @can('replaceAttachment', $trip)
                 {{-- belongs to the separate attachment form below the main form (forms cannot be nested) --}}
-                <div class="form-row align-items-end">
+                <div class="form-row">
                     <div class="col-md-6 col-12">
                         <x-attachment-input label="{{ $hasFile ? 'Nahradiť súbor' : 'Pridať súbor' }}" form="attachment-form"/>
-                    </div>
-                    <div class="col-md-6 col-12 form-group">
-                        <x-button color="outline-dark" form="attachment-form">Nahrať prílohu</x-button>
+                        <div class="mt-2"><x-button color="outline-dark" form="attachment-form">Nahrať prílohu</x-button></div>
                     </div>
                 </div>
                 @endcan
@@ -548,13 +548,13 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                             <tr>
                                 <th>Dátum</th>
                                 <th>
-                                    <x-checkbox name="allBreakfast" control="checkBreakfast" label="Raňajky"/>
+                                    <x-checkbox name="allBreakfast" data-form-draft-skip control="checkBreakfast" label="Raňajky"/>
                                 </th>
                                 <th>
-                                    <x-checkbox name="allLunches" control="checkLunch" label="Obed"/>
+                                    <x-checkbox name="allLunches" data-form-draft-skip control="checkLunch" label="Obed"/>
                                 </th>
                                 <th>
-                                    <x-checkbox name="allDinners" control="checkDinner" label="Večera"/>
+                                    <x-checkbox name="allDinners" data-form-draft-skip control="checkDinner" label="Večera"/>
                                 </th>
                             </tr>
                             </thead>

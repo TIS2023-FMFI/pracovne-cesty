@@ -8,6 +8,7 @@ use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
@@ -120,6 +121,18 @@ class TripEditingTest extends DatabaseTestCase
         $this->assertFalse($trip->fresh()->meals_reimbursement);
     }
 
+    public function test_editing_cannot_stretch_a_trip_over_more_than_a_year(): void
+    {
+        $trip = BusinessTrip::factory()->create();
+
+        $response = $this->actingAs($trip->user)->put(route('trip.update', $trip), $this->fullFormFor($trip, [
+            'datetime_start' => '0206-11-30T07:00',
+        ]));
+
+        $response->assertSessionHasErrors('datetime_end');
+        $this->assertNotSame(206, $trip->fresh()->datetime_start->year);
+    }
+
     // Secretariat --------------------------------------------------------------------------------
 
     public function test_secretariat_edits_a_new_trip_and_the_travellers_profile_not_its_own(): void
@@ -136,6 +149,18 @@ class TripEditingTest extends DatabaseTestCase
         $this->assertSame('KI', $trip->user->fresh()->department);
         $this->assertSame('KAI', $secretariat->fresh()->department);
         $this->assertSame(TripState::NEW, $trip->fresh()->state);
+    }
+
+    // The window for the start of a trip guards only new trips: old ones stay editable.
+    public function test_secretariat_still_edits_a_trip_from_years_ago(): void
+    {
+        $start = now()->subYears(2)->setTime(8, 0);
+        $trip = BusinessTrip::factory()->create(['datetime_start' => $start, 'datetime_end' => $start->copy()->addDays(2)]);
+
+        $response = $this->asSecretariatEdit($trip, ['place' => 'Žilina']);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertSame('Žilina', $trip->fresh()->place);
     }
 
     public function test_secretariat_corrects_the_expenses_of_a_completed_trip(): void
@@ -299,16 +324,43 @@ class TripEditingTest extends DatabaseTestCase
             ->assertDontSee('name="'.self::FILE_REPORT.'"', false);
     }
 
-    public function test_secretariat_cannot_change_a_closed_trip(): void
+    public function test_secretariat_corrects_a_closed_trip_and_the_correction_is_logged(): void
+    {
+        $trip = BusinessTrip::factory()->closed()->create();
+        $secretariat = User::factory()->admin()->create();
+        Log::spy();
+
+        $this->actingAs($secretariat)
+            ->put(route('trip.update', $trip), $this->fullFormFor($trip, ['place_start' => 'Opravené po spracovaní', 'conclusion' => 'x']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Opravené po spracovaní', $trip->fresh()->place_start);
+        $this->assertSame(TripState::CLOSED, $trip->fresh()->state);
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'Closed trip corrected by the secretariat'
+            && $context['trip'] === $trip->id && $context['user'] === $secretariat->id
+            && in_array('place_start', $context['changed'], true))->once();
+    }
+
+    public function test_the_traveller_cannot_change_a_closed_trip(): void
     {
         $trip = BusinessTrip::factory()->closed()->create();
         $placeBefore = $trip->place_start;
 
-        $this->asSecretariatEdit($trip, ['place_start' => 'Zmenené po uzavretí', 'conclusion' => 'x'])
+        $this->actingAs($trip->user)
+            ->put(route('trip.update', $trip), $this->fullFormFor($trip, ['place_start' => 'Zmenené po spracovaní']))
             ->assertSessionHasErrors('state');
 
         $this->assertSame($placeBefore, $trip->fresh()->place_start);
-        $this->assertSame(TripState::CLOSED, $trip->fresh()->state);
+    }
+
+    public function test_secretariat_cannot_change_a_cancelled_trip(): void
+    {
+        $trip = BusinessTrip::factory()->create(['state' => TripState::CANCELLED]);
+        $placeBefore = $trip->place_start;
+
+        $this->asSecretariatEdit($trip, ['place_start' => 'Zmenené po storne'])->assertSessionHasErrors('state');
+
+        $this->assertSame($placeBefore, $trip->fresh()->place_start);
     }
 
     public static function statesBeforeTheReturn(): array
