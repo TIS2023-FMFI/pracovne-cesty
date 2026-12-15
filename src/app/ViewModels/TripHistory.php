@@ -110,6 +110,9 @@ final class TripHistory
     /** @var array<string, string> "class:id" of a related record => what it is to the trip */
     private array $partNames = [];
 
+    /** @var array<string, array<string, string>> column => id => name, so a repeated value is looked up once */
+    private array $names = [];
+
     private function __construct(private readonly BusinessTrip $trip) {}
 
     /** @return list<array{when: string, who: string, what: string, from: string, to: string}> */
@@ -194,6 +197,6 @@ final class TripHistory
     {
         [$model, $name] = self::NAMED_BY[$column];
 
-        return $model::whereKey($id)->value($name) ?? $id;
+        return $this->names[$column][$id] ??= $model::whereKey($id)->value($name) ?? $id;
     }
 }

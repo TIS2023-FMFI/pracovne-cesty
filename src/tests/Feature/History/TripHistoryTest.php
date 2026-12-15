@@ -66,7 +66,9 @@ class TripHistoryTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->create();
         $trip->update(['place' => 'Praha']);
 
-        $this->get(route('trip.edit', $trip))->assertSee('História zmien')->assertSee('Sára Vzorná');
+        $this->actingAs(User::factory()->secretariat()->create())->get(route('trip.edit', $trip))
+            ->assertSee('História zmien')
+            ->assertSee('Sára Vzorná');
         foreach ([$trip->user, User::factory()->management()->create()] as $viewer) {
             $this->actingAs($viewer)->get(route('trip.edit', $trip))->assertOk()->assertDontSee('História zmien');
         }
