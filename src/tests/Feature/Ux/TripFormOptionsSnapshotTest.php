@@ -79,6 +79,9 @@ class TripFormOptionsSnapshotTest extends DatabaseTestCase
         $offered = json_encode($this->choices($response->assertOk()->getContent()), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)."\n";
         $snapshot = self::SNAPSHOTS."/$page.json";
         if (! File::exists($snapshot)) {
+            if (getenv('RECORD_SNAPSHOTS') !== '1') {
+                $this->fail("Snapshot missing: $snapshot. Record it by running the test with RECORD_SNAPSHOTS=1.");
+            }
             File::put($snapshot, $offered);
             $this->markTestIncomplete("Snapshot recorded: $snapshot");
         }

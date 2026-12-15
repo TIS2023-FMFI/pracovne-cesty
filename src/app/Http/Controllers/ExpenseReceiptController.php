@@ -25,8 +25,6 @@ use Throwable;
  */
 class ExpenseReceiptController extends Controller
 {
-    public const MAX_RECEIPTS_PER_KIND = 10;
-
     public function __construct(private readonly ExpenseReceiptStore $store) {}
 
     public function store(StoreExpenseReceiptsRequest $request, BusinessTrip $trip): JsonResponse

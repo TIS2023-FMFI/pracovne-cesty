@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Forms;
 
 use App\Enums\ReceiptKind;
 use App\Models\BusinessTrip;
@@ -40,7 +40,9 @@ class FormRefusalOutcomesTest extends DatabaseTestCase
 
     public function test_a_registration_with_a_wrong_token_is_forbidden_before_its_fields_are_judged(): void
     {
-        $this->from(self::FORM_PAGE)->post(route('user.register-submit'), ['token' => 'nope'])->assertForbidden();
+        $this->from(self::FORM_PAGE)->post(route('user.register-submit'), ['token' => 'nope'])
+            ->assertForbidden()
+            ->assertViewIs('users.invitation-invalid');
     }
 
     public function test_an_already_registered_email_is_the_only_complaint_even_when_fields_are_wrong(): void

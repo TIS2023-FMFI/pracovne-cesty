@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Trips;
 
-use App\Http\Controllers\ExpenseReceiptController;
 use App\Models\BusinessTrip;
+use App\Models\ExpenseReceipt;
 use App\Models\User;
 use App\Rules\AllowedAttachment;
 use App\Rules\KeepableFileName;
@@ -93,7 +93,7 @@ class StoreTripRequest extends TripFormRequest
             'datetime_start.after_or_equal' => self::MISTYPED_START_YEAR,
             'datetime_start.before_or_equal' => self::MISTYPED_START_YEAR,
             'event_url.required_without' => self::LINK_OR_DOCUMENT_MESSAGE,
-            'fee_invoices.max' => 'Faktúr k vložnému môže byť najviac '.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND.'.',
+            'fee_invoices.max' => 'Faktúr k vložnému môže byť najviac '.ExpenseReceipt::MAX_PER_KIND.'.',
         ];
     }
 
@@ -205,7 +205,7 @@ class StoreTripRequest extends TripFormRequest
         }
 
         return [
-            self::FEE_INVOICES => ['nullable', 'array', 'max:'.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND],
+            self::FEE_INVOICES => ['nullable', 'array', 'max:'.ExpenseReceipt::MAX_PER_KIND],
             self::FEE_INVOICES.'.*' => [...AllowedAttachment::rulesForOptionalFile(), new KeepableFileName],
         ];
     }

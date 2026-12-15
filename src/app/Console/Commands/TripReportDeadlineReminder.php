@@ -15,10 +15,6 @@ use Throwable;
 class TripReportDeadlineReminder extends Command
 {
     /**
-     * Sent three days before the deadline, so the traveller still has time to file the report.
-     * The mail says "o N dni": that plural fits 2 to 4 days left; reword it if the gap changes.
-     */
-    /**
      * The name and signature of the console command.
      *
      * @var string

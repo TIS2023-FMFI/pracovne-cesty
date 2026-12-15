@@ -48,7 +48,7 @@ class TripController extends Controller
             return redirect()->route('homepage')->with('message', self::NOT_CREATED);
         }
 
-        $lateWarning = $this->isSubmittedLate($trip) ? self::submittedLateWarning() : null;
+        $lateWarning = $this->isSubmittedLate($trip) ? $this->submittedLateWarning() : null;
 
         return redirect()->route('homepage')
             ->with('warning', $lateWarning)
@@ -85,7 +85,7 @@ class TripController extends Controller
             : $this->workflow->fileReport($trip, $request->travellerReport());
     }
 
-    private static function submittedLateWarning(): string
+    private function submittedLateWarning(): string
     {
         return 'Vaša pracovná cesta bude pridaná, ale nie je to v súlade s pravidlami.
                                Cestu vždy pridávajte minimálne '.Deadlines::noticeWorkingDays(TripType::DOMESTIC).' pracovné dni pred jej začiatkom v prípade,

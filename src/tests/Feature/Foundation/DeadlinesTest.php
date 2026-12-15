@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Foundation;
 
 use App\Enums\TripType;
 use App\Mail\SimpleMail;

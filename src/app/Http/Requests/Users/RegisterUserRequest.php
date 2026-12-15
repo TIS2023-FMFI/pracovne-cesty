@@ -24,7 +24,7 @@ class RegisterUserRequest extends FormRequest
         return $this->invitation() !== null;
     }
 
-    protected function failedAuthorization(): void
+    protected function failedAuthorization(): never
     {
         throw new HttpResponseException(response()->view('users.invitation-invalid', [], 403));
     }

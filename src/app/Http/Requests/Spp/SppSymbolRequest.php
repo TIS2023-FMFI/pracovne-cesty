@@ -3,14 +3,13 @@
 namespace App\Http\Requests\Spp;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * The form of an SPP symbol, for creating and for editing. An edited symbol may keep its own symbol text.
  */
 class SppSymbolRequest extends FormRequest
 {
-    private const SYMBOL_ROUTE_PARAMETER = 'id';
-
     public function authorize(): bool
     {
         // The role middleware of the route decides
@@ -20,7 +19,7 @@ class SppSymbolRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'spp_symbol' => 'required|string|max:30|unique:spp_symbols,spp_symbol'.$this->ignoredSymbolId(),
+            'spp_symbol' => ['required', 'string', 'max:30', Rule::unique('spp_symbols', 'spp_symbol')->ignore($this->route('id'))],
             'functional_region' => 'required|string|max:10',
             'financial_centre' => 'required|string|max:10',
             'grantee' => 'required|exists:users,id',
@@ -60,11 +59,6 @@ class SppSymbolRequest extends FormRequest
 
     private function isEditing(): bool
     {
-        return $this->route(self::SYMBOL_ROUTE_PARAMETER) !== null;
-    }
-
-    private function ignoredSymbolId(): string
-    {
-        return $this->isEditing() ? ','.$this->route(self::SYMBOL_ROUTE_PARAMETER) : '';
+        return $this->routeIs('spp.update');
     }
 }

@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** One receipt file for one kind of expense of a trip. */
 class ExpenseReceipt extends Model
 {
+    public const MAX_PER_KIND = 10;
+
     protected $fillable = ['business_trip_id', 'kind', 'original_name', 'stored_path', 'size_bytes', 'uploaded_by'];
 
     protected $casts = [

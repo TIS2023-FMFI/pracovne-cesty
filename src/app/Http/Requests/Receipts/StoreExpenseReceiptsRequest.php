@@ -3,8 +3,8 @@
 namespace App\Http\Requests\Receipts;
 
 use App\Enums\ReceiptKind;
-use App\Http\Controllers\ExpenseReceiptController;
 use App\Models\BusinessTrip;
+use App\Models\ExpenseReceipt;
 use App\Rules\AllowedAttachment;
 use App\Rules\KeepableFileName;
 use Closure;
@@ -43,7 +43,7 @@ class StoreExpenseReceiptsRequest extends FormRequest
 
     public function kind(): ReceiptKind
     {
-        return ReceiptKind::from($this->validated('kind'));
+        return $this->enum('kind', ReceiptKind::class);
     }
 
     /** @return list<UploadedFile> */
@@ -52,7 +52,7 @@ class StoreExpenseReceiptsRequest extends FormRequest
         return array_values(array_filter($this->file('files')));
     }
 
-    /** At most MAX_RECEIPTS_PER_KIND receipts per kind of expense, counting those already kept. */
+    /** At most MAX_PER_KIND receipts per kind of expense, counting those already kept. */
     private function roomForReceipts(): Closure
     {
         return function (string $attribute, mixed $files, Closure $fail): void {
@@ -60,8 +60,8 @@ class StoreExpenseReceiptsRequest extends FormRequest
             $trip = $this->route('trip');
             $kind = ReceiptKind::tryFrom((string) $this->input('kind'));
             $kept = $kind ? $trip->receipts()->where('kind', $kind)->count() : 0;
-            if ($kept + count(array_filter((array) $files)) > ExpenseReceiptController::MAX_RECEIPTS_PER_KIND) {
-                $fail('K jednému druhu nákladov možno mať najviac '.ExpenseReceiptController::MAX_RECEIPTS_PER_KIND.' dokladov.');
+            if ($kept + count(array_filter((array) $files)) > ExpenseReceipt::MAX_PER_KIND) {
+                $fail('K jednému druhu nákladov možno mať najviac '.ExpenseReceipt::MAX_PER_KIND.' dokladov.');
             }
         };
     }

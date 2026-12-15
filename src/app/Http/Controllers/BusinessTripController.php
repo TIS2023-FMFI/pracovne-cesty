@@ -169,7 +169,7 @@ class BusinessTripController extends Controller
         return view('business-trips.edit', [
             'trip' => $trip,
             'isAdmin' => $isAdmin,
-            'options' => TripFormOptions::forTrip($trip, $isAdmin),
+            'options' => TripFormOptions::forTripSeenBy($trip, Auth::user()),
             'days' => $days,
             'personalNumber' => PersonalNumber::on($trip, DocumentSettings::current()),
             'listUrl' => $this->rememberedListUrl(),

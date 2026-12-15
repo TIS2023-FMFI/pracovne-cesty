@@ -52,9 +52,9 @@ final class TripFormOptions
     }
 
     /** The secretariat may choose any transport; the traveller the visible ones and the trip's own. */
-    public static function forTrip(BusinessTrip $trip, bool $forSecretariat): self
+    public static function forTripSeenBy(BusinessTrip $trip, User $viewer): self
     {
-        $transports = $forSecretariat
+        $transports = $viewer->hasRole('admin')
             ? Transport::all()
             : Transport::where('user_visible', 1)->orWhere('id', $trip->transport_id);
 
