@@ -4,11 +4,11 @@ namespace Tests\Feature\Trips;
 
 use App\Enums\PritomnostUserStatus;
 use App\Enums\TripState;
+use App\Models\AuditEntry;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
 use App\Models\User;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
@@ -353,11 +353,10 @@ class TripEditingTest extends DatabaseTestCase
             ->assertDontSee('name="'.self::FILE_REPORT.'"', false);
     }
 
-    public function test_secretariat_corrects_a_closed_trip_and_the_correction_is_logged(): void
+    public function test_secretariat_corrects_a_closed_trip_and_the_history_says_who_and_what(): void
     {
         $trip = BusinessTrip::factory()->closed()->create();
         $secretariat = User::factory()->secretariat()->create();
-        Log::spy();
 
         $this->actingAs($secretariat)
             ->put(route('trip.update', $trip), $this->fullFormFor($trip, ['place_start' => 'Opravené po spracovaní', 'conclusion' => 'x']))
@@ -365,9 +364,9 @@ class TripEditingTest extends DatabaseTestCase
 
         $this->assertSame('Opravené po spracovaní', $trip->fresh()->place_start);
         $this->assertSame(TripState::CLOSED, $trip->fresh()->state);
-        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'Closed trip corrected by the secretariat'
-            && $context['trip'] === $trip->id && $context['user'] === $secretariat->id
-            && in_array('place_start', $context['changed'], true))->once();
+        $entry = AuditEntry::whereMorphedTo('auditable', $trip)->where('column_name', 'place_start')->sole();
+        $this->assertTrue($entry->user->is($secretariat));
+        $this->assertSame([$trip->place_start, 'Opravené po spracovaní'], [$entry->old_value, $entry->new_value]);
     }
 
     public function test_the_traveller_cannot_change_a_closed_trip(): void

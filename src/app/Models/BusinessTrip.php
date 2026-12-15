@@ -22,6 +22,7 @@ class BusinessTrip extends Model
     public const ATTACHMENTS_DISK = 'uploads';
 
     use HasFactory;
+    use RecordsChanges;
 
     protected $casts = [
         'type' => TripType::class,

@@ -39,6 +39,7 @@ Who may call whom:
 - `TripWorkflow` is the only class that changes the state of a trip. It is the only caller of the gateway for trip absences.
 - `PritomnostGateway` is the only place that writes to the Pritomnost database (connection `dochadzka`).
 - Events carry the trip and nothing else (one flag in `TripConfirmed`). Listeners may read the trip and dispatch `DeliverMail`. They never change a trip.
+- Every change of a trip, its expenses, conference fee and refund, of a user, a functionary, a document setting and an SPP symbol is recorded in `audit_entries` by the trait `RecordsChanges` (model events), in the transaction of the change. Change these models only through an instance: a query update raises no events and leaves no record. Not recorded: passwords, the time of the last login, companions, contributions and receipts. `TripHistory` shows the record on the trip page to whoever processes trips.
 - `Documents` read the trip and the settings. They never change them.
 - `ViewModels` only read. Templates get their choices from them, not from queries.
 - `Support` classes are small helpers without workflow logic. `Deadlines` and `PublicAddress` read `config/cesty.php`; `DocumentSettings` reads and stores the `DocumentSetting` records.

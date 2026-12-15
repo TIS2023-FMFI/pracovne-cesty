@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class ConferenceFee extends Model
 {
     use HasFactory;
+    use RecordsChanges;
 
     protected $fillable = ['organiser_name', 'organiser_address', 'ico', 'iban', 'amount'];
 
@@ -19,8 +20,6 @@ class ConferenceFee extends Model
 
     /**
      * Get the business trip associated with the conference fee
-     *
-     * @return HasOne
      */
     public function businessTrip(): HasOne
     {

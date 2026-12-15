@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\DocumentSettings;
 use App\Support\TripListPeriod;
 use App\ViewModels\TripFormOptions;
+use App\ViewModels\TripHistory;
 use App\ViewModels\TripPageAccess;
 use App\ViewModels\WorkSummary;
 use Exception;
@@ -185,6 +186,7 @@ class BusinessTripController extends Controller
         return view('business-trips.edit', [
             'trip' => $trip,
             'access' => TripPageAccess::of($trip, Auth::user()),
+            'changes' => Auth::user()->can(Permission::PROCESS_TRIPS) ? TripHistory::of($trip) : null,
             'options' => TripFormOptions::forTripSeenBy($trip, Auth::user()),
             'days' => $days,
             'personalNumber' => PersonalNumber::on($trip, DocumentSettings::current()),

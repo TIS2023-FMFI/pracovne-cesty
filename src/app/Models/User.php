@@ -7,7 +7,6 @@ use App\Enums\Permission;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
-use App\ValueObjects\Iban;
 use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,7 +19,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    use CanResetPassword, HasFactory, HasRoles, Notifiable;
+    use CanResetPassword, HasFactory, HasRoles, Notifiable, RecordsChanges;
 
     protected $connection = 'cesty';
 
@@ -106,31 +105,19 @@ class User extends Authenticatable
         return self::orderBy('last_name', 'asc')->get();
     }
 
-    public static function updateIbanOfUserWithId($id, $newIban): bool
+    public function activate(): void
     {
-        // A query update bypasses the attribute cast, so the account is normalised here
-        $affectedRows = self::where('id', $id)->update(['iban' => (string) Iban::of((string) $newIban)]);
-
-        return $affectedRows > 0;
+        $this->update(['status' => UserStatus::ACTIVE]);
     }
 
-    public static function activateUserWithId($id): bool
+    public function deactivate(): void
     {
-        $affectedRows = self::where('id', $id)->update(['status' => UserStatus::ACTIVE]);
-
-        return $affectedRows > 0;
+        $this->update(['status' => UserStatus::INACTIVE]);
     }
 
     public function isActive(): bool
     {
         return $this->status === UserStatus::ACTIVE;
-    }
-
-    public static function deactivateUserWithId($id): bool
-    {
-        $affectedRows = self::where('id', $id)->update(['status' => UserStatus::INACTIVE]);
-
-        return $affectedRows > 0;
     }
 
     public static function getFullNameOfUserWithID($id): string

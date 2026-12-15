@@ -267,11 +267,8 @@ class UserController extends Controller
         if ($user == null) {
             $message = 'Vybraný používteľ neexistuje.';
         } else {
-            if (User::activateUserWithId($userId)) {
-                $message = 'Účet bol aktivovaný.';
-            } else {
-                $message = 'Účet sa nepodarilo aktivovať.';
-            }
+            $user->activate();
+            $message = 'Účet bol aktivovaný.';
         }
 
         return redirect()->route('homepage', ['inactive' => $request['inactive'], 'sort' => $request['sort']])->with('message', $message);
@@ -287,11 +284,8 @@ class UserController extends Controller
         } elseif ($userId == $currentUserId) {
             $message = 'Nemôžete deaktivovať svoj vlastný účet.';
         } else {
-            if (User::deactivateUserWithId($userId)) {
-                $message = 'Účet bol deaktivovaný.';
-            } else {
-                $message = 'Účet sa nepodarilo deaktivovať.';
-            }
+            $user->deactivate();
+            $message = 'Účet bol deaktivovaný.';
         }
 
         return redirect()->route('homepage', ['inactive' => $request['inactive'], 'sort' => $request['sort']])->with('message', $message);

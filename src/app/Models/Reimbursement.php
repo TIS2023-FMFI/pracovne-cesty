@@ -10,17 +10,16 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Reimbursement extends Model
 {
     use HasFactory;
+    use RecordsChanges;
 
     protected $casts = [
-        'reimbursement_date' => 'date'
+        'reimbursement_date' => 'date',
     ];
 
     protected $fillable = ['spp_symbol_id', 'reimbursement_date'];
 
     /**
      * Get the business trip associated with the reimbursement
-     *
-     * @return HasOne
      */
     public function businessTrip(): HasOne
     {
@@ -29,8 +28,6 @@ class Reimbursement extends Model
 
     /**
      * Get the SPP symbol associated with the reimbursement
-     *
-     * @return BelongsTo
      */
     public function sppSymbol(): BelongsTo
     {

@@ -796,4 +796,8 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
 
     </x-content-box>
+
+    @if($changes !== null)
+        <x-trip-history :changes="$changes"/>
+    @endif
 </x-layout>

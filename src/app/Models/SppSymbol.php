@@ -10,20 +10,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class SppSymbol extends Model
 {
     use HasFactory;
+    use RecordsChanges;
 
     protected $casts = [
-        'status' => SppStatus::class
+        'status' => SppStatus::class,
     ];
 
     protected $fillable = [
         'spp_symbol',  'functional_region', 'financial_centre', 'source',
-        'account', 'grantee', 'status', 'agency', 'acronym'
+        'account', 'grantee', 'status', 'agency', 'acronym',
     ];
 
     /**
      * Get the business trips associated with the SPP symbol
-     *
-     * @return HasMany
      */
     public function businessTrips(): HasMany
     {
@@ -32,8 +31,6 @@ class SppSymbol extends Model
 
     /**
      * Get the reimbursements associated with the SPP symbol
-     *
-     * @return HasMany
      */
     public function reimbursements(): HasMany
     {
@@ -50,5 +47,4 @@ class SppSymbol extends Model
     {
         return filled($this->source) ? $this->source : $usualSource;
     }
-
 }

@@ -134,7 +134,8 @@ class PritomnostGateway
 
     private function updateAccountFrom(PritomnostUser $userToSync): void
     {
-        User::where('id', $userToSync->cesty_user_id)->update([
+        // Through the model, so that a changed name or e-mail is recorded in the history
+        User::findOrFail($userToSync->cesty_user_id)->forceFill([
             'personal_id' => $userToSync->personal_id,
             'username' => $userToSync->username,
             'password' => $userToSync->password,
@@ -143,7 +144,7 @@ class PritomnostGateway
             'email' => $userToSync->email,
             'last_login' => $userToSync->last_login,
             // Other values are not defined
-        ]);
+        ])->save();
     }
 
     /** @throws PritomnostAccountNeedsLinking */

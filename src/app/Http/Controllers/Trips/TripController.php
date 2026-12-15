@@ -78,8 +78,8 @@ class TripController extends Controller
     {
         if ($request->sentBySecretariat()) {
             return $request->filesReport()
-                ? $this->workflow->correctAndFileReport($trip, $request->correction(), $request->user())
-                : $this->workflow->correct($trip, $request->correction(), $request->user());
+                ? $this->workflow->correctAndFileReport($trip, $request->correction())
+                : $this->workflow->correct($trip, $request->correction());
         }
 
         return $trip->state->allowsTravellerEdits()
