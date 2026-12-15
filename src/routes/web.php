@@ -6,13 +6,12 @@ use App\Http\Controllers\ExpenseReceiptController;
 use App\Http\Controllers\SPPController;
 use App\Http\Controllers\Trips\TripAttachmentController;
 use App\Http\Controllers\Trips\TripController;
+use App\Http\Controllers\Trips\TripDocumentController;
 use App\Http\Controllers\Trips\TripNoteController;
 use App\Http\Controllers\Trips\TripStateController;
 use App\Http\Controllers\UserController;
-use App\Models\BusinessTrip;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Symfony\Component\HttpFoundation\Response;
 
 /*
 |--------------------------------------------------------------------------
@@ -80,14 +79,7 @@ Route::controller(BusinessTripController::class)
                     ->name('add-comment');
 
                 // Export the trip details as the selected document
-                Route::get('/{trip}/export', static function (BusinessTrip $trip, Request $request) {
-                    $documentType = filter_var($request->query('fileType'), FILTER_VALIDATE_INT);
-                    if ($documentType === false) {
-                        abort(Response::HTTP_NOT_FOUND);
-                    }
-
-                    return BusinessTripController::exportPdf($trip->id, $documentType);
-                })
+                Route::get('/{trip}/export', [TripDocumentController::class, 'show'])
                     ->can('view', 'trip')
                     ->name('export');
 

@@ -1,0 +1,43 @@
+{
+    "sofiaID": "2026\/0457",
+    "name": "RNDr. Ján Novák",
+    "department": "KAI",
+    "dateStart": "02.11.2026",
+    "placeStart": "Bratislava",
+    "timeStart": "07.15",
+    "place": "Viedeň",
+    "dateEnd": "04.11.2026",
+    "placeEnd": "Bratislava",
+    "timeEnd": "19.40",
+    "sppSymbol": "SPP-2026-01",
+    "transportation": "vlastné auto",
+    "travellingExpense": "25.50",
+    "accommodationExpense": "25.50",
+    "mealsReimbursement": "Mám záujem",
+    "participationExpense": "25.50",
+    "otherExpenses": "25.50",
+    "conclusion": "Prednáška prijatá, kontakty nadviazané.",
+    "iban": "SK3112000000198742637541",
+    "address": "Mlynská dolina 1, Bratislava",
+    "withoutReimbursement": false,
+    "mealsReimbursementBool": true,
+    "mealsStart": "2026-11-02 07:15:00",
+    "days": 3,
+    "mealDeductions": {
+        "App\\ValueObjects\\MealDeductions": {
+            "\u0000App\\ValueObjects\\MealDeductions\u0000flags": "010001100"
+        }
+    },
+    "universityName": "Univerzita Komenského v Bratislave",
+    "facultyName": "Fakulta matematiky, fyziky a informatiky",
+    "addressStreet": "Mlynská dolina",
+    "addressCity": "842 48 Bratislava",
+    "internalRegulation": "1\/2023",
+    "accountDomestic": "631001",
+    "accountForeign": "631002",
+    "fundingSource": "111",
+    "vatRate": "23",
+    "organisationalUnit": "Katedra aplikovanej informatiky",
+    "personalNumberStudent": "10790002",
+    "personalNumberExtern": "10790004"
+}

@@ -2,6 +2,17 @@
 
 namespace App\Enums;
 
+use App\Documents\CompensationAgreement;
+use App\Documents\ControlSheet;
+use App\Documents\DomesticReport;
+use App\Documents\ForeignReport;
+use App\Documents\ForeignTripAffidavit;
+use App\Documents\PaymentOrder;
+use App\Documents\TripDocument;
+use App\Documents\TripForm;
+use App\Models\BusinessTrip;
+use App\Support\DocumentSettings;
+
 enum DocumentType: int
 {
     case FOREIGN_TRIP_AFFIDAVIT = 0;
@@ -12,6 +23,20 @@ enum DocumentType: int
     case FOREIGN_REPORT = 5;
     /** All data of a trip (1.6.4); printed from the current data, never kept. */
     case TRIP_FORM = 6;
+
+    /** The document of this kind for the trip (Factory Method): the one place a kind becomes a class. */
+    public function documentFor(BusinessTrip $trip, DocumentSettings $settings): TripDocument
+    {
+        return match ($this) {
+            self::FOREIGN_TRIP_AFFIDAVIT => new ForeignTripAffidavit($trip, $settings),
+            self::COMPENSATION_AGREEMENT => new CompensationAgreement($trip, $settings),
+            self::CONTROL_SHEET => new ControlSheet($trip, $settings),
+            self::PAYMENT_ORDER => new PaymentOrder($trip, $settings),
+            self::DOMESTIC_REPORT => new DomesticReport($trip, $settings),
+            self::FOREIGN_REPORT => new ForeignReport($trip, $settings),
+            self::TRIP_FORM => new TripForm($trip, $settings),
+        };
+    }
 
     public function fileName(): string
     {

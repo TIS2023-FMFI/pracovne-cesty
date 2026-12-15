@@ -1,0 +1,63 @@
+{
+    "sections": {
+        "Cestujúci": {
+            "Meno": "RNDr. Ján Novák",
+            "Osobné číslo": "10097303",
+            "Pracovisko": "KAI",
+            "Adresa": "Mlynská dolina 1, Bratislava"
+        },
+        "Cesta": {
+            "Identifikátor": "2026\/0457",
+            "Stav": "Ukončená",
+            "Druh": "Zahraničná cesta",
+            "Začiatok": "2. 11. 2026 07:15, Bratislava",
+            "Koniec": "4. 11. 2026 19:40, Bratislava",
+            "Dopravný prostriedok": "vlastné auto",
+            "Prechod hraníc tam": "2. 11. 2026 09:15",
+            "Prechod hraníc späť": "4. 11. 2026 17:40"
+        },
+        "Cieľ cesty": {
+            "Štát": "Rakúsko",
+            "Miesto": "Viedeň",
+            "Inštitúcia": "—",
+            "Účel": "konferencia",
+            "Špecifikácia účelu": "Konferencia ICALP",
+            "Odkaz na udalosť": "—",
+            "Príloha": "—",
+            "Spolucestujúci": "—"
+        },
+        "Financovanie": {
+            "ŠPP prvok": "SPP-2026-01",
+            "Číslo účtu (IBAN)": "SK3112000000198742637541",
+            "Vložné vopred – organizátor": "Hahn PLC",
+            "Vložné vopred – IBAN": "ES8903211188473737407421",
+            "Vložné vopred – suma": "120.00"
+        },
+        "Správa z cesty": {
+            "Cestovné": "25.50 EUR + 30.00",
+            "Ubytovanie": "25.50 EUR + 30.00",
+            "Poistenie": "25.50 EUR + 30.00",
+            "Záloha za cestu": "25.50 EUR + 30.00",
+            "Iné": "25.50 EUR + 30.00",
+            "Stravné": "nárokujem si",
+            "Odhad výdavkov": "350",
+            "Doklady": "—"
+        }
+    },
+    "longTexts": {
+        "Záver správy z cesty": "Prednáška prijatá, kontakty nadviazané."
+    },
+    "printedAt": "15. 12. 2026 10:30",
+    "universityName": "Univerzita Komenského v Bratislave",
+    "facultyName": "Fakulta matematiky, fyziky a informatiky",
+    "addressStreet": "Mlynská dolina",
+    "addressCity": "842 48 Bratislava",
+    "internalRegulation": "1\/2023",
+    "accountDomestic": "631001",
+    "accountForeign": "631002",
+    "fundingSource": "111",
+    "vatRate": "23",
+    "organisationalUnit": "Katedra aplikovanej informatiky",
+    "personalNumberStudent": "10790002",
+    "personalNumberExtern": "10790004"
+}
