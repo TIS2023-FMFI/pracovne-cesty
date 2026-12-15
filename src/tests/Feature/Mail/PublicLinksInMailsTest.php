@@ -9,6 +9,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 use Tests\DatabaseTestCase;
 
 /**
@@ -42,6 +43,20 @@ class PublicLinksInMailsTest extends DatabaseTestCase
 
     public function test_a_reminder_sent_by_the_scheduler_links_to_the_public_address(): void
     {
+        $trip = BusinessTrip::factory()->confirmed()->create([
+            'datetime_start' => Carbon::yesterday()->subDay()->setTime(8, 0),
+            'datetime_end' => Carbon::yesterday()->setTime(16, 0),
+        ]);
+
+        $this->artisan('trip-reports:send-reminders')->assertSuccessful();
+
+        Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->actionUrl === self::PUBLIC_URL."/trips/{$trip->id}/edit");
+    }
+
+    public function test_a_reminder_does_not_repeat_the_path_the_application_url_already_has(): void
+    {
+        // The scheduler has no request: it builds links on APP_URL, which on production is the public address
+        URL::forceRootUrl(self::PUBLIC_URL);
         $trip = BusinessTrip::factory()->confirmed()->create([
             'datetime_start' => Carbon::yesterday()->subDay()->setTime(8, 0),
             'datetime_end' => Carbon::yesterday()->setTime(16, 0),
