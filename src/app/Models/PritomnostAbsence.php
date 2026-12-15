@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class PritomnostAbsence extends Model
 {
     protected $connection = 'dochadzka';
+
     protected $table = 'absence';
 
     public $timestamps = false;
@@ -18,19 +19,18 @@ class PritomnostAbsence extends Model
         'type' => PritomnostAbsenceType::class,
         'insert_time' => 'datetime',
         'public' => 'boolean',
-        'confirmation' => 'boolean'
+        'confirmation' => 'boolean',
+        'cesty_id' => 'integer',
     ];
 
     // Mass assignable attributes
     protected $fillable = [
         'user_id', 'date_time', 'from_time', 'to_time',
-        'description', 'type', 'public', 'confirmation', 'cesty_id'
+        'description', 'type', 'public', 'confirmation', 'cesty_id',
     ];
 
     /**
      * Get the user associated with the absence
-     *
-     * @return BelongsTo
      */
     public function user(): BelongsTo
     {

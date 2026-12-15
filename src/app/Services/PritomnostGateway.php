@@ -74,50 +74,45 @@ class PritomnostGateway
     }
 
     /**
-     * Writes the absence of the traveller for every day of the trip; a vacation on such a day gives way to the trip.
-     *
-     * @return bool whether the absences were written
+     * Writes the absence of the traveller for every day of the trip; a vacation on such a day gives way to the trip,
+     * any other absence stays and its day is reported as taken.
      */
-    public function recordTripAbsences(BusinessTrip $trip, PritomnostAbsenceConfirmedStatus $confirmation): bool
+    public function recordTripAbsences(BusinessTrip $trip, PritomnostAbsenceConfirmedStatus $confirmation): AbsenceSync
     {
         $pritomnostUser = $trip->user->pritomnostUser()->first();
         if (! $pritomnostUser) {
-            return false;
+            return AbsenceSync::failure();
         }
 
         return $this->writeOrLog($trip, 'Writing the absence of a business trip to Pritomnost failed',
             fn () => $this->writeAbsences($trip, $pritomnostUser, $confirmation));
     }
 
-    /**
-     * Removes the absences written for the trip, e.g. after it was cancelled.
-     *
-     * @return bool whether the absences were removed
-     */
-    public function removeTripAbsences(BusinessTrip $trip): bool
+    /** Removes the absences written for the trip, e.g. after it was cancelled. */
+    public function removeTripAbsences(BusinessTrip $trip): AbsenceSync
     {
         $pritomnostUser = $trip->user->pritomnostUser()->first();
         if (! $pritomnostUser) {
-            return false;
+            return AbsenceSync::failure();
         }
 
         return $this->writeOrLog($trip, 'Removing the absence of a business trip from Pritomnost failed',
-            fn () => PritomnostAbsence::where('user_id', $pritomnostUser->id)
-                ->whereNotNull('cesty_id')
-                ->where('cesty_id', $trip->id)
-                ->delete());
+            function () use ($trip, $pritomnostUser) {
+                $this->deleteAbsences($trip, $pritomnostUser);
+
+                return AbsenceSync::removed();
+            });
     }
 
     /**
      * Writes the absences of the trip again after its dates or type changed; an approved absence stays approved.
-     *
-     * @return bool whether the absences were moved
+     * All in one transaction: when the new absences cannot be written, the old ones stay.
      */
-    public function moveTripAbsences(BusinessTrip $trip): bool
+    public function moveTripAbsences(BusinessTrip $trip): AbsenceSync
     {
         $pritomnostUser = $trip->user->pritomnostUser()->first();
         if (! $pritomnostUser) {
-            return false;
+            return AbsenceSync::failure();
         }
 
         $existingAbsence = PritomnostAbsence::where([
@@ -129,7 +124,12 @@ class PritomnostGateway
             ? PritomnostAbsenceConfirmedStatus::CONFIRMED
             : PritomnostAbsenceConfirmedStatus::UNCONFIRMED;
 
-        return $this->removeTripAbsences($trip) && $this->recordTripAbsences($trip, $confirmation);
+        return $this->writeOrLog($trip, 'Moving the absence of a business trip in Pritomnost failed',
+            function () use ($trip, $pritomnostUser, $confirmation) {
+                $this->deleteAbsences($trip, $pritomnostUser);
+
+                return $this->writeAbsences($trip, $pritomnostUser, $confirmation);
+            });
     }
 
     private function updateAccountFrom(PritomnostUser $userToSync): void
@@ -184,11 +184,22 @@ class PritomnostGateway
         }
     }
 
-    private function writeAbsences(BusinessTrip $trip, PritomnostUser $pritomnostUser, PritomnostAbsenceConfirmedStatus $confirmation): void
+    private function deleteAbsences(BusinessTrip $trip, PritomnostUser $pritomnostUser): void
+    {
+        PritomnostAbsence::where('user_id', $pritomnostUser->id)
+            ->whereNotNull('cesty_id')
+            ->where('cesty_id', $trip->id)
+            ->delete();
+    }
+
+    private function writeAbsences(BusinessTrip $trip, PritomnostUser $pritomnostUser, PritomnostAbsenceConfirmedStatus $confirmation): AbsenceSync
     {
         $startDate = $trip->datetime_start;
         $endDate = $trip->datetime_end;
         $dateRange = CarbonPeriod::create($startDate->copy()->startOfDay(), '1 day', $endDate->copy()->startOfDay());
+
+        $recordedDays = [];
+        $takenDays = [];
 
         foreach ($dateRange as $date) {
             $existingAbsence = PritomnostAbsence::where([
@@ -201,38 +212,56 @@ class PritomnostGateway
                 $existingAbsence = null;
             }
 
-            if (! $existingAbsence) {
-                PritomnostAbsence::create([
-                    'user_id' => $pritomnostUser->id,
-                    'date_time' => $date->format('Y-m-d'),
-                    'from_time' => $date->isSameDay($startDate) ? $startDate->format('H:i:s') : self::START_OF_DAY,
-                    'to_time' => $date->isSameDay($endDate) ? $endDate->format('H:i:s') : self::END_OF_DAY,
-                    'description' => $trip->type->inSlovak().' pracovná cesta '.$trip->place,
-                    'type' => PritomnostAbsenceType::BUSINESS_TRIP,
-                    'confirmation' => $confirmation,
-                    'cesty_id' => $trip->id,
-                    // Other values are not defined
-                ]);
+            // Changing the dates of a trip not yet confirmed has already written its absences
+            if ($existingAbsence?->cesty_id === $trip->id) {
+                $recordedDays[] = $date;
+
+                continue;
             }
+
+            if ($existingAbsence) {
+                $takenDays[] = $date;
+
+                continue;
+            }
+
+            PritomnostAbsence::create([
+                'user_id' => $pritomnostUser->id,
+                'date_time' => $date->format('Y-m-d'),
+                'from_time' => $date->isSameDay($startDate) ? $startDate->format('H:i:s') : self::START_OF_DAY,
+                'to_time' => $date->isSameDay($endDate) ? $endDate->format('H:i:s') : self::END_OF_DAY,
+                'description' => $trip->type->inSlovak().' pracovná cesta '.$trip->place,
+                'type' => PritomnostAbsenceType::BUSINESS_TRIP,
+                'confirmation' => $confirmation,
+                'cesty_id' => $trip->id,
+                // Other values are not defined
+            ]);
+            $recordedDays[] = $date;
         }
+
+        return AbsenceSync::written($recordedDays, $takenDays);
     }
 
-    /** Runs the write in one transaction of Pritomnost; a failure is logged with the trip and reported as false. */
-    private function writeOrLog(BusinessTrip $trip, string $failureMessage, callable $write): bool
+    /**
+     * Runs the write in one transaction of Pritomnost; a failure is logged with the trip and reported.
+     *
+     * @param  callable(): AbsenceSync  $write
+     */
+    private function writeOrLog(BusinessTrip $trip, string $failureMessage, callable $write): AbsenceSync
     {
         $connection = DB::connection(self::CONNECTION);
         $connection->beginTransaction();
 
         try {
-            $write();
+            $absences = $write();
             $connection->commit();
         } catch (Exception $e) {
             $connection->rollBack();
             Log::error($failureMessage, ['exception' => $e, 'trip_id' => $trip->id]);
 
-            return false;
+            return AbsenceSync::failure();
         }
 
-        return true;
+        return $absences;
     }
 }

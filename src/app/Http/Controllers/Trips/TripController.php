@@ -12,6 +12,7 @@ use App\Services\AbsenceSync;
 use App\Services\TripWorkflow;
 use App\Support\Deadlines;
 use App\Support\FormDraft;
+use App\Support\TakenDaysWarning;
 use DateTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
@@ -68,6 +69,7 @@ class TripController extends Controller
         return redirect()
             ->route('trip.edit', ['trip' => $trip])
             ->with('message', $absences->failed() ? self::ABSENCES_NOT_MOVED : self::UPDATED)
+            ->with(array_filter(['warning' => TakenDaysWarning::for($absences)]))
             ->with(FormDraft::SAVED_FLASH, true);
     }
 

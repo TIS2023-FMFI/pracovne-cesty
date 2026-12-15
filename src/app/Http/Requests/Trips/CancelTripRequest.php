@@ -6,7 +6,7 @@ use App\Models\BusinessTrip;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The secretariat cancels a trip. Its form sends nothing; a reason sent anyway replaces the traveller's one.
+ * The secretariat cancels a trip. Its form sends nothing; a reason filled in anyway replaces the traveller's one.
  */
 class CancelTripRequest extends FormRequest
 {
@@ -23,9 +23,9 @@ class CancelTripRequest extends FormRequest
         return [];
     }
 
-    /** The reason the cancelled trip keeps: the sent one, or the one it has when none was sent. */
+    /** The reason the cancelled trip keeps: the filled-in one, otherwise the one it has. */
     public function reasonFor(BusinessTrip $trip): ?string
     {
-        return $this->has(self::REASON) ? $this->input(self::REASON) : $trip->cancellation_reason;
+        return $this->filled(self::REASON) ? $this->input(self::REASON) : $trip->cancellation_reason;
     }
 }
