@@ -3,13 +3,14 @@
 namespace App\Listeners;
 
 use App\Events\NoteAdded;
+use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
  * Passes the note of the traveller to the secretariat.
  */
-class NotifySecretariatOfNote
+class NotifySecretariatOfNote implements ShouldQueue
 {
-    use SendsTripMail;
+    use QueuedMail, SendsTripMail;
 
     public function handle(NoteAdded $event): void
     {

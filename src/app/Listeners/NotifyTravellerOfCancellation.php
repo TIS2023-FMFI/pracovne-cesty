@@ -3,13 +3,14 @@
 namespace App\Listeners;
 
 use App\Events\TripCancelled;
+use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
  * Tells the traveller that the trip was cancelled.
  */
-class NotifyTravellerOfCancellation
+class NotifyTravellerOfCancellation implements ShouldQueue
 {
-    use SendsTripMail;
+    use QueuedMail, SendsTripMail;
 
     public function handle(TripCancelled $event): void
     {

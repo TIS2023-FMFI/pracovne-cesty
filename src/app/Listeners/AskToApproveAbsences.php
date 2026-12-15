@@ -7,14 +7,17 @@ use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostUser;
 use App\Support\SlovakDate;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Mail;
 
 /**
  * The absences of a confirmed trip wait in Pritomnost for approval: the approver is asked, as Pritomnost itself
  * asks for its own absences (the same mail as Aplikácia/class/day.php there). Without written absences nothing is asked.
  */
-class AskToApproveAbsences
+class AskToApproveAbsences implements ShouldQueue
 {
+    use QueuedMail;
+
     private const TEMPLATE = 'emails.synced_trip_request_admin';
 
     public function handle(TripConfirmed $event): void

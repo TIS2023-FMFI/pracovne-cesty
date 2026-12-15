@@ -3,13 +3,14 @@
 namespace App\Listeners;
 
 use App\Events\TripConfirmed;
+use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
  * Asks the traveller to come and sign the travel order of the confirmed trip.
  */
-class NotifyTravellerOfConfirmation
+class NotifyTravellerOfConfirmation implements ShouldQueue
 {
-    use SendsTripMail;
+    use QueuedMail, SendsTripMail;
 
     public function handle(TripConfirmed $event): void
     {

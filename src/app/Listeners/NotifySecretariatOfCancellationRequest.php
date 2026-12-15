@@ -3,13 +3,14 @@
 namespace App\Listeners;
 
 use App\Events\CancellationRequested;
+use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
  * Asks the secretariat to cancel the trip.
  */
-class NotifySecretariatOfCancellationRequest
+class NotifySecretariatOfCancellationRequest implements ShouldQueue
 {
-    use SendsTripMail;
+    use QueuedMail, SendsTripMail;
 
     public function handle(CancellationRequested $event): void
     {
