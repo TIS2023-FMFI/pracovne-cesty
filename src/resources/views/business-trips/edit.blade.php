@@ -1,56 +1,10 @@
 @php
-use App\Models\Country;
-use App\Models\Transport;
-use App\Models\TripPurpose;
-use App\Models\Contribution;
-use App\Models\SppSymbol;
 use App\Enums\TripType;
 use App\Enums\TripState;
 use App\Enums\DocumentType;
 use App\Enums\ReceiptKind;
-use App\Enums\SppStatus;
 use App\Enums\UserType;
 use App\Support\FormDraft;
-use Illuminate\Support\Facades\Auth;
-
-$isAdmin = Auth::user()->hasRole('admin');
-
-$sortedCountries = Country::getSortedByTripsCount();
-$countries = Country::makeSlovakiaFirst($sortedCountries)->pluck('name', 'id');
-
-$transportQuery = $isAdmin ?
-Transport::all() :
-Transport::where('user_visible', 1)
-->orWhere('id', $trip->transport_id);
-$transports = $transportQuery->pluck('name', 'id');
-
-$purposes = TripPurpose::all()->pluck('name', 'id');
-
-$contributions = Contribution::all()->pluck('name', 'id');
-
-$sppSymbolsQuery = SppSymbol::where('status', SppStatus::ACTIVE)->orderBy('spp_symbol', 'ASC');
-if ($trip->sppSymbol) {
-$sppSymbolsQuery = $sppSymbolsQuery->orWhere('id', $trip->sppSymbol->id);
-}
-if ($trip->reimbursement) {
-$sppSymbolsQuery = $sppSymbolsQuery->orWhere('id', $trip->reimbursement->sppSymbol->id);
-}
-
-$spp_symbols = $sppSymbolsQuery
-->get()
-->mapWithKeys(function ($spp) {
-    $details = array_filter([$spp->agency, $spp->acronym]);
-
-    $grantee = $spp->granteeUser
-    ? $spp->granteeUser->first_name . ' ' . $spp->granteeUser->last_name
-    : 'Unknown';
-
-    if ($spp->granteeUser?->academic_degrees) {
-    $grantee .= ' (' . $spp->granteeUser->academic_degrees . ')';
-    }
-
-    return [$spp->id => $spp->spp_symbol . ' - ' . (count($details) ? implode(', ', $details) . ', ' : '') . $grantee];
-});
 
 $tripType = $trip->type;
 $tripState = $trip->state;
@@ -219,7 +173,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                 <div class="form-row">
                     <div class="col-md-6 col-12">
-                        <x-dropdown-input name="transport_id" label="Dopravný prostriedok" :values="$transports"
+                        <x-dropdown-input name="transport_id" label="Dopravný prostriedok" :values="$options->transports"
                                           :selected="$old_transport_id"/>
                     </div>
                 </div>
@@ -237,13 +191,13 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                         <x-simple-input name="institution" label="Inštitúcia" :value="$trip->institution ?? ''"/>
                     </div>
                     <div class="col-md col-12">
-                        <x-dropdown-input name="country_id" label="Štát" :values="$countries"
+                        <x-dropdown-input name="country_id" label="Štát" :values="$options->countries"
                                           :selected="$old_country_id"/>
                     </div>
                 </div>
                 <div class="form-row">
                     <div class="col-md col-12">
-                        <x-dropdown-input name="trip_purpose_id" label="Účel cesty" :values="$purposes"
+                        <x-dropdown-input name="trip_purpose_id" label="Účel cesty" :values="$options->purposes"
                                           :selected="$trip->trip_purpose_id"/>
                     </div>
                     <div class="col-md col-12">
@@ -253,7 +207,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 </div>
                 <div class="form-row">
                     <div class="col-md-6 col-12">
-                        <x-companions-input :traveller="$trip->user" :selected="$trip->companions->modelKeys()"/>
+                        <x-companions-input :colleagues="$options->colleagues" :selected="$trip->companions->modelKeys()"/>
                     </div>
                     <div class="col-md-6 col-12 align-self-center">
                         <x-companions-list :trip="$trip"/>
@@ -275,7 +229,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 title="Prínos pre fakultu"
                 :disabled="(!$isAdmin && $tripState != TripState::NEW) || $tripState == TripState::CANCELLED">
 
-                @foreach($contributions as $id => $name)
+                @foreach($options->contributions as $id => $name)
                 @php
                 $contribution = $trip->contributions->where('id', $id)->first();
                 $detail = addslashes($contribution->pivot->detail ?? '');
@@ -337,7 +291,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 </div>
                 <div class="form-row align-items-center">
                     <div class="col-md col-12" x-show="!withoutReimbursement">
-                        <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1:" :values="$spp_symbols"
+                        <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1:" :values="$options->sppSymbols"
                                           :selected="$old_spp_symbol_id"/>
                         <small class="form-text text-muted">Chýba Vám ŠPP prvok? Napíšte sekretariátu.</small>
                     </div>
@@ -352,7 +306,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                     <div class="form-row">
                         <div class="col-md col-12">
                             <x-dropdown-input name="reimbursement_spp_symbol_id" label="ŠPP prvok 2"
-                                              :values="$spp_symbols"
+                                              :values="$options->sppSymbols"
                                               :selected="$spp2"/>
                         </div>
                         <div class="col-md col-12">
@@ -428,17 +382,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             @if($tripState->hasTravellerReturned())
             @php
-            $expenses = ['travelling' => 'Cestovné', 'accommodation' => 'Ubytovanie'];
-
-            if ($trip->conferenceFee === null) {
-            $expenses['participation'] = 'Vložné';
-            }
-
-            if($tripType === TripType::FOREIGN) {
-            $expenses = array_merge($expenses, ['insurance' => 'Poistenie', 'advance' => 'Záloha za cestu']);
-            }
-
-            $expenses['other'] = 'Iné';
+            $expenses = $trip->offeredExpenses();
 
             $mealsReimbursement = $trip->meals_reimbursement ?? true;
             // A ticked checkbox is posted, an unticked one is not: after a failed submission "absent" means unticked

@@ -29,10 +29,10 @@ Route::get('/', static function () {
     return redirect()->route('homepage');
 });
 
-Route::get('/home', static function (Request $request) {
+Route::get('/home', static function (Request $request, BusinessTripController $trips) {
     if (Auth::check()) {
         // Show trip index for logged-in user
-        return BusinessTripController::index($request);
+        return $trips->index($request);
     }
 
     // General homepage

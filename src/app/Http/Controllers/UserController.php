@@ -4,12 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Enums\UserType;
 use App\Exceptions\PritomnostAccountNeedsLinking;
+use App\Http\Requests\Users\ForgotPasswordRequest;
+use App\Http\Requests\Users\LoginRequest;
+use App\Http\Requests\Users\RegisterUserRequest;
+use App\Http\Requests\Users\ResetPasswordRequest;
 use App\Mail\SimpleMail;
 use App\Models\InvitationLink;
 use App\Models\PritomnostUser;
 use App\Models\User;
 use App\Rules\EmailAddress;
 use App\Services\PritomnostGateway;
+use App\Support\Deadlines;
 use App\Support\InvitationOutcome;
 use App\Support\PublicAddress;
 use Carbon\Carbon;
@@ -28,12 +33,7 @@ use Str;
 
 class UserController extends Controller
 {
-    /** Fields that must not travel back to the form through the session. */
-    private const NEVER_FLASHED_BACK = ['password', 'password_confirmation'];
-
     private const ADDRESS_SEPARATOR = ';';
-
-    private const DAYS_AN_INVITATION_IS_VALID = 7;
 
     private const LOGIN_FAILED = 'Zadané meno alebo heslo nie sú správne, alebo je Váš účet deaktivovaný.';
 
@@ -54,61 +54,20 @@ class UserController extends Controller
      *
      * @throws Exception
      */
-    public function store(Request $request): RedirectResponse
+    public function store(RegisterUserRequest $request): RedirectResponse
     {
-        $link = $this->validInvitationFor($request);
-
-        if (User::where('email', $link->email)->exists()) {
-            return redirect()->back()
-                ->withErrors(['email' => 'Pole e-mail už bolo zaregistrované.'])
-                ->withInput($request->except(self::NEVER_FLASHED_BACK));
-        }
-        $customMessages = [
-            'required' => 'Pole :attribute je povinné.',
-            'string' => 'Pole :attribute musí byť reťazec.',
-            'max' => 'Pole :attribute môže mať maximálne :max znakov.',
-            'email' => 'Pole :attribute musí byť platná e-mailová adresa.',
-            'unique' => 'Pole :attribute už bolo zaregistrované.',
-            'confirmed' => 'Potvrdenie :attribute sa nezhoduje.',
-            'min' => 'Pole :attribute musí obsahovať aspoň :min znakov.',
-        ];
-        $customAttributes = [
-            'first_name' => 'meno',
-            'last_name' => 'priezvisko',
-            'email' => 'e-mail',
-            'password' => 'heslo',
-            'username' => 'prihlasovacie meno',
-        ];
-
-        $validUserTypes = implode(',', [UserType::EXTERN->value, UserType::STUDENT->value]);
-        $validator = Validator::make(
-            $request->all(),
-            [
-                'first_name' => 'required|string|max:50',
-                'last_name' => 'required|string|max:50',
-                'username' => 'required|string|max:255|unique:users,username|unique:\App\Models\PritomnostUser,username',
-                'password' => 'required|string|min:8|max:255|confirmed',
-                'user_types' => 'required|in:'.$validUserTypes,
-            ],
-            $customMessages,
-            $customAttributes
-        );
-
-        if ($validator->fails()) {
-            return redirect()->back()
-                ->withErrors($validator)
-                ->withInput($request->except(self::NEVER_FLASHED_BACK));
-        }
+        $link = $request->invitation();
+        $form = $request->validated();
 
         $user = User::create([
-            'first_name' => $request->first_name,
-            'last_name' => $request->last_name,
+            'first_name' => $form['first_name'],
+            'last_name' => $form['last_name'],
             'email' => $link->email,
-            'username' => $request->username,
-            'password' => Hash::make($request->password),
+            'username' => $form['username'],
+            'password' => Hash::make($form['password']),
         ]);
 
-        $user->user_type = UserType::from($request->user_types);
+        $user->user_type = UserType::from($form['user_types']);
         $user->assignRole('traveller');
 
         $user->save();
@@ -143,9 +102,9 @@ class UserController extends Controller
     /**
      * Authenticate the user.
      */
-    public function authenticate(Request $request, PritomnostGateway $pritomnost): RedirectResponse
+    public function authenticate(LoginRequest $request, PritomnostGateway $pritomnost): RedirectResponse
     {
-        $credentials = $request->validate(['username' => 'required|string', 'password' => 'required|string']);
+        $credentials = $request->validated();
         try {
             $pritomnost->syncUser($credentials['username']);
         } catch (PritomnostAccountNeedsLinking $needsLinking) {
@@ -237,7 +196,7 @@ class UserController extends Controller
         $isRenewal = $link->exists;
         $link->fill([
             'token' => bin2hex(random_bytes(10)),
-            'expires_at' => Carbon::now()->addDays(self::DAYS_AN_INVITATION_IS_VALID),
+            'expires_at' => Carbon::now()->addDays(Deadlines::invitationValidDays()),
             'used' => false,
         ])->save();
 
@@ -262,10 +221,8 @@ class UserController extends Controller
     /**
      * Process password reset request and send reset link
      */
-    public function forgotPassword(Request $request): RedirectResponse
+    public function forgotPassword(ForgotPasswordRequest $request): RedirectResponse
     {
-        $request->validate(['email' => EmailAddress::rules()]);
-
         $user = User::where('email', $request->input('email'))->first();
         if ($user && ! $user->user_type->isExternal()) {
             return redirect()->route('homepage')
@@ -284,14 +241,8 @@ class UserController extends Controller
     /**
      * Reset password for the given user
      */
-    public function resetPassword(Request $request): RedirectResponse
+    public function resetPassword(ResetPasswordRequest $request): RedirectResponse
     {
-        $request->validate([
-            'token' => 'required|string',
-            'email' => EmailAddress::rules(),
-            'password' => 'required|string|min:8|confirmed',
-        ]);
-
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             static function (User $user, string $password) {

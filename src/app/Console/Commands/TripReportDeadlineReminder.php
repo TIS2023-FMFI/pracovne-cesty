@@ -2,23 +2,18 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use Carbon\Carbon;
-use App\Models\BusinessTrip;
 use App\Mail\SimpleMail;
+use App\Models\BusinessTrip;
+use App\Support\Deadlines;
 use App\Support\SlovakDate;
+use Carbon\Carbon;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 class TripReportDeadlineReminder extends Command
 {
-    /**
-     * Sent three days before the deadline, so the traveller still has time to file the report.
-     * The mail says "o N dni": that plural fits 2 to 4 days left; reword it if the gap changes.
-     */
-    private const DAYS_SINCE_RETURN = 7;
-
     /**
      * The name and signature of the console command.
      *
@@ -36,8 +31,9 @@ class TripReportDeadlineReminder extends Command
     /**
      * Execute the console command.
      */
-    public function handle() {
-        $tripsAwaitingReport = BusinessTrip::awaitingReportEndedOn(Carbon::now()->subDays(self::DAYS_SINCE_RETURN))->with('user')->get();
+    public function handle()
+    {
+        $tripsAwaitingReport = BusinessTrip::awaitingReportEndedOn(Carbon::now()->subDays(Deadlines::reportDeadlineReminderAfterDays()))->with('user')->get();
 
         foreach ($tripsAwaitingReport as $trip) {
             try {
@@ -53,10 +49,10 @@ class TripReportDeadlineReminder extends Command
     {
         $recipient = $trip->user->email;
         $deadline = $trip->reportDueOn();
-        $daysLeft = BusinessTrip::REPORT_DUE_DAYS - self::DAYS_SINCE_RETURN;
-        $message = 'Upozorňujeme Vás, že o ' . $daysLeft . ' dni, ' . SlovakDate::date($deadline)
-            . ', uplynie termín na podanie správy z pracovnej cesty ukončenej '
-            . SlovakDate::dateTime($trip->datetime_end) . ' na mieste ' . $trip->place . '.';
+        $daysLeft = Deadlines::reportDueDays() - Deadlines::reportDeadlineReminderAfterDays();
+        $message = 'Upozorňujeme Vás, že o '.$daysLeft.' dni, '.SlovakDate::date($deadline)
+            .', uplynie termín na podanie správy z pracovnej cesty ukončenej '
+            .SlovakDate::dateTime($trip->datetime_end).' na mieste '.$trip->place.'.';
         $viewTemplate = 'emails.trip_report_reminder_user';
 
         $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - blížiaci sa termín na podanie správy', route('trip.edit', $trip));

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Documents\PersonalNumber;
+use App\Enums\UserStatus;
 use App\Models\BusinessTrip;
 use App\Models\User;
 use App\Support\DocumentSettings;
 use App\Support\TripListPeriod;
+use App\ViewModels\TripFormOptions;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -29,7 +31,7 @@ class BusinessTripController extends Controller
      *
      * @throws Exception
      */
-    public static function index(Request $request)
+    public function index(Request $request)
     {
         $user = Auth::user();
 
@@ -89,7 +91,7 @@ class BusinessTripController extends Controller
             $request->query(self::YEAR_PARAMETER),
             in_array($request->query('filter'), self::WORK_QUEUES, true)
         );
-        $years = self::yearsToChoose($user->hasRole('admin') ? BusinessTrip::query() : $user->businessTrips(), $period->year());
+        $years = $this->yearsToChoose($user->hasRole('admin') ? BusinessTrip::query() : $user->businessTrips(), $period->year());
         $trips = $period->applyTo($trips);
 
         // Apply sorting based on the 'sort' parameter
@@ -103,12 +105,18 @@ class BusinessTripController extends Controller
         // Paginate the results
         $trips = $trips->paginate(10)->withQueryString();
 
-        // Return the dashboard view with trips and users
+        $selectedUserId = $request->query('user');
+
         return view('dashboard', [
             'trips' => $trips,
             'users' => $users,
             'years' => $years,
             'period' => $period,
+            'isAdmin' => $user->hasRole('admin'),
+            'selectedUserId' => $selectedUserId,
+            'selectedUser' => $selectedUserId ? User::find($selectedUserId) : null,
+            // The secretariat's list of people shows either the active or the deactivated accounts
+            'visibleUsersStatus' => $request->query('inactive') == 'true' ? UserStatus::INACTIVE : UserStatus::ACTIVE,
         ]);
     }
 
@@ -117,7 +125,7 @@ class BusinessTripController extends Controller
      *
      * @return list<int>
      */
-    private static function yearsToChoose(Builder|HasMany $trips, ?int $selectedYear): array
+    private function yearsToChoose(Builder|HasMany $trips, ?int $selectedYear): array
     {
         return $trips->toBase()->selectRaw('DISTINCT YEAR(datetime_start) AS year')->whereNotNull('datetime_start')
             ->pluck('year')->map(static fn ($year) => (int) $year)
@@ -127,7 +135,7 @@ class BusinessTripController extends Controller
     /**
      * Returning view with the form for adding of the new trip
      */
-    public static function create(Request $request)
+    public function create(Request $request)
     {
         $selectedUser = null;
         if ($request->has('user') && Auth::user()->hasRole('admin')) {
@@ -137,9 +145,13 @@ class BusinessTripController extends Controller
             }
         }
 
+        $traveller = $selectedUser ?? Auth::user();
+
         return view('business-trips.create', [
+            'user' => $traveller,
             'selectedUser' => $selectedUser,
-            'personalNumber' => PersonalNumber::usualFor($selectedUser ?? Auth::user(), DocumentSettings::current()),
+            'options' => TripFormOptions::forNewTrip($traveller),
+            'personalNumber' => PersonalNumber::usualFor($traveller, DocumentSettings::current()),
         ]);
     }
 
@@ -148,20 +160,24 @@ class BusinessTripController extends Controller
      *
      * @throws Exception
      */
-    public static function edit(BusinessTrip $trip)
+    public function edit(BusinessTrip $trip)
     {
         $days = $trip->durationInDays();
 
+        $isAdmin = Auth::user()->hasRole('admin');
+
         return view('business-trips.edit', [
             'trip' => $trip,
+            'isAdmin' => $isAdmin,
+            'options' => TripFormOptions::forTripSeenBy($trip, Auth::user()),
             'days' => $days,
             'personalNumber' => PersonalNumber::on($trip, DocumentSettings::current()),
-            'listUrl' => self::rememberedListUrl(),
+            'listUrl' => $this->rememberedListUrl(),
         ]);
     }
 
     /** The trip list with the filter and sort the user last had on it. */
-    private static function rememberedListUrl(): string
+    private function rememberedListUrl(): string
     {
         $query = session(self::LIST_QUERY_SESSION_KEY, '');
 

@@ -1,14 +1,8 @@
 @php
-    use App\Models\User;
     use App\Support\SlovakDate;
     use App\Enums\UserStatus;
 
-    $isAdmin = Auth::user()->hasRole('admin');
-
-    $selectedUserId = request()->query('user');
-    $selectedUser = $selectedUserId ? User::find($selectedUserId) : null;
     $selectedUserName = $selectedUser ? $selectedUser->first_name.' '.$selectedUser->last_name : '';
-    $visibleUsersStatus = request('inactive') == 'true' ? UserStatus:: INACTIVE : UserStatus::ACTIVE;
 @endphp
 
 <x-layout>
@@ -56,8 +50,8 @@
 
     @if($isAdmin)
         <x-modals.add-user/>
-        <x-modals.activate-user/>
-        <x-modals.deactivate-user/>
+        <x-modals.activate-user :user="$selectedUser"/>
+        <x-modals.deactivate-user :user="$selectedUser"/>
     @endif
 
     <div class="row">
