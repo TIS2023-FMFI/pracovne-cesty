@@ -35,7 +35,8 @@ class ChangeRole extends Command
             return self::FAILURE;
         }
 
-        $this->option('remove') ? $user->removeRole($role) : $user->assignRole($role);
+        $others = $user->accessRoles()->reject(static fn (Role $held) => $held === $role);
+        $user->changeRoles($this->option('remove') ? $others : $others->push($role));
 
         $roles = $user->accessRoles()->map(static fn (Role $held) => $held->value)->join(', ');
         $this->info("Roles of {$user->username}: ".($roles === '' ? 'none' : $roles).'.');

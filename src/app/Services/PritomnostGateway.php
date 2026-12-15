@@ -67,6 +67,14 @@ class PritomnostGateway
         return true;
     }
 
+    /** Whether the login takes the name, e-mail and password over from Pritomnost, so that they are changed only there. */
+    public function keepsAccountOf(User $person): bool
+    {
+        return $person->personal_id !== null
+            && PritomnostUser::where('personal_id', $person->personal_id)
+                ->where('personal_id', '<', self::FIRST_PLACEHOLDER_PERSONAL_ID)->exists();
+    }
+
     /** Whether the traveller has an account in Pritomnost, so that their absences can be written there. */
     public function knows(User $traveller): bool
     {

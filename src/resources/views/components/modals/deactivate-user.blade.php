@@ -1,15 +1,10 @@
-@props(['user' => null])
-@php
-    $selectedUserName = $user ? $user->first_name.' '.$user->last_name : '';
-@endphp
+@props(['user'])
 <x-modal title="Deaktivovať účet" name="deactivate-user">
-    <form action="{{ route('user.deactivate') }}" method="POST">
+    <form action="{{ route('people.deactivate', $user) }}" method="POST">
         @csrf
+        @method('PUT')
         <x-content-section>
-            <p>Naozaj chcete deaktivovať účet <b>{{$selectedUserName}}</b>?</p>
-            <input type="hidden" name="user" value="{{ $user?->id }}">
-            <input type="hidden" name="sort" value="{{ request('sort') }}">
-            <input type="hidden" name="inactive" value="{{ request('inactive') }}">
+            <p>Naozaj chcete deaktivovať účet <b>{{ $user->fullName() }}</b>?</p>
         </x-content-section>
         <div class="d-flex justify-content-end">
             <x-button>Deaktivovať</x-button>

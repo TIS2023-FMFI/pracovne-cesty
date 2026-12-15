@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\NormalizedIban;
+use App\Enums\AuditAction;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Enums\UserStatus;
@@ -25,6 +26,8 @@ class User extends Authenticatable
 
     protected $table = 'users';
 
+    private const ROLES_IN_HISTORY = 'roles';
+
     protected $hidden = ['password'];
 
     protected $casts = [
@@ -38,7 +41,7 @@ class User extends Authenticatable
     protected $fillable = [
         'first_name', 'last_name', 'academic_degrees', 'academic_degrees_after',
         'personal_id', 'department', 'address',
-        'email', 'username', 'password', 'status',
+        'email', 'username', 'password', 'status', 'user_type',
         'iban', 'spp_user_type', 'personal_id_dochadzka',
     ];
 
@@ -48,6 +51,12 @@ class User extends Authenticatable
     public function businessTrips(): HasMany
     {
         return $this->hasMany(BusinessTrip::class, 'user_id');
+    }
+
+    /** What their new trips start with; nothing until they set it in the profile. */
+    public function tripPreferences(): HasOne
+    {
+        return $this->hasOne(TripPreferences::class);
     }
 
     /**
@@ -73,6 +82,27 @@ class User extends Authenticatable
     public function accessRoles(): Collection
     {
         return $this->getRoleNames()->map(Role::tryFrom(...))->filter()->values();
+    }
+
+    /**
+     * Gives the account exactly these roles, and records it like any other change of the person.
+     *
+     * @param  Collection<int, Role>  $roles
+     */
+    public function changeRoles(Collection $roles): void
+    {
+        $this->getConnection()->transaction(function () use ($roles) {
+            $before = $this->namesOfRoles();
+            $this->syncRoles($roles->all());
+            if ($before !== $this->namesOfRoles()) {
+                $this->recordChange(AuditAction::CHANGED, self::ROLES_IN_HISTORY, $before, $this->namesOfRoles());
+            }
+        });
+    }
+
+    private function namesOfRoles(): string
+    {
+        return $this->accessRoles()->map(static fn (Role $role) => $role->value)->sort()->join(', ');
     }
 
     /** The active members of the secretariat: they get the mails about trips. */

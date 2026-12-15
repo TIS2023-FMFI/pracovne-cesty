@@ -55,16 +55,17 @@ class TripCreationTest extends DatabaseTestCase
         $this->assertSame(TripType::FOREIGN, BusinessTrip::sole()->type);
     }
 
-    public function test_the_travellers_profile_takes_over_the_personal_details_from_the_form(): void
+    public function test_the_form_completes_what_the_profile_lacks_and_changes_nothing_else(): void
     {
-        $traveller = User::factory()->employee()->create();
+        $traveller = User::factory()->extern()->create(['first_name' => 'Eva', 'department' => 'KAI', 'address' => null, 'iban' => null]);
 
         $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
             'first_name' => 'Jana', 'department' => 'KI', 'address' => 'Mlynská dolina 1',
-        ]));
+        ]))->assertSessionHasNoErrors();
 
         $traveller->refresh();
-        $this->assertSame(['Jana', 'KI', 'Mlynská dolina 1'], [$traveller->first_name, $traveller->department, $traveller->address]);
+        $this->assertSame(['Eva', 'KAI', 'Mlynská dolina 1'], [$traveller->first_name, $traveller->department, $traveller->address]);
+        $this->assertSame(TripForm::filledInFor($traveller)['iban'], $traveller->iban);
     }
 
     // Production 16. 11. 2026: a start typed as 0206-11-30 made a trip of 1800 years whose page could not be shown.
@@ -261,7 +262,7 @@ class TripCreationTest extends DatabaseTestCase
 
     public function test_an_external_traveller_must_give_an_address(): void
     {
-        $extern = User::factory()->extern()->create();
+        $extern = User::factory()->extern()->create(['address' => null]);
 
         $response = $this->actingAs($extern)->post(route('trip.store'), TripForm::filledInFor($extern, ['address' => '']));
 
@@ -302,9 +303,9 @@ class TripCreationTest extends DatabaseTestCase
         $this->actingAs($trip->user)->get(route('trip.attachment', $trip))->assertNotFound();
     }
 
-    public function test_the_secretariat_creates_a_trip_on_behalf_of_a_traveller_and_updates_their_profile(): void
+    public function test_the_secretariat_creates_a_trip_on_behalf_of_a_traveller_and_completes_their_profile(): void
     {
-        $traveller = User::factory()->employee()->create();
+        $traveller = User::factory()->employee()->create(['department' => '']);
         $secretariat = User::factory()->secretariat()->create(['department' => 'KAI']);
 
         $this->actingAs($secretariat)->post(route('trip.store'), TripForm::filledInOnBehalfOf($traveller, ['department' => 'KAG']));

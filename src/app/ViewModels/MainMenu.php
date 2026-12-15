@@ -24,6 +24,9 @@ final class MainMenu
             $links['Nepotvrdené'] = self::tripsFilteredBy('unconfirmed');
             $links['Nevyúčtované'] = self::tripsFilteredBy('unaccounted');
         }
+        if ($user->can(Permission::MANAGE_PEOPLE)) {
+            $links['Ľudia'] = route('people.index');
+        }
         if ($user->can(Permission::MANAGE_SETTINGS)) {
             $links['ŠPP prvky'] = route('spp.manage');
             $links['Nastavenia dokumentov'] = route('document-settings.edit');

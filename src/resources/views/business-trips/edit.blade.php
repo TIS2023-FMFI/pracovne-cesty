@@ -76,36 +76,11 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 title="Osobné údaje"
                 :disabled="! $access->canChangePlan">
 
+                <x-traveller-summary :traveller="$trip->user"/>
                 <div class="form-row">
-                    <div class="col-md col-12">
-                        <x-simple-input name="first_name" label="Meno" :value="$trip->user->first_name"/>
-                    </div>
-                    <div class="col-md col-12">
-                        <x-simple-input name="last_name" label="Priezvisko" :value="$trip->user->last_name"/>
-                    </div>
-                    <div class="col-md col-12">
-                        <x-simple-input name="academic_degrees" label="Tituly pred menom"
-                                        :value="$trip->user->academic_degrees ?? ''"/>
-                    </div>
-                    <div class="col-md col-12">
-                        <x-simple-input name="academic_degrees_after" label="Tituly za menom"
-                                        :value="$trip->user->academic_degrees_after ?? ''"/>
-                    </div>
-                </div>
-
-                <div class="form-row">
-                    <div class="col-md col-12">
-                        <x-simple-input name="address" label="Bydlisko" :value="$trip->user->address ?? ''"/>
-                    </div>
-                </div>
-
-                <div class="form-row">
-                    <div class="col-md col-12">
+                    <div class="col-md-4 col-12">
                         <x-simple-input name="personal_number" label="Osobné číslo" :readonly="! $access->processesTrips"
                                         :value="$personalNumber"/>
-                    </div>
-                    <div class="col-md col-12">
-                        <x-simple-input name="department" label="Pracovisko" :value="$trip->user->department"/>
                     </div>
                 </div>
                 <div class="form-row" x-show="!withoutReimbursement">

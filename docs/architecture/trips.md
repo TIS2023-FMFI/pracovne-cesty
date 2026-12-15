@@ -40,6 +40,8 @@ Who may call whom:
 - `PritomnostGateway` is the only place that writes to the Pritomnost database (connection `dochadzka`).
 - Events carry the trip and nothing else (one flag in `TripConfirmed`). Listeners may read the trip and dispatch `DeliverMail`. They never change a trip.
 - Every change of a trip, its expenses, conference fee and refund, of a user, a functionary, a document setting and an SPP symbol is recorded in `audit_entries` by the trait `RecordsChanges` (model events), in the transaction of the change. Change these models only through an instance: a query update raises no events and leaves no record. Not recorded: passwords, the time of the last login, companions, contributions and receipts. `TripHistory` shows the record on the trip page to whoever processes trips.
+- The personal data of a traveller change in their profile (`ProfileController`) or on their card (`PeopleController`), never with a trip. The trip form asks only for what `UserProfile::missingForTrip` names, and `UserProfile::fillIn` writes only into empty columns. `TripPreferences` prefill the form of a new trip. The name, e-mail and password of an account kept by Pritomnost (`PritomnostGateway::keepsAccountOf`) are not changed here.
+- The account of somebody who assigns roles is managed only by those who assign roles (`UserPolicy::manage`).
 - `Documents` read the trip and the settings. They never change them.
 - `ViewModels` only read. Templates get their choices from them, not from queries.
 - `Support` classes are small helpers without workflow logic. `Deadlines` and `PublicAddress` read `config/cesty.php`; `DocumentSettings` reads and stores the `DocumentSetting` records.

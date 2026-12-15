@@ -259,35 +259,4 @@ class UserController extends Controller
             ? redirect()->route('homepage')->with('status', __($status))
             : back()->withErrors(['email' => [__($status)]]);
     }
-
-    public function activateUser(Request $request): RedirectResponse
-    {
-        $userId = $request['user'];
-        $user = $userId ? User::find($userId) : null;
-        if ($user == null) {
-            $message = 'Vybraný používteľ neexistuje.';
-        } else {
-            $user->activate();
-            $message = 'Účet bol aktivovaný.';
-        }
-
-        return redirect()->route('homepage', ['inactive' => $request['inactive'], 'sort' => $request['sort']])->with('message', $message);
-    }
-
-    public function deactivateUser(Request $request): RedirectResponse
-    {
-        $currentUserId = Auth::user()->id;
-        $userId = $request['user'];
-        $user = $userId ? User::find($userId) : null;
-        if ($user == null) {
-            $message = 'Vybraný používteľ neexistuje.';
-        } elseif ($userId == $currentUserId) {
-            $message = 'Nemôžete deaktivovať svoj vlastný účet.';
-        } else {
-            $user->deactivate();
-            $message = 'Účet bol deaktivovaný.';
-        }
-
-        return redirect()->route('homepage', ['inactive' => $request['inactive'], 'sort' => $request['sort']])->with('message', $message);
-    }
 }

@@ -34,6 +34,9 @@
           <p></p>
           <p>V stavoch <strong>NOVÁ</strong><x-state-icon :state=TripState::NEW/> alebo <strong>POTVRDENÁ</strong><x-state-icon :state=TripState::CONFIRMED/> môže cestujúci požiadať o stornovanie cesty (cesta prejde do stavu <strong>ŽIADOSŤ O STORNO</strong><x-state-icon :state=TripState::CANCELLATION_REQUEST/>). Sekretariát vie cestu stornovať v stave <strong>NOVÁ</strong><x-state-icon :state=TripState::NEW/> alebo na žiadosť cestujúceho, ktorú urobil v stave <strong>NOVÁ</strong><x-state-icon :state=TripState::NEW/> alebo <strong>POTVRDENÁ</strong><x-state-icon :state=TripState::CONFIRMED/>. Stornovaná cesta sa zmaže z Prítomnosti na pracovisku a v systéme Pracovné cesty zostane evidovaná v stave <strong>STORNOVANÁ</strong><x-state-icon :state=TripState::CANCELLED/>.</p>
           <p></p>
+          <x-content-section title="Môj profil">
+          <p>Osobné údaje, číslo účtu a predvoľby novej cesty (miesta, časy, dopravný prostriedok, ŠPP prvok) si nastavíte v profile; otvoríte ho kliknutím na svoje meno vpravo hore. Formulár cesty údaje z profilu preberá a pýta sa len na to, čo v profile chýba.</p>
+          </x-content-section>
           <x-content-section title="Nápoveda">
           <p>Pri vypĺňaní formulára na tvorbu a editáciu pracovnej cesty môžu používatelia natrafiť na červené otázniky. Po kliknutí na otáznik sa zobrazí nápoveda, ktorá používateľovi podrobnejšie vysvetlí, ako má dané políčko vyplniť.</p>
           <x-tooltip text="Otvorili ste ukážkovú nápovedu. Opätovným kliknutím na otáznik nápovedu zavriete." icon="question-circle"></x-tooltip>
@@ -51,14 +54,13 @@
                 <li>V prípade, že ste v ponuke "<strong>Výber ŠPP prvku</strong>" zvolili možnosť "<strong>Nový prvok</strong>", formulár ostane prázdny. Vyplňte ho a stlačte "<strong>Pridať ŠPP prvok</strong>" na uloženie nového prvku.</li>
             </il>
         </x-content-section>
-        <x-content-section title="Deaktivovanie účtov">
+        <x-content-section title="Ľudia a ich účty">
             <il>
-                <li>V časti "<strong>Prehľad</strong>" vidíte zoznam používateľov. V zátvorke vidíte, či máte zobrazených aktívnych alebo neaktívnych používateľov.</li>
-                <li>Medzi aktívnymi a neaktívnymi používateľmi sa prepínate klikaním na tlačidlo "<strong>Aktívni používatelia</strong>"/"<strong>Neaktívni používatelia</strong>" (Popis na tlačidle sa mení podľa toho, na ktorý typ používateľov Vás tlačidlo prepne).</li>
-                <li>Ak kliknete na meno niektorého <strong>aktívneho</strong> používateľa, pod zoznamom používateľov sa zjaví tlačidlo "<strong>Deaktivovať účet: MENO PRIEZVISKO</strong>".</li>
-                <li>Po kliknutí na toto tlačidlo sa Vám zjaví vyskakovacie okno, kde potvrdíte, že zvolený účet skutočne chcete deaktivovať.</li>
-                <li>Ak kliknete na meno niektorého <strong>neaktívneho</strong> používateľa, pod zoznamom používateľov sa zjaví tlačidlo "<strong>Aktivovať účet: MENO PRIEZVISKO</strong>".</li>
-                <li>Po kliknutí na toto tlačidlo sa Vám zjaví vyskakovacie okno, kde potvrdíte, že zvolený účet skutočne chcete aktivovať.</li>
+                <li>V menu "<strong>Ľudia</strong>" je zoznam účtov. Človeka nájdete podľa mena, prihlasovacieho mena alebo e-mailu; deaktivované účty si zobrazíte voľbou "<strong>Deaktivované účty</strong>".</li>
+                <li>Kliknutím na meno otvoríte kartu človeka: osobné údaje, typ cestujúceho a osobné číslo v Dochádzke. Zmeny uložíte tlačidlom "<strong>Uložiť údaje</strong>".</li>
+                <li>Pri účte z Prítomnosti sa meno a e-mail menia v Prítomnosti, tu sú len na čítanie.</li>
+                <li>Na karte je aj tlačidlo "<strong>Deaktivovať účet</strong>", pri deaktivovanom účte "<strong>Aktivovať účet</strong>".</li>
+                <li>Nových ľudí pozvete tlačidlom "<strong>Poslať pozvánky</strong>" nad zoznamom.</li>
             </il>
         </x-content-section>
     </x-content-box>

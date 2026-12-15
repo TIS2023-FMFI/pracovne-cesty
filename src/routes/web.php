@@ -4,6 +4,8 @@ use App\Enums\Permission;
 use App\Http\Controllers\BusinessTripController;
 use App\Http\Controllers\DocumentSettingsController;
 use App\Http\Controllers\ExpenseReceiptController;
+use App\Http\Controllers\PeopleController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SPPController;
 use App\Http\Controllers\Trips\TripAttachmentController;
 use App\Http\Controllers\Trips\TripController;
@@ -150,18 +152,6 @@ Route::controller(UserController::class)
                     ->middleware(['auth', Authorize::using(Permission::MANAGE_PEOPLE)])
                     ->name('invite');
 
-                // Activate an inactive user
-                // Intended for the activate submit button
-                Route::post('/activateUser', 'activateUser')
-                    ->middleware(['auth', Authorize::using(Permission::MANAGE_PEOPLE)])
-                    ->name('activate');
-
-                // Deactivate an active user
-                // Intended for the deactivate submit button
-                Route::post('/deactivateUser', 'deactivateUser')
-                    ->middleware(['auth', Authorize::using(Permission::MANAGE_PEOPLE)])
-                    ->name('deactivate');
-
                 // Log user out
                 Route::post('/logout', 'logout')
                     ->middleware('auth')
@@ -206,6 +196,35 @@ Route::controller(UserController::class)
                     ->middleware('throttle:public-forms')
                     ->name('update');
             });
+    });
+
+// The person's own data, defaults of their trips and login
+Route::controller(ProfileController::class)
+    ->prefix('profile')
+    ->name('profile.')
+    ->middleware('auth')
+    ->group(static function () {
+        Route::get('/', 'edit')->name('edit');
+        Route::put('/', 'update')->name('update');
+        Route::put('/login', 'changeLogin')
+            ->middleware('throttle:change-login')
+            ->name('login');
+    });
+
+// The people with an account
+Route::controller(PeopleController::class)
+    ->prefix('people')
+    ->name('people.')
+    ->middleware(['auth', Authorize::using(Permission::MANAGE_PEOPLE)])
+    ->group(static function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{person}', 'edit')->can('manage', 'person')->name('edit');
+        Route::put('/{person}', 'update')->can('manage', 'person')->name('update');
+        Route::put('/{person}/activate', 'activate')->can('manage', 'person')->name('activate');
+        Route::put('/{person}/deactivate', 'deactivate')->can('manage', 'person')->name('deactivate');
+        Route::put('/{person}/roles', 'changeRoles')
+            ->middleware(Authorize::using(Permission::ASSIGN_ROLES))
+            ->name('roles');
     });
 
 // SPP management

@@ -123,16 +123,16 @@ class TripListTest extends DatabaseTestCase
         $this->assertNotNull(BusinessTrip::find($foreign->id));
     }
 
-    public function test_filter_takes_precedence_over_user(): void
+    public function test_the_filter_and_the_person_narrow_the_list_together(): void
     {
         $traveller = User::factory()->employee()->create();
-        $ownCompleted = BusinessTrip::factory()->for($traveller)->completed()->create();
-        $foreignNew = BusinessTrip::factory()->create();
+        $wanted = BusinessTrip::factory()->for($traveller)->create();
+        BusinessTrip::factory()->for($traveller)->completed()->create();
+        BusinessTrip::factory()->create();
 
         $response = $this->asSecretariat()->get(route('trip.index', self::ALL_YEARS + ['filter' => 'unconfirmed', 'user' => $traveller->id]));
 
-        $this->assertSame([$foreignNew->id], $this->listedIds($response));
-        $this->assertNotNull(BusinessTrip::find($ownCompleted->id));
+        $this->assertSame([$wanted->id], $this->listedIds($response));
     }
 
     public static function userParametersThatMatchNobody(): array
@@ -289,11 +289,14 @@ class TripListTest extends DatabaseTestCase
         $response->assertSee('<option value="1999" selected>', false);
     }
 
-    public function test_the_filter_links_keep_the_chosen_year(): void
+    public function test_the_filter_the_person_and_the_year_are_chosen_in_one_form(): void
     {
-        $html = $this->asSecretariat()->get(route('homepage', ['year' => 2025]))->getContent();
+        $traveller = User::factory()->employee()->create();
 
-        $this->assertMatchesRegularExpression('/href="[^"]*filter=unconfirmed[^"]*year=2025/', $html);
+        $this->asSecretariat()->get(route('homepage', ['year' => 2025, 'filter' => 'unconfirmed', 'user' => $traveller->id]))
+            ->assertSee('<option value="unconfirmed" selected>', false)
+            ->assertSee('<option value="'.$traveller->id.'" selected>', false)
+            ->assertSee('<option value="2025" selected>', false);
     }
 
     // Sorting ------------------------------------------------------------------------------------

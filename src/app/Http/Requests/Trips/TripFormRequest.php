@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Rules\EuroAmountRule;
 use App\Rules\LastsAtMostAYear;
 use App\Rules\ValidIban;
+use App\Services\UserProfile;
 use App\ValueObjects\EuroAmount;
 use App\ValueObjects\MealDeductions;
 use Illuminate\Foundation\Http\FormRequest;
@@ -56,7 +57,7 @@ abstract class TripFormRequest extends FormRequest
     /** Who travels, which need not be the sender; null when the form names nobody who exists. */
     abstract public function traveller(): ?User;
 
-    /** The traveller's own data, which the form saves to their profile. */
+    /** The traveller's own data the form asked for, to complete their profile. */
     public function travellerData(): array
     {
         return $this->validatedPart($this->travellerRules());
@@ -121,19 +122,13 @@ abstract class TripFormRequest extends FormRequest
         return $this->boolean(self::WITHOUT_REIMBURSEMENT);
     }
 
-    /** The traveller's data: names, degrees, department, and the address, which a traveller from outside must give. */
+    /** The traveller's data the trip needs and their profile lacks; the rest changes only in the profile. */
     protected function travellerRules(): array
     {
-        $address = $this->traveller()?->user_type->givesAddress() ? 'required' : 'nullable';
+        $rules = ['department' => 'required|string|max:10', 'address' => 'required|string|max:200'];
+        $traveller = $this->traveller();
 
-        return [
-            'first_name' => 'required|string|max:50',
-            'last_name' => 'required|string|max:50',
-            'academic_degrees' => 'nullable|string|max:30',
-            'academic_degrees_after' => 'nullable|string|max:30',
-            'department' => 'required|string|max:10',
-            'address' => $address.'|string|max:200',
-        ];
+        return $traveller === null ? [] : array_intersect_key($rules, array_flip(UserProfile::missingForTrip($traveller)));
     }
 
     /** Where and when the trip goes, which the traveller may still correct in the report. */

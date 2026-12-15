@@ -60,18 +60,18 @@ class RecordsChangesTest extends DatabaseTestCase
         $traveller = User::factory()->employee()->create();
         $this->actingAs(User::factory()->secretariat()->create());
 
-        $this->post(route('user.deactivate'), ['user' => $traveller->id]);
-        $this->post(route('user.activate'), ['user' => $traveller->id]);
+        $this->put(route('people.deactivate', $traveller));
+        $this->put(route('people.activate', $traveller));
 
         $this->assertSame(['status', 'status'], $this->changesOf($traveller)->pluck('column_name')->all());
     }
 
     public function test_the_iban_saved_with_a_trip_is_recorded_in_the_profile(): void
     {
-        $traveller = User::factory()->employee()->create();
+        $traveller = User::factory()->employee()->create(['iban' => null]);
 
         $this->actingAs($traveller)->post(route('trip.store'),
-            TripForm::filledInFor($traveller, ['iban' => 'SK31 1200 0000 1987 4263 7541', 'storeIban' => 'on']));
+            TripForm::filledInFor($traveller, ['iban' => 'SK31 1200 0000 1987 4263 7541']));
 
         $this->assertSame('SK3112000000198742637541', $traveller->fresh()->iban);
         $this->assertSame('SK3112000000198742637541', $this->changesOf($traveller)->firstWhere('column_name', 'iban')->new_value);

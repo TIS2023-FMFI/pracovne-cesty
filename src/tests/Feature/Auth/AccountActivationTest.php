@@ -16,10 +16,10 @@ class AccountActivationTest extends DatabaseTestCase
         $secretariat = User::factory()->secretariat()->create();
         $traveller = User::factory()->employee()->create();
 
-        $this->actingAs($secretariat)->post(route('user.deactivate'), ['user' => $traveller->id])->assertRedirect();
+        $this->actingAs($secretariat)->put(route('people.deactivate', $traveller))->assertRedirect();
         $this->assertSame(UserStatus::INACTIVE, $traveller->fresh()->status);
 
-        $this->actingAs($secretariat)->post(route('user.activate'), ['user' => $traveller->id])->assertRedirect();
+        $this->actingAs($secretariat)->put(route('people.activate', $traveller))->assertRedirect();
         $this->assertSame(UserStatus::ACTIVE, $traveller->fresh()->status);
     }
 
@@ -27,31 +27,10 @@ class AccountActivationTest extends DatabaseTestCase
     {
         $secretariat = User::factory()->secretariat()->create();
 
-        $response = $this->actingAs($secretariat)->post(route('user.deactivate'), ['user' => $secretariat->id]);
+        $response = $this->actingAs($secretariat)->put(route('people.deactivate', $secretariat));
 
         $response->assertSessionHas('message', 'Nemôžete deaktivovať svoj vlastný účet.');
         $this->assertSame(UserStatus::ACTIVE, $secretariat->fresh()->status);
-    }
-
-    public function test_an_unknown_account_is_reported(): void
-    {
-        $secretariat = User::factory()->secretariat()->create();
-
-        $this->actingAs($secretariat)->post(route('user.activate'), ['user' => 999999])
-            ->assertSessionHas('message', 'Vybraný používteľ neexistuje.');
-        $this->actingAs($secretariat)->post(route('user.deactivate'), ['user' => 999999])
-            ->assertSessionHas('message', 'Vybraný používteľ neexistuje.');
-    }
-
-    public function test_the_list_filter_and_sort_survive_the_action(): void
-    {
-        $secretariat = User::factory()->secretariat()->create();
-        $traveller = User::factory()->employee()->create();
-
-        $response = $this->actingAs($secretariat)
-            ->post(route('user.deactivate'), ['user' => $traveller->id, 'inactive' => '1', 'sort' => 'place']);
-
-        $response->assertRedirect(route('homepage', ['inactive' => '1', 'sort' => 'place']));
     }
 
     public function test_a_traveller_cannot_switch_accounts(): void
@@ -59,7 +38,7 @@ class AccountActivationTest extends DatabaseTestCase
         $traveller = User::factory()->employee()->create();
         $colleague = User::factory()->employee()->create();
 
-        $this->actingAs($traveller)->post(route('user.deactivate'), ['user' => $colleague->id])->assertForbidden();
+        $this->actingAs($traveller)->put(route('people.deactivate', $colleague))->assertForbidden();
 
         $this->assertSame(UserStatus::ACTIVE, $colleague->fresh()->status);
     }

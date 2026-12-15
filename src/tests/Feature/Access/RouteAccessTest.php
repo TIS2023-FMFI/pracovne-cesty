@@ -42,8 +42,15 @@ class RouteAccessTest extends DatabaseTestCase
         'trip.confirm' => ['put', self::PROCESSING_TRIPS],
         'trip.close' => ['put', self::PROCESSING_TRIPS],
         'user.invite' => ['post', self::PROCESSING_TRIPS],
-        'user.activate' => ['post', self::PROCESSING_TRIPS],
-        'user.deactivate' => ['post', self::PROCESSING_TRIPS],
+        'people.index' => ['get', self::PROCESSING_TRIPS],
+        'people.edit' => ['get', self::PROCESSING_TRIPS],
+        'people.update' => ['put', self::PROCESSING_TRIPS],
+        'people.activate' => ['put', self::PROCESSING_TRIPS],
+        'people.deactivate' => ['put', self::PROCESSING_TRIPS],
+        'people.roles' => ['put', ['admin']],
+        'profile.edit' => ['get', self::EVERYBODY],
+        'profile.update' => ['put', self::EVERYBODY],
+        'profile.login' => ['put', self::EVERYBODY],
         'user.logout' => ['post', self::EVERYBODY],
         'document-settings.edit' => ['get', self::PROCESSING_TRIPS],
         'document-settings.update' => ['put', self::PROCESSING_TRIPS],
@@ -114,7 +121,7 @@ class RouteAccessTest extends DatabaseTestCase
             'password.email', 'password.reset', 'password.update'];
 
         $ours = collect(app('router')->getRoutes())->map->getName()->filter()
-            ->filter(static fn (string $name) => preg_match('/^(homepage|instructions|trip|user|password|spp|document-settings)(\.|$)/', $name));
+            ->filter(static fn (string $name) => preg_match('/^(homepage|instructions|trip|user|people|profile|password|spp|document-settings)(\.|$)/', $name));
 
         $this->assertEqualsCanonicalizing([...$public, ...array_keys(self::ALLOWED)], $ours->values()->all());
     }
@@ -146,6 +153,7 @@ class RouteAccessTest extends DatabaseTestCase
             in_array($route, ['trip.receipt', 'trip.receipt.delete'], true) => [$trip, $trip->receipts()->sole()],
             in_array($route, ['trip.index', 'trip.create', 'trip.store'], true) => [],
             str_starts_with($route, 'trip.') => [$trip, 'fileType' => self::UNKNOWN_DOCUMENT],
+            str_starts_with($route, 'people.') && $route !== 'people.index' => [$trip->user],
             in_array($route, ['spp.edit', 'spp.update'], true) => ['id' => 1],
             default => [],
         };

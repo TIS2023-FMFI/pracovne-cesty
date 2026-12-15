@@ -73,7 +73,7 @@ class TripWorkflow
                     $storedAttachment = $this->storeAttachment($trip, $submission->attachment);
                 }
 
-                $traveller->update($submission->travellerData + $this->ibanForProfile($submission));
+                UserProfile::fillIn($traveller, $submission->travellerData);
                 $trip->country->incrementTripsCount();
 
                 return $trip;
@@ -114,7 +114,7 @@ class TripWorkflow
                 $this->removeConferenceFee($trip);
             }
 
-            $trip->user->update($submission->travellerData);
+            UserProfile::fillIn($trip->user, $submission->travellerData);
         });
     }
 
@@ -367,7 +367,7 @@ class TripWorkflow
                 }
 
                 $this->saveContributions($trip, $submission->contributions ?? []);
-                $trip->user->update($submission->travellerData);
+                UserProfile::fillIn($trip->user, $submission->travellerData);
 
                 $this->saveTripData($trip, $submission->tripData + $stateChange);
                 $this->saveCompanions($trip, $submission->companionIds);
@@ -413,12 +413,6 @@ class TripWorkflow
         }
 
         return false;
-    }
-
-    /** @return array<string, string> the account number for the profile, when the traveller wants it there */
-    private function ibanForProfile(TripSubmission $submission): array
-    {
-        return $submission->ibanForProfile === null ? [] : ['iban' => $submission->ibanForProfile];
     }
 
     /** @return string the name the file is stored under */

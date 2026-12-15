@@ -1,10 +1,11 @@
 @php
+    use App\Models\TripPreferences;
     use App\Support\FormDraft;
 
     $old_country_id = old("country_id");
-    $old_transport_id = old("transport_id");
+    $old_transport_id = old("transport_id", $preferences->transport_id);
     $old_trip_purpose_id = old("trip_purpose_id");
-    $old_spp_symbol_id = old("spp_symbol_id");
+    $old_spp_symbol_id = old("spp_symbol_id", $preferences->spp_symbol_id);
     $old_reimbursement_spp_symbol_id = old("reimbursement_spp_symbol_id");
 
     $userType = $user->user_type;
@@ -35,46 +36,14 @@
             @csrf
             <x-simple-input name="target_user" :value="$user->id" hidden/>
             <x-content-section title="Osobné údaje">
+                <x-traveller-summary :traveller="$user"/>
                 <div class="form-row">
-                    <div class="col-md col-12">
-                        <x-simple-input name="first_name" label="Meno" :value="$user->first_name"/>
-                    </div>
-                    <div class="col-md col-12">
-                        <x-simple-input name="last_name" label="Priezvisko" :value="$user->last_name"/>
-                    </div>
-                    <div class="col-md col-12">
-                        <x-simple-input name="academic_degrees" label="Tituly pred menom" :value="$user->academic_degrees ?? ''"/>
-                    </div>
-                    <div class="col-md col-12">
-                        <x-simple-input name="academic_degrees_after" label="Tituly za menom" :value="$user->academic_degrees_after ?? ''"/>
-                    </div>
-                </div>
-
-                <x-simple-input name="address" label="Bydlisko" :value="$user->address ?? ''"/>
-
-                <div class="form-row">
-                    <div class="col-md col-12">
+                    <div class="col-md-4 col-12">
                         <x-simple-input name="personal_number" label="Osobné číslo" :readonly="true" :value="$personalNumber"/>
                     </div>
-                    <div class="col-md col-12">
-                        <x-simple-input name="department" label="Pracovisko" :value="$user->department ?? ''"/>
-                    </div>
-                </div>
-
-                <div class="form-row" x-show="!withoutReimbursement">
-                    <x-tooltip
-                        text="Číslo účtu je podľa možností už predvyplnené na základe údajov z profilu cestujúceho /
-                        predchádzajúcej pracovnej cesty. Ak si želáte použiť dané čislo účtu, nemusíte robiť nič.
-                        Pre použitie iného čísla účtu len pre túto pracovnú cestu stačí, keď dané číslo zadáte do
-                        príslušného poľa. Ak si však želáte, aby sa toto nové číslo účtu zobrazovalo ako prednastavené
-                        pre budúce pracovné cesty, zaškrtnite prosím aj príslušné okienko na jeho uloženie."
-                        icon="question-circle">
-                    </x-tooltip>
-                    <div class="col-md-6 col-12">
+                    <div class="col-md-8 col-12" x-show="!withoutReimbursement">
                         <x-simple-input name="iban" label="Číslo účtu" :value="$user->iban ?? ''"/>
-                    </div>
-                    <div class="mr-2 ml-2 mt-5">
-                        <input type = 'checkbox' name='storeIban' @checked(old('storeIban'))> Uložiť číslo účtu?
+                        <p class="small text-muted">{{ filled($user->iban) ? 'Číslo účtu z profilu. Ak ho tu zmeníte, zmena platí len pre túto cestu.' : 'Uloží sa aj do profilu.' }}</p>
                     </div>
                 </div>
             </x-content-section>
@@ -84,8 +53,8 @@
                     <x-content-section
                         title="Začiatok cesty"
                         class="col-md col-12">
-                        <x-simple-input name="place_start" label="Miesto"/>
-                        <x-date-time-input name="datetime_start" label="Dátum a čas" default-time="08:00" accessible-name="Začiatok cesty"/>
+                        <x-simple-input name="place_start" label="Miesto" :value="$preferences->place_start ?? ''"/>
+                        <x-date-time-input name="datetime_start" label="Dátum a čas" :default-time="$preferences->time_start ?? TripPreferences::USUAL_TIME_START" accessible-name="Začiatok cesty"/>
                     </x-content-section>
 
                     <x-tooltip
@@ -100,8 +69,8 @@
                     <x-content-section
                         title="Koniec cesty"
                         class="col-md col-12">
-                        <x-simple-input name="place_end" label="Miesto"/>
-                        <x-date-time-input name="datetime_end" label="Dátum a čas" default-time="18:00" accessible-name="Koniec cesty"/>
+                        <x-simple-input name="place_end" label="Miesto" :value="$preferences->place_end ?? ''"/>
+                        <x-date-time-input name="datetime_end" label="Dátum a čas" :default-time="$preferences->time_end ?? TripPreferences::USUAL_TIME_END" accessible-name="Koniec cesty"/>
                         <p class="small text-muted d-none" data-end-date-hint role="status">Dátum je predvyplnený podľa začiatku cesty. Pri viacdňovej ceste ho zmeňte.</p>
                         <script type="module" src="{{ asset('js/trip-dates.js') }}"></script>
                     </x-content-section>

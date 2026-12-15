@@ -23,9 +23,23 @@ class MenuAndWorkSummaryTest extends DatabaseTestCase
             array_keys(MainMenu::for($factory->management()->create()))
         );
         $this->assertSame(
-            ['Všetky cesty', 'Moje cesty', 'Nová cesta', 'Nepotvrdené', 'Nevyúčtované', 'ŠPP prvky', 'Nastavenia dokumentov', 'Návod'],
+            ['Všetky cesty', 'Moje cesty', 'Nová cesta', 'Nepotvrdené', 'Nevyúčtované', 'Ľudia', 'ŠPP prvky', 'Nastavenia dokumentov', 'Návod'],
             array_keys(MainMenu::for($factory->secretariat()->create()))
         );
+    }
+
+    public function test_the_home_page_repeats_nothing_from_the_menu_but_adds_a_trip_for_the_chosen_person(): void
+    {
+        $person = User::factory()->employee()->create();
+        $this->actingAs(User::factory()->secretariat()->create());
+
+        $html = $this->get(route('homepage'))->assertDontSee('Pridať cestu')->getContent();
+        $this->assertSame(1, substr_count($html, route('spp.manage')));
+        $this->assertSame(1, substr_count($html, route('instructions')));
+
+        $this->get(route('homepage', ['user' => $person->id]))
+            ->assertSee(route('trip.create', ['user' => $person->id]), false)
+            ->assertSee('ako '.$person->fullName());
     }
 
     public function test_the_summary_counts_the_trips_its_lists_show(): void

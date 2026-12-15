@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\DatabaseTestCase;
 use Tests\Support\PdfText;
-use Tests\Support\XlsxText;
 use Tests\Support\TripForm;
+use Tests\Support\XlsxText;
 
 /**
  * An account number is kept, shown and printed without spaces (it is copied into SOFIA as it is) and a typo
@@ -35,10 +35,10 @@ class IbanTest extends DatabaseTestCase
 
     public function test_a_new_trip_and_the_profile_keep_the_account_without_spaces(): void
     {
-        $traveller = User::factory()->employee()->create();
+        $traveller = User::factory()->employee()->create(['iban' => null]);
 
         $this->actingAs($traveller)
-            ->post(route('trip.store'), TripForm::filledInFor($traveller, ['iban' => self::TYPED, 'storeIban' => 'on']))
+            ->post(route('trip.store'), TripForm::filledInFor($traveller, ['iban' => self::TYPED]))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(self::STORED, DB::table('business_trips')->value('iban'));
@@ -99,7 +99,7 @@ class IbanTest extends DatabaseTestCase
 
         $this->actingAs($trip->user)->get(route('trip.edit', $trip))
             ->assertOk()
-            ->assertSee('value="' . self::STORED . '"', false);
+            ->assertSee('value="'.self::STORED.'"', false);
 
         $this->assertSame(self::TYPED, DB::table('business_trips')->where('id', $trip->id)->value('iban'));
     }

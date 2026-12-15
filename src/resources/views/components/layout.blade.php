@@ -35,7 +35,7 @@
                         @endforeach
                     </nav>
                     <div class="d-flex align-items-center ml-auto">
-                    <span class="text-white mx-2"><b>{{Auth::user()->first_name.' '.Auth::user()->last_name}}</b></span>
+                    <a class="text-white mx-2" href="{{ route('profile.edit') }}" title="Môj profil"><b>{{ Auth::user()->fullName() }}</b> (<u>profil</u>)</a>
                     <form method="POST" action="{{ route('user.logout') }}" data-form-draft-logout>
                         @csrf
                         <button class="btn btn-sm btn-danger">

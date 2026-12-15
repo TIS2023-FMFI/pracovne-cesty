@@ -36,6 +36,13 @@ class RouteServiceProvider extends ServiceProvider
                 ->response(fn () => back()->with('message', 'Príliš veľa pokusov o prihlásenie. Skúste to znova o minútu.'));
         });
 
+        // The form asks for the current password: guessing it is limited like guessing at the login
+        RateLimiter::for('change-login', function (Request $request) {
+            return Limit::perMinute(self::LOGIN_ATTEMPTS_PER_MINUTE)
+                ->by($request->user()->id)
+                ->response(fn () => back()->with('warning', 'Príliš veľa pokusov. Skúste to znova o minútu.'));
+        });
+
         RateLimiter::for('public-forms', function (Request $request) {
             return Limit::perMinute(self::PUBLIC_FORM_SUBMISSIONS_PER_MINUTE)->by($request->ip());
         });

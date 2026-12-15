@@ -30,8 +30,8 @@ class DocumentDetailsTest extends DatabaseTestCase
     {
         $traveller = User::factory()->employee()->create();
 
-        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
-            'academic_degrees' => 'prof. RNDr.', 'academic_degrees_after' => 'PhD.',
+        $this->actingAs($traveller)->put(route('profile.update'), TripForm::filledInFor($traveller, [
+            'transport_id' => null, 'academic_degrees' => 'prof. RNDr.', 'academic_degrees_after' => 'PhD.',
         ]))->assertSessionHasNoErrors();
 
         $this->assertSame('PhD.', $traveller->fresh()->academic_degrees_after);

@@ -30,9 +30,9 @@ class TripEditingTest extends DatabaseTestCase
 
     // Traveller ----------------------------------------------------------------------------------
 
-    public function test_traveller_edits_a_new_trip_and_their_profile_with_it(): void
+    public function test_traveller_edits_a_new_trip_and_completes_their_profile_with_it(): void
     {
-        $trip = BusinessTrip::factory()->create();
+        $trip = BusinessTrip::factory()->for(User::factory()->employee()->create(['department' => '']))->create();
 
         $response = $this->actingAs($trip->user)->put(route('trip.update', $trip), $this->fullFormFor($trip, [
             'place' => 'Žilina', 'department' => 'KI',
@@ -135,10 +135,10 @@ class TripEditingTest extends DatabaseTestCase
 
     // Secretariat --------------------------------------------------------------------------------
 
-    public function test_secretariat_edits_a_new_trip_and_the_travellers_profile_not_its_own(): void
+    public function test_secretariat_edits_a_new_trip_and_completes_the_travellers_profile_not_its_own(): void
     {
         $secretariat = User::factory()->secretariat()->create(['department' => 'KAI']);
-        $trip = BusinessTrip::factory()->create();
+        $trip = BusinessTrip::factory()->for(User::factory()->employee()->create(['department' => '']))->create();
 
         $response = $this->actingAs($secretariat)->put(route('trip.update', $trip), $this->fullFormFor($trip, [
             'place' => 'Žilina', 'department' => 'KI',

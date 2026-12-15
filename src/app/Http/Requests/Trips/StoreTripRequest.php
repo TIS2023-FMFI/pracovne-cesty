@@ -33,9 +33,6 @@ class StoreTripRequest extends TripFormRequest
 
     private const DUPLICATE_MESSAGE = 'Cesta s rovnakými údajmi už v systéme existuje a preto táto cesta nebola uložená.';
 
-    /** The checkbox that saves the IBAN of the trip to the traveller's profile as well. */
-    private const STORE_IBAN = 'storeIban';
-
     private const ATTACHMENT = 'upload_name';
 
     private const FEE_INVOICES = 'fee_invoices';
@@ -113,6 +110,12 @@ class StoreTripRequest extends TripFormRequest
         }];
     }
 
+    /** The account number of the first trip completes the profile too. */
+    public function travellerData(): array
+    {
+        return parent::travellerData() + $this->safe()->only(['iban']);
+    }
+
     /** Everything the form sent, to be saved by TripWorkflow::create. */
     public function submission(): TripSubmission
     {
@@ -125,7 +128,6 @@ class StoreTripRequest extends TripFormRequest
             contributions: $this->contributionsOfExternalTraveller(),
             feeInvoices: $this->feeInvoices(),
             attachment: $this->attachment(),
-            ibanForProfile: $this->ibanForProfile(),
         );
     }
 
@@ -143,12 +145,6 @@ class StoreTripRequest extends TripFormRequest
     private function contributionsOfExternalTraveller(): ?array
     {
         return $this->traveller()->user_type->statesContribution() ? $this->contributions() : null;
-    }
-
-    /** The IBAN to save to the traveller's profile too, or null when the traveller does not want that. */
-    private function ibanForProfile(): ?string
-    {
-        return $this->input(self::STORE_IBAN) !== null && ! $this->withoutReimbursement() ? $this->input('iban') : null;
     }
 
     private function attachment(): ?UploadedFile

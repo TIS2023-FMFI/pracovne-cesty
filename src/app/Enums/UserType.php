@@ -9,6 +9,16 @@ enum UserType: int
     case STUDENT = 2;
     case EXTERN = 3;
 
+    public function inSlovak(): string
+    {
+        return match ($this) {
+            self::EMPLOYEE => 'Zamestnanec',
+            self::PHD_STUDENT => 'Doktorand',
+            self::STUDENT => 'Študent',
+            self::EXTERN => 'Externista',
+        };
+    }
+
     /** The traveller fills in their address, which the Compensation Agreement prints. */
     public function givesAddress(): bool
     {

@@ -15,7 +15,7 @@ class TravellerAddressTest extends DatabaseTestCase
 
     public function test_the_secretariat_must_give_the_address_of_a_traveller_from_outside(): void
     {
-        $student = User::factory()->student()->create();
+        $student = User::factory()->student()->create(self::NO_ADDRESS);
 
         $this->actingAs(User::factory()->secretariat()->create())
             ->post(route('trip.store'), TripForm::filledInOnBehalfOf($student, self::NO_ADDRESS))
@@ -26,7 +26,7 @@ class TravellerAddressTest extends DatabaseTestCase
 
     public function test_an_employee_needs_no_address_even_when_a_student_plans_the_trip_for_them(): void
     {
-        $employee = User::factory()->employee()->create();
+        $employee = User::factory()->employee()->create(self::NO_ADDRESS);
         $sender = User::factory()->student()->withRole(Role::ADMIN)->create();
 
         $this->actingAs($sender)
