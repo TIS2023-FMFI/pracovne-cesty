@@ -30,8 +30,8 @@ class QueuedTripMailsTest extends DatabaseTestCase
 
         config(['queue.default' => 'database']);
         // The secretariat, who gets the mail about a note: two people
-        User::factory()->admin()->create(['email' => 'prva@example.com']);
-        User::factory()->admin()->create(['email' => 'druha@example.com']);
+        User::factory()->secretariat()->create(['email' => 'prva@example.com']);
+        User::factory()->secretariat()->create(['email' => 'druha@example.com']);
         $this->trip = BusinessTrip::factory()->create();
     }
 

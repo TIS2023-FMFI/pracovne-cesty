@@ -26,7 +26,6 @@ class BusinessTripFactoryTest extends DatabaseTestCase
         $this->assertSame(TripState::NEW, $trip->state);
         $this->assertSame(TripType::DOMESTIC, $trip->type);
         $this->assertSame(Country::getIdOf('Slovensko'), $trip->country_id);
-        $this->assertTrue($trip->user->hasRole('traveller'));
         $this->assertNotNull($trip->sppSymbol);
         $this->assertTrue($trip->datetime_end->isAfter($trip->datetime_start));
     }
@@ -61,7 +60,7 @@ class BusinessTripFactoryTest extends DatabaseTestCase
     public function test_owner_and_secretariat_can_open_a_trip_in_every_state(TripState $state): void
     {
         $owner = User::factory()->employee()->create();
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
 
         $trip = BusinessTrip::factory()->for($owner)->inState($state)->create();
 

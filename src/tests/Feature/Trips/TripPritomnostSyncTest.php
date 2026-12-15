@@ -38,7 +38,7 @@ class TripPritomnostSyncTest extends DatabaseTestCase
         parent::setUp();
 
         Mail::fake();
-        $this->secretariat = User::factory()->admin()->create();
+        $this->secretariat = User::factory()->secretariat()->create();
     }
 
     public function test_confirming_a_trip_writes_one_unconfirmed_absence_per_day(): void

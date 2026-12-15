@@ -1,3 +1,4 @@
+@use('App\Enums\Permission')
 @use('App\Enums\TripState')
 @use('App\Support\SlovakDate')
 @props(['trip'])
@@ -13,7 +14,7 @@
                         <b>{{ $trip->sofia_id }}</b>
                     </div>
                     <div class="col-12">
-                        @if(Auth::user()->hasRole('admin'))
+                        @if(Auth::user()->can(Permission::VIEW_ALL_TRIPS))
                             {{ $trip->user->first_name.' '.$trip->user->last_name.': '}}
                         @endif
                             {{ $trip->place }}

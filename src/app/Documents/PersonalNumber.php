@@ -21,7 +21,7 @@ final class PersonalNumber
         return match ($traveller->user_type) {
             UserType::PHD_STUDENT, UserType::STUDENT => $settings->value('personal_number_student'),
             UserType::EXTERN => $settings->value('personal_number_extern'),
-            UserType::EMPLOYEE, UserType::ADMIN => $traveller->personal_id ?? '',
+            UserType::EMPLOYEE => $traveller->personal_id ?? '',
         };
     }
 

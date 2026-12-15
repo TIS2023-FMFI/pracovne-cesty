@@ -21,7 +21,7 @@ class ConfirmTripRequest extends FormRequest
 
     public function authorize(): bool
     {
-        // Only the secretariat reaches the route (role middleware)
+        // Only the secretariat reaches the route (permission to process trips)
         return true;
     }
 

@@ -9,14 +9,14 @@ use App\Models\BusinessTrip;
 use App\Models\User;
 
 /**
- * The two mails about a trip: to every member of the secretariat, and to the traveller; both link to the trip.
+ * The two mails about a trip: to the secretariat (but for the traveller, who may be one of them), and to the traveller; both link to the trip.
  */
 trait SendsTripMail
 {
     private function mailSecretariat(BusinessTrip $trip, string $template, string $subject): void
     {
         $message = MailMessageTexts::getDefaultMessageTextAdmin($trip);
-        foreach (User::getAdminEmails() as $recipient) {
+        foreach (User::secretariat()->whereKeyNot($trip->user_id)->pluck('email') as $recipient) {
             DeliverMail::dispatch(new SimpleMail($message, $recipient, $template, $subject, route('trip.edit', $trip)));
         }
     }

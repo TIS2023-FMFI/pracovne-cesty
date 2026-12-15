@@ -15,7 +15,7 @@ class PersonalNumberTest extends DatabaseTestCase
     public function test_employees_and_the_secretariat_have_their_own_number(): void
     {
         $this->assertUsual('10701234', User::factory()->employee()->create(['personal_id' => '10701234']));
-        $this->assertUsual('10701235', User::factory()->admin()->create(['personal_id' => '10701235']));
+        $this->assertUsual('10701235', User::factory()->secretariat()->create(['personal_id' => '10701235']));
     }
 
     public function test_students_and_doctoral_students_share_one_number(): void

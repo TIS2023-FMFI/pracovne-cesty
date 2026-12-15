@@ -90,7 +90,7 @@ class FormRefusalOutcomesTest extends DatabaseTestCase
 
     public function test_a_refused_new_spp_symbol_names_the_fields_and_a_missing_grantee(): void
     {
-        $response = $this->actingAs(User::factory()->admin()->create())->from(self::FORM_PAGE)
+        $response = $this->actingAs(User::factory()->secretariat()->create())->from(self::FORM_PAGE)
             ->post(route('spp.store'), ['grantee' => 99999, 'spp_symbol' => str_repeat('a', 40)]);
 
         $response->assertRedirect(self::FORM_PAGE);
@@ -108,7 +108,7 @@ class FormRefusalOutcomesTest extends DatabaseTestCase
     {
         $symbol = SppSymbol::factory()->active()->create();
 
-        $response = $this->actingAs(User::factory()->admin()->create())->from(self::FORM_PAGE)
+        $response = $this->actingAs(User::factory()->secretariat()->create())->from(self::FORM_PAGE)
             ->put(route('spp.update', $symbol->id), ['grantee' => 99999, 'spp_symbol' => str_repeat('a', 40)]);
 
         $response->assertRedirect(self::FORM_PAGE);

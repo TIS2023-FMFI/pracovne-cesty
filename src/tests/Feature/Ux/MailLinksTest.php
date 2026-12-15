@@ -24,7 +24,7 @@ class MailLinksTest extends DatabaseTestCase
         parent::setUp();
 
         Mail::fake();
-        $this->secretariat = User::factory()->admin()->create();
+        $this->secretariat = User::factory()->secretariat()->create();
     }
 
     public function test_new_trip_mail_opens_the_trip(): void

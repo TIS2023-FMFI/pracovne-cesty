@@ -292,7 +292,7 @@ class TripCreationTest extends DatabaseTestCase
         $trip = BusinessTrip::sole();
         Storage::disk('uploads')->assertExists($trip->upload_name);
         $this->actingAs($traveller)->get(route('trip.attachment', $trip))->assertOk();
-        $this->actingAs(User::factory()->admin()->create())->get(route('trip.attachment', $trip))->assertOk();
+        $this->actingAs(User::factory()->secretariat()->create())->get(route('trip.attachment', $trip))->assertOk();
     }
 
     public function test_a_trip_without_attachment_has_nothing_to_download(): void
@@ -305,7 +305,7 @@ class TripCreationTest extends DatabaseTestCase
     public function test_the_secretariat_creates_a_trip_on_behalf_of_a_traveller_and_updates_their_profile(): void
     {
         $traveller = User::factory()->employee()->create();
-        $secretariat = User::factory()->admin()->create(['department' => 'KAI']);
+        $secretariat = User::factory()->secretariat()->create(['department' => 'KAI']);
 
         $this->actingAs($secretariat)->post(route('trip.store'), TripForm::filledInOnBehalfOf($traveller, ['department' => 'KAG']));
 
@@ -316,7 +316,7 @@ class TripCreationTest extends DatabaseTestCase
 
     public function test_an_unknown_traveller_is_reported_back(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $traveller = User::factory()->employee()->create();
 
         $response = $this->actingAs($secretariat)->post(route('trip.store'), TripForm::filledInFor($traveller, ['target_user' => 999999]));
@@ -329,10 +329,10 @@ class TripCreationTest extends DatabaseTestCase
     {
         $traveller = User::factory()->employee()->create();
 
-        $response = $this->actingAs(User::factory()->admin()->create())->get(route('trip.create', ['user' => $traveller->id]));
+        $response = $this->actingAs(User::factory()->secretariat()->create())->get(route('trip.create', ['user' => $traveller->id]));
 
         $response->assertOk();
-        $this->assertTrue($response->viewData('selectedUser')->is($traveller));
+        $this->assertTrue($response->viewData('user')->is($traveller));
     }
 
     public function test_a_traveller_cannot_open_the_form_for_somebody_else(): void
@@ -343,7 +343,7 @@ class TripCreationTest extends DatabaseTestCase
         $response = $this->actingAs($traveller)->get(route('trip.create', ['user' => $colleague->id]));
 
         $response->assertOk();
-        $this->assertNull($response->viewData('selectedUser'));
+        $this->assertTrue($response->viewData('user')->is($traveller));
     }
 
     private function submitTripStartingIn(int $days, string $countryName): TestResponse

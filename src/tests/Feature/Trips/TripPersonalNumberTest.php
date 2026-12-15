@@ -39,7 +39,7 @@ class TripPersonalNumberTest extends DatabaseTestCase
     {
         $extern = User::factory()->extern()->create(['personal_id' => null]);
 
-        $this->actingAs(User::factory()->admin()->create())->get(route('trip.create', ['user' => $extern->id]))
+        $this->actingAs(User::factory()->secretariat()->create())->get(route('trip.create', ['user' => $extern->id]))
             ->assertSee('value="10790004"', false);
     }
 
@@ -130,7 +130,7 @@ class TripPersonalNumberTest extends DatabaseTestCase
 
     private function updateAsSecretariat(BusinessTrip $trip, array $overrides): TestResponse
     {
-        return $this->update(User::factory()->admin()->create(), $trip, $overrides);
+        return $this->update(User::factory()->secretariat()->create(), $trip, $overrides);
     }
 
     private function update(User $user, BusinessTrip $trip, array $overrides): TestResponse

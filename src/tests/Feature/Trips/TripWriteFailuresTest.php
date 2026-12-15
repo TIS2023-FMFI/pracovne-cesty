@@ -39,7 +39,7 @@ class TripWriteFailuresTest extends DatabaseTestCase
     {
         parent::setUp();
         Mail::fake();
-        $this->secretariat = User::factory()->admin()->create();
+        $this->secretariat = User::factory()->secretariat()->create();
     }
 
     public function test_a_failed_write_to_pritomnost_still_confirms_the_trip_and_says_so(): void

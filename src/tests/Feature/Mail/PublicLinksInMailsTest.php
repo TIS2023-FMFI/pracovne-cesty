@@ -27,7 +27,7 @@ class PublicLinksInMailsTest extends DatabaseTestCase
 
         config(['cesty.public_url' => self::PUBLIC_URL]);
         Mail::fake();
-        User::factory()->admin()->create(); // the secretariat, who gets the mail about a note
+        User::factory()->secretariat()->create(); // the secretariat, who gets the mail about a note
     }
 
     public function test_a_trip_mail_links_to_the_public_address(): void
@@ -69,7 +69,7 @@ class PublicLinksInMailsTest extends DatabaseTestCase
 
     public function test_an_invitation_links_to_the_public_address(): void
     {
-        $this->actingAs(User::factory()->admin()->create())->post(route('user.invite'), ['email' => 'jana@example.com']);
+        $this->actingAs(User::factory()->secretariat()->create())->post(route('user.invite'), ['email' => 'jana@example.com']);
 
         Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => str_contains($mail->messageText, self::PUBLIC_URL.'/user/register?token='));
     }

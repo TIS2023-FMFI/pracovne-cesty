@@ -13,7 +13,7 @@ class AccountActivationTest extends DatabaseTestCase
 {
     public function test_secretariat_deactivates_and_reactivates_an_account(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $traveller = User::factory()->employee()->create();
 
         $this->actingAs($secretariat)->post(route('user.deactivate'), ['user' => $traveller->id])->assertRedirect();
@@ -25,7 +25,7 @@ class AccountActivationTest extends DatabaseTestCase
 
     public function test_the_secretariat_cannot_deactivate_its_own_account(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
 
         $response = $this->actingAs($secretariat)->post(route('user.deactivate'), ['user' => $secretariat->id]);
 
@@ -35,7 +35,7 @@ class AccountActivationTest extends DatabaseTestCase
 
     public function test_an_unknown_account_is_reported(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
 
         $this->actingAs($secretariat)->post(route('user.activate'), ['user' => 999999])
             ->assertSessionHas('message', 'Vybraný používteľ neexistuje.');
@@ -45,7 +45,7 @@ class AccountActivationTest extends DatabaseTestCase
 
     public function test_the_list_filter_and_sort_survive_the_action(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $traveller = User::factory()->employee()->create();
 
         $response = $this->actingAs($secretariat)

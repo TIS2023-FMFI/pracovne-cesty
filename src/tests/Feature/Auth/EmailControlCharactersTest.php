@@ -26,7 +26,7 @@ class EmailControlCharactersTest extends DatabaseTestCase
     public function test_invitation_ignores_an_address_with_control_characters(string $address): void
     {
         Mail::fake();
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->secretariat()->create());
 
         $this->post(route('user.invite'), ['email' => $address]);
 
@@ -39,7 +39,7 @@ class EmailControlCharactersTest extends DatabaseTestCase
     public function test_invitation_still_invites_the_clean_address_next_to_a_malicious_one(string $address): void
     {
         Mail::fake();
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->secretariat()->create());
 
         $this->post(route('user.invite'), ['email' => 'clean@example.com;'.$address]);
 

@@ -10,26 +10,28 @@ use Tests\DatabaseTestCase;
 
 class UserFactoryTest extends DatabaseTestCase
 {
-    public static function userTypesWithRoles(): array
+    public static function accountsWithRoles(): array
     {
         return [
-            'employee' => ['employee', UserType::EMPLOYEE, 'traveller'],
-            'PhD student' => ['phdStudent', UserType::PHD_STUDENT, 'traveller'],
-            'student' => ['student', UserType::STUDENT, 'traveller'],
-            'extern' => ['extern', UserType::EXTERN, 'traveller'],
-            'admin' => ['admin', UserType::ADMIN, 'admin'],
+            'employee' => ['employee', UserType::EMPLOYEE, []],
+            'PhD student' => ['phdStudent', UserType::PHD_STUDENT, []],
+            'student' => ['student', UserType::STUDENT, []],
+            'extern' => ['extern', UserType::EXTERN, []],
+            'secretariat' => ['secretariat', UserType::EMPLOYEE, ['secretariat']],
+            'management' => ['management', UserType::EMPLOYEE, ['management']],
+            'admin' => ['admin', UserType::EMPLOYEE, ['admin']],
         ];
     }
 
-    #[DataProvider('userTypesWithRoles')]
-    public function test_type_state_creates_an_active_user_with_the_role_of_that_type(
-        string $state, UserType $expectedType, string $expectedRole
+    #[DataProvider('accountsWithRoles')]
+    public function test_type_state_creates_an_active_user_with_its_roles(
+        string $state, UserType $expectedType, array $expectedRoles
     ): void {
         $user = User::factory()->{$state}()->create()->fresh();
 
         $this->assertSame($expectedType, $user->user_type);
         $this->assertSame(UserStatus::ACTIVE, $user->status);
-        $this->assertSame([$expectedRole], $user->getRoleNames()->all());
+        $this->assertSame($expectedRoles, $user->getRoleNames()->all());
     }
 
     public function test_inactive_state_deactivates_the_user(): void

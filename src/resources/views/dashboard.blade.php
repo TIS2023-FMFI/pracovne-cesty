@@ -1,5 +1,6 @@
 @php
     use App\Support\SlovakDate;
+    use App\Enums\Permission;
     use App\Enums\UserStatus;
 
     $selectedUserName = $selectedUser ? $selectedUser->first_name.' '.$selectedUser->last_name : '';
@@ -9,8 +10,8 @@
     <div class="mb-3 btn-toolbar" role="toolbar">
         <div class="mr-2 btn-group">
             <x-link-button
-              href="{{ $selectedUserId ? route('trip.create', ['user' => $selectedUserId]) : route('trip.create') }}">Pridať pracovnú cestu
-                @if($isAdmin && $selectedUserName)
+              href="{{ $selectedUserId && Auth::user()->can(Permission::PROCESS_TRIPS) ? route('trip.create', ['user' => $selectedUserId]) : route('trip.create') }}">Pridať pracovnú cestu
+                @if($selectedUserName && Auth::user()->can(Permission::PROCESS_TRIPS))
                     <x-slot:detail>
                         ako {{ $selectedUserName }}
                     </x-slot:detail>
@@ -18,15 +19,19 @@
             </x-link-button>
         </div>
 
-        @if($isAdmin)
+        @can(Permission::MANAGE_PEOPLE)
             <div class="mr-2 btn-group">
                 <x-button color="danger" modal="add-users">Poslať pozvánky</x-button>
             </div>
+        @endcan
 
-        <div class="mr-2 btn-group">
-            <x-link-button color="danger" href="{{ route('spp.manage') }}">ŠPP prvky</x-link-button>
-        </div>
+        @can(Permission::MANAGE_SETTINGS)
+            <div class="mr-2 btn-group">
+                <x-link-button color="danger" href="{{ route('spp.manage') }}">ŠPP prvky</x-link-button>
+            </div>
+        @endcan
 
+        @if($seesAllTrips)
             <div class="mr-2 btn-group">
                 @if(request('inactive')=='true')
                 <x-link-button color="danger"
@@ -48,14 +53,25 @@
         </div>
     </div>
 
-    @if($isAdmin)
+    @can(Permission::MANAGE_PEOPLE)
         <x-modals.add-user/>
         <x-modals.activate-user :user="$selectedUser"/>
         <x-modals.deactivate-user :user="$selectedUser"/>
+    @endcan
+
+    @if($work !== [])
+        <x-content-box title="Na vybavenie">
+            <div class="d-flex flex-wrap">
+                @foreach($work as $queue)
+                    <a class="mr-4 {{ $queue['count'] > 0 ? 'text-danger font-weight-bold' : 'text-muted' }}"
+                       href="{{ $queue['url'] }}">{{ $queue['label'] }}: {{ $queue['count'] }}</a>
+                @endforeach
+            </div>
+        </x-content-box>
     @endif
 
     <div class="row">
-        @if($isAdmin)
+        @if($seesAllTrips)
             <div class="col-md-4">
                 <x-content-box title="Prehľad {{request('inactive') == 'true' ? '(Neaktívni)' : '(Aktívni)'}}">
                     <x-overview-item :ref="route('homepage', ['filter' => 'all', 'sort' => request('sort'), 'inactive' => request('inactive'), 'year' => request('year')])"><b>Všetky</b></x-overview-item>
@@ -70,7 +86,7 @@
                             {{$user->last_name.' '.$user->first_name.' ' }}</x-overview-item>
                         @endif
                     @endforeach
-                    @if($selectedUser)
+                    @if($selectedUser && Auth::user()->can(Permission::MANAGE_PEOPLE))
                         <div class="mr-2 btn-group">
                             @if($selectedUser->status == UserStatus::ACTIVE)
                                 <x-button color="danger" modal="deactivate-user">  Deaktivovať účet: {{$selectedUserName}}</x-button>
@@ -84,7 +100,7 @@
 
         @endif
 
-        <div class="{{$isAdmin ? 'col-md-8' : 'col-md'}}">
+        <div class="{{$seesAllTrips ? 'col-md-8' : 'col-md'}}">
             <x-content-box title="Pracovné cesty">
 
                 <form method="GET" action="{{ route('trip.index') }}">

@@ -67,7 +67,7 @@ class AttachmentAfterCreationTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->completed()->create();
 
-        $this->attach($trip, User::factory()->admin()->create())->assertSessionHasNoErrors();
+        $this->attach($trip, User::factory()->secretariat()->create())->assertSessionHasNoErrors();
 
         $this->assertNotNull($trip->fresh()->upload_name);
     }
@@ -114,7 +114,7 @@ class AttachmentAfterCreationTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->inState($state)->create();
 
-        $this->attach($trip, User::factory()->admin()->create())->assertForbidden();
+        $this->attach($trip, User::factory()->secretariat()->create())->assertForbidden();
     }
 
     public function test_nobody_changes_the_attachment_of_somebody_elses_trip(): void

@@ -69,7 +69,7 @@ class ConferenceFeeInvoiceTest extends DatabaseTestCase
     {
         $trip = $this->tripWithFee(TripState::COMPLETED);
 
-        $this->upload($trip, User::factory()->admin()->create())->assertCreated();
+        $this->upload($trip, User::factory()->secretariat()->create())->assertCreated();
     }
 
     public function test_no_invoice_without_a_conference_fee(): void
@@ -85,7 +85,7 @@ class ConferenceFeeInvoiceTest extends DatabaseTestCase
         $trip = $this->tripWithFee(TripState::CLOSED);
 
         $this->upload($trip, $trip->user)->assertForbidden();
-        $this->upload($trip, User::factory()->admin()->create())->assertForbidden();
+        $this->upload($trip, User::factory()->secretariat()->create())->assertForbidden();
     }
 
     public function test_the_traveller_removes_a_wrong_invoice(): void
@@ -114,7 +114,7 @@ class ConferenceFeeInvoiceTest extends DatabaseTestCase
         $this->upload($trip, $trip->user)->assertCreated();
         $invoice = ExpenseReceipt::sole();
 
-        $this->actingAs(User::factory()->admin()->create())
+        $this->actingAs(User::factory()->secretariat()->create())
             ->put(route('trip.update', $trip), $this->editFormWithoutFee($trip))
             ->assertSessionHasNoErrors();
 

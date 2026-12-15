@@ -68,7 +68,6 @@ class UserController extends Controller
         ]);
 
         $user->user_type = UserType::from($form['user_types']);
-        $user->assignRole('traveller');
 
         $user->save();
 
@@ -224,7 +223,7 @@ class UserController extends Controller
     public function forgotPassword(ForgotPasswordRequest $request): RedirectResponse
     {
         $user = User::where('email', $request->input('email'))->first();
-        if ($user && ! $user->user_type->isExternal()) {
+        if ($user && ! $user->user_type->resetsPasswordHere()) {
             return redirect()->route('homepage')
                 ->with('warning', 'Vaše heslo nemôže byť zmenené v Pracovných cestách kvôli vášmu existujúcemu účtu v Prítomnosti.');
         }

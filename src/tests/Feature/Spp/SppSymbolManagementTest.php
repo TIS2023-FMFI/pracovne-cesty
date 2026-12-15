@@ -436,7 +436,7 @@ class SppSymbolManagementTest extends DatabaseTestCase
 
     private function asSecretariat(): static
     {
-        return $this->actingAs(User::factory()->admin()->create());
+        return $this->actingAs(User::factory()->secretariat()->create());
     }
 
     /** A complete, valid form; its grantee is an employee created on demand. */

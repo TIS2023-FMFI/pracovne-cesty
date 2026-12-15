@@ -145,10 +145,16 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" -w /var/www/htm
 ./vendor/bin/sail artisan tinker --execute='
 $u = App\Models\User::create(["first_name"=>"Admin","last_name"=>"Lokálny","personal_id"=>"1",
   "username"=>"admin","email"=>"admin@example.com","password"=>Hash::make("password"),
-  "status"=>App\Enums\UserStatus::ACTIVE,"department"=>"KAI"]);
-$u->user_type = App\Enums\UserType::ADMIN; $u->save();'
+  "status"=>App\Enums\UserStatus::ACTIVE,"department"=>"KAI"]);'
 ./vendor/bin/sail artisan db:seed
-./vendor/bin/sail artisan tinker --execute='App\Models\User::find(1)->assignRole("admin");'
+./vendor/bin/sail artisan cesty:role admin admin
+```
+
+Roly (`secretariat`, `management`, `admin`) sa pridávajú k účtu, cestovať smie každý. E-maily o cestách dostáva
+rola `secretariat`. Rolu pridá alebo odoberie príkaz:
+```sh
+./vendor/bin/sail artisan cesty:role <login> secretariat
+./vendor/bin/sail artisan cesty:role <login> secretariat --remove
 ```
 
 | Služba | Adresa |

@@ -28,7 +28,7 @@ class DocumentSettingsTest extends DatabaseTestCase
     {
         parent::setUp();
 
-        $this->secretariat = User::factory()->admin()->create();
+        $this->secretariat = User::factory()->secretariat()->create();
         PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER]);
     }
 

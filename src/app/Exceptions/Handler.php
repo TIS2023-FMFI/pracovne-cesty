@@ -2,11 +2,10 @@
 
 namespace App\Exceptions;
 
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
-use Spatie\Permission\Exceptions\UnauthorizedException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -42,8 +41,8 @@ class Handler extends ExceptionHandler
 
         // A link from an e-mail reaches a logged-out traveller: log in first, then go on to the page (QA 13. 12.)
         // A form sent after the login expired: say so and come back to the form, where the draft is offered (2D.1)
-        $this->renderable(static function (UnauthorizedException $e, Request $request) {
-            if (Auth::guest() && ! $request->expectsJson()) {
+        $this->renderable(static function (AuthenticationException $e, Request $request) {
+            if (! $request->expectsJson()) {
                 $warning = $request->isMethod('GET') ? self::LOG_IN_FIRST : self::LOGIN_EXPIRED_FORM_KEPT;
 
                 return redirect()->guest(route('homepage'))->with('warning', $warning);

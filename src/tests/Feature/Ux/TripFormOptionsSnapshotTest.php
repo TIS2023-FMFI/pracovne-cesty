@@ -68,7 +68,7 @@ class TripFormOptionsSnapshotTest extends DatabaseTestCase
     #[DataProvider('pages')]
     public function test_a_form_offers_the_same_choices_as_before(string $page): void
     {
-        $secretariat = User::factory()->admin()->create(['first_name' => 'Sára', 'last_name' => 'Sekretárka']);
+        $secretariat = User::factory()->secretariat()->create(['first_name' => 'Sára', 'last_name' => 'Sekretárka']);
         $response = match ($page) {
             'nova_cesta_cestujuci' => $this->actingAs($this->traveller)->get(route('trip.create')),
             'nova_cesta_sekretariat' => $this->actingAs($secretariat)->get(route('trip.create', ['user' => $this->traveller->id])),

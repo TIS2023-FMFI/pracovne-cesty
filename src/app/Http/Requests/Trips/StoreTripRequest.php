@@ -80,7 +80,7 @@ class StoreTripRequest extends TripFormRequest
             + $this->conferenceFeeRules()
             + $this->feeInvoiceRules();
 
-        if ($traveller?->user_type->isExternal()) {
+        if ($traveller?->user_type->statesContribution()) {
             $rules += $this->contributionRules();
         }
 
@@ -142,7 +142,7 @@ class StoreTripRequest extends TripFormRequest
     /** Contributions are filled in only for a traveller from outside the faculty; null leaves them out. */
     private function contributionsOfExternalTraveller(): ?array
     {
-        return $this->traveller()->user_type->isExternal() ? $this->contributions() : null;
+        return $this->traveller()->user_type->statesContribution() ? $this->contributions() : null;
     }
 
     /** The IBAN to save to the traveller's profile too, or null when the traveller does not want that. */

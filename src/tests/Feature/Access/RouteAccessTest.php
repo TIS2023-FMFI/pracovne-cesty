@@ -17,38 +17,42 @@ use Tests\DatabaseTestCase;
  */
 class RouteAccessTest extends DatabaseTestCase
 {
+    private const EVERYBODY = ['owner', 'stranger', 'secretariat', 'admin', 'management'];
+
+    private const PROCESSING_TRIPS = ['secretariat', 'admin'];
+
     /** Every protected route and the accounts it lets in; a guest is let in nowhere. */
     private const ALLOWED = [
         // route name => [method, accounts let in]
-        'trip.index' => ['get', ['owner', 'stranger', 'secretariat']],
-        'trip.create' => ['get', ['owner', 'stranger', 'secretariat']],
-        'trip.store' => ['post', ['owner', 'stranger', 'secretariat']],
-        'trip.edit' => ['get', ['owner', 'secretariat']],
-        'trip.update' => ['put', ['owner', 'secretariat']],
-        'trip.add-comment' => ['put', ['owner', 'secretariat']],
-        'trip.export' => ['get', ['owner', 'secretariat']],
-        'trip.attachment' => ['get', ['owner', 'secretariat']],
-        'trip.attachment.replace' => ['put', ['owner', 'secretariat']],
-        'trip.receipts.store' => ['post', ['owner', 'secretariat']],
-        'trip.receipts' => ['get', ['owner', 'secretariat']],
-        'trip.receipt' => ['get', ['owner', 'secretariat']],
-        'trip.receipt.delete' => ['delete', ['owner', 'secretariat']],
+        'trip.index' => ['get', self::EVERYBODY],
+        'trip.create' => ['get', self::EVERYBODY],
+        'trip.store' => ['post', self::EVERYBODY],
+        'trip.edit' => ['get', ['owner', 'secretariat', 'admin', 'management']],
+        'trip.update' => ['put', ['owner', 'secretariat', 'admin']],
+        'trip.add-comment' => ['put', ['owner', 'secretariat', 'admin']],
+        'trip.export' => ['get', ['owner', 'secretariat', 'admin', 'management']],
+        'trip.attachment' => ['get', ['owner', 'secretariat', 'admin', 'management']],
+        'trip.attachment.replace' => ['put', ['owner', 'secretariat', 'admin']],
+        'trip.receipts.store' => ['post', ['owner', 'secretariat', 'admin']],
+        'trip.receipts' => ['get', ['owner', 'secretariat', 'admin', 'management']],
+        'trip.receipt' => ['get', ['owner', 'secretariat', 'admin', 'management']],
+        'trip.receipt.delete' => ['delete', ['owner', 'secretariat', 'admin']],
         'trip.request-cancel' => ['put', ['owner']],
-        'trip.cancel' => ['put', ['secretariat']],
-        'trip.confirm' => ['put', ['secretariat']],
-        'trip.close' => ['put', ['secretariat']],
-        'user.invite' => ['post', ['secretariat']],
-        'user.activate' => ['post', ['secretariat']],
-        'user.deactivate' => ['post', ['secretariat']],
-        'user.logout' => ['post', ['owner', 'stranger', 'secretariat']],
-        'document-settings.edit' => ['get', ['secretariat']],
-        'document-settings.update' => ['put', ['secretariat']],
-        'spp.manage' => ['get', ['secretariat']],
-        'spp.store' => ['post', ['secretariat']],
-        'spp.activate' => ['put', ['secretariat']],
-        'spp.deactivate' => ['put', ['secretariat']],
-        'spp.edit' => ['get', ['secretariat']],
-        'spp.update' => ['put', ['secretariat']],
+        'trip.cancel' => ['put', self::PROCESSING_TRIPS],
+        'trip.confirm' => ['put', self::PROCESSING_TRIPS],
+        'trip.close' => ['put', self::PROCESSING_TRIPS],
+        'user.invite' => ['post', self::PROCESSING_TRIPS],
+        'user.activate' => ['post', self::PROCESSING_TRIPS],
+        'user.deactivate' => ['post', self::PROCESSING_TRIPS],
+        'user.logout' => ['post', self::EVERYBODY],
+        'document-settings.edit' => ['get', self::PROCESSING_TRIPS],
+        'document-settings.update' => ['put', self::PROCESSING_TRIPS],
+        'spp.manage' => ['get', self::PROCESSING_TRIPS],
+        'spp.store' => ['post', self::PROCESSING_TRIPS],
+        'spp.activate' => ['put', self::PROCESSING_TRIPS],
+        'spp.deactivate' => ['put', self::PROCESSING_TRIPS],
+        'spp.edit' => ['get', self::PROCESSING_TRIPS],
+        'spp.update' => ['put', self::PROCESSING_TRIPS],
     ];
 
     protected function setUp(): void
@@ -60,13 +64,11 @@ class RouteAccessTest extends DatabaseTestCase
     /** Asking for it passes the door and ends with 404, without printing anything. */
     private const UNKNOWN_DOCUMENT = 999;
 
-    private const ACCOUNTS = ['owner', 'stranger', 'secretariat'];
-
     /** @return iterable<string, array{string, string, string, bool}> */
     public static function doors(): iterable
     {
         foreach (self::ALLOWED as $route => [$method, $allowed]) {
-            foreach (self::ACCOUNTS as $account) {
+            foreach (self::EVERYBODY as $account) {
                 $letIn = in_array($account, $allowed, true);
                 yield $route.' '.($letIn ? 'lets in ' : 'refuses ').$account => [$route, $method, $account, $letIn];
             }
@@ -129,7 +131,7 @@ class RouteAccessTest extends DatabaseTestCase
         return match ($account) {
             'owner' => $trip->user,
             'stranger' => User::factory()->employee()->create(),
-            'secretariat' => User::factory()->admin()->create(),
+            default => User::factory()->{$account}()->create(),
         };
     }
 
