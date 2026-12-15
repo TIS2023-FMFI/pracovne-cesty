@@ -29,6 +29,8 @@ class TripPritomnostSyncTest extends DatabaseTestCase
 
     private const APPROVAL_REQUEST_TEMPLATE = 'emails.synced_trip_request_admin';
 
+    private const DAYS_TAKEN = 'Cestujúci už má v Dochádzke na niektoré dni inú neprítomnosť, cesta sa na ne nezapísala: ';
+
     private User $secretariat;
 
     protected function setUp(): void
@@ -74,6 +76,83 @@ class TripPritomnostSyncTest extends DatabaseTestCase
                 ->mapWithKeys(fn (PritomnostAbsence $absence) => [$absence->date_time->format('Y-m-d') => $absence->type])
                 ->all()
         );
+    }
+
+    public function test_confirming_names_the_days_another_absence_already_takes(): void
+    {
+        [$trip, $pritomnostUser] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-13 18:00');
+        $this->absenceOf($pritomnostUser, '2026-03-10', PritomnostAbsenceType::VACATION);
+        $this->absenceOf($pritomnostUser, '2026-03-11', PritomnostAbsenceType::SICK);
+        $this->absenceOf($pritomnostUser, '2026-03-13', PritomnostAbsenceType::HOME_OFFICE);
+
+        $response = $this->confirm($trip);
+
+        $response->assertSessionHas('message', 'Cesta bola potvrdená, identifikátor zo systému SOFIA bol priradený.')
+            ->assertSessionHas('warning', self::DAYS_TAKEN.'11. 3. 2026, 13. 3. 2026.');
+    }
+
+    public function test_confirming_a_trip_with_every_day_free_warns_of_nothing(): void
+    {
+        [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
+
+        $this->confirm($trip)->assertSessionMissing('warning');
+    }
+
+    public function test_the_note_on_the_linked_account_and_the_taken_days_are_both_told(): void
+    {
+        $trip = BusinessTrip::factory()->for(User::factory()->extern())
+            ->between(Carbon::parse('2026-03-10 08:00'), Carbon::parse('2026-03-11 18:00'))->create();
+        $pritomnostUser = PritomnostUser::factory()->create(['personal_id' => '4712']);
+        $this->absenceOf($pritomnostUser, '2026-03-11', PritomnostAbsenceType::SICK);
+
+        $response = $this->actingAs($this->secretariat)
+            ->put(route('trip.confirm', $trip), ['sofia_id' => self::IDENTIFIER, 'dochadzka_id' => '4712']);
+
+        $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'Osobné číslo 4712 patrí')
+            && str_contains($warning, "\n".self::DAYS_TAKEN.'11. 3. 2026.'));
+    }
+
+    public function test_nobody_is_asked_to_approve_absences_when_every_day_was_taken(): void
+    {
+        [$trip, $pritomnostUser] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-10 18:00');
+        $this->absenceOf($pritomnostUser, '2026-03-10', PritomnostAbsenceType::SICK);
+        PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
+
+        $this->confirm($trip);
+
+        Mail::assertNotSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->viewTemplate === self::APPROVAL_REQUEST_TEMPLATE);
+    }
+
+    public function test_changing_the_dates_names_the_days_another_absence_already_takes(): void
+    {
+        [$trip, $pritomnostUser] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
+        $this->confirm($trip);
+        $this->absenceOf($pritomnostUser, '2026-03-12', PritomnostAbsenceType::SICK);
+
+        $response = $this->actingAs($trip->user)->put(route('trip.update', $trip->fresh()), TripForm::reportFor($trip, [
+            'datetime_end' => '2026-03-12T16:00',
+        ]));
+
+        $response->assertSessionHas('message', 'Údaje o ceste boli úspešne aktualizované.')
+            ->assertSessionHas('warning', self::DAYS_TAKEN.'12. 3. 2026.');
+    }
+
+    public function test_absences_written_when_the_planned_trip_was_re_dated_are_the_trips_own(): void
+    {
+        [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
+        $approver = PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
+        $this->actingAs($trip->user)->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, [
+            'country_id' => $trip->country_id,
+            'datetime_start' => '2026-03-11T09:00',
+            'datetime_end' => '2026-03-12T16:00',
+        ]));
+        $this->assertSame(2, PritomnostAbsence::where('cesty_id', $trip->id)->count());
+
+        $response = $this->confirm($trip->fresh());
+
+        $response->assertSessionMissing('warning');
+        $this->assertSame(2, PritomnostAbsence::where('cesty_id', $trip->id)->count());
+        Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($approver->email));
     }
 
     public function test_confirming_asks_the_absence_approver_in_pritomnost_for_approval(): void

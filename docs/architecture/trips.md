@@ -97,17 +97,15 @@ classDiagram
     class PritomnostGateway {
         <<Gateway>>
         +knows(User) bool
-        +recordTripAbsences(BusinessTrip, PritomnostAbsenceConfirmedStatus) bool
-        +removeTripAbsences(BusinessTrip) bool
-        +moveTripAbsences(BusinessTrip) bool
+        +recordTripAbsences(BusinessTrip, PritomnostAbsenceConfirmedStatus) AbsenceSync
+        +removeTripAbsences(BusinessTrip) AbsenceSync
+        +moveTripAbsences(BusinessTrip) AbsenceSync
     }
     class AbsenceSync {
-        <<enumeration>>
-        NOT_NEEDED
-        DONE
-        FAILED
-        +of(bool) AbsenceSync
+        <<Result Object>>
+        +takenDays array
         +failed() bool
+        +recordedAbsences() bool
     }
     class TripState {
         <<enumeration>>
@@ -384,23 +382,25 @@ sequenceDiagram
         G->>P: one absence per day, a vacation day gives way
         alt write works
             G->>P: commit
-            G-->>W: true, AbsenceSync DONE
+            G-->>W: AbsenceSync written, with the taken days
         else exception
             G->>P: rollback
             Note over G: error logged with the trip id
-            G-->>W: false, AbsenceSync FAILED
+            G-->>W: AbsenceSync failure
         end
     else not in Pritomnost
-        Note over W: AbsenceSync NOT_NEEDED
+        Note over W: AbsenceSync notNeeded
     end
     W->>E: dispatch TripConfirmed(trip, absencesRecorded)
     E->>E: NotifyTravellerOfConfirmation, then AskToApproveAbsences
     Note over E: AskToApproveAbsences sends nothing unless absencesRecorded
     W-->>C: AbsenceSync
-    C-->>S: redirect, warning message when FAILED
+    C-->>S: redirect, message when failed, warning with the taken days
 ```
 
 What is rolled back on failure: only the Pritomnost transaction, so no half of a trip's days is left there. The application database is not rolled back: the trip stays confirmed and the traveller is mailed. The secretariat sees a message that the trip was not synchronised.
+
+A day on which the traveller already has another absence (any but a vacation) is left as it is. The trip is not written for it, and `TakenDaysWarning` names the day, not the kind of the absence. When every day is taken, nobody is asked to approve.
 
 ### 4.3 Cancel a trip
 
@@ -420,15 +420,15 @@ sequenceDiagram
     W->>DB: begin, state CANCELLED and reason, country trips count minus one, commit
     alt traveller is in Pritomnost
         W->>G: removeTripAbsences(trip)
-        G-->>W: true or false
-        Note over W: false means AbsenceSync FAILED, trip stays cancelled
+        G-->>W: AbsenceSync removed or failure
+        Note over W: on failure the trip stays cancelled
     else not in Pritomnost
-        Note over W: AbsenceSync NOT_NEEDED
+        Note over W: AbsenceSync notNeeded
     end
     W->>E: dispatch TripCancelled
     E->>E: NotifyTravellerOfCancellation
     W-->>C: AbsenceSync
-    C-->>S: redirect, warning message when FAILED
+    C-->>S: redirect, message when failed
 ```
 
 A traveller who only asks for cancellation goes through `TripWorkflow::requestCancellation`: state `CANCELLATION_REQUEST` in one transaction, then `CancellationRequested`, which mails the secretariat. No absences are touched.
@@ -532,10 +532,11 @@ Other rules:
 
 - The traveller edits only a `NEW` trip. For a `CONFIRMED` trip the same form files the report (`fileReport`), which sets `COMPLETED`.
 - The secretariat may correct a trip in any state but `CANCELLED`. A correction of a `CLOSED` trip writes a warning to the log (who and which columns, no values).
-- After any update, Pritomnost is touched only when `datetime_start`, `datetime_end` or `type` changed and the traveller is known there. Then `moveTripAbsences` runs. An absence that was approved stays approved.
+- After any update, Pritomnost is touched only when `datetime_start`, `datetime_end` or `type` changed and the traveller is known there. Then `moveTripAbsences` runs, in one Pritomnost transaction: if the new absences cannot be written, the old ones stay. An absence that was approved stays approved.
 - A refused change throws `TripStateNotAllowed`. The exception handler turns it into an error on the form field `state`.
 - A trip is late when its start is closer than `Deadlines::noticeWorkingDays` for its type. A late trip is still saved, with a warning.
 - Deadlines come from `config/cesty.php` (`cesty.deadlines.*`). Read them only through `Deadlines`.
+- A cancelled trip keeps the traveller's reason unless the secretariat fills in another (`CancelTripRequest::reasonFor`).
 - Links in mails are built on `cesty.public_url` through `PublicAddress::of`. Empty means links stay as they are.
 - The queue worker is started by the scheduler every minute (`Console/Kernel.php`), with no permanent process.
 
@@ -574,7 +575,7 @@ erDiagram
         time from_time
         time to_time
         string description
-        string type
+        int type "PritomnostAbsenceType value"
         bool confirmation
         bigint cesty_id
     }
@@ -610,7 +611,7 @@ erDiagram
 | Queued Job | `DeliverMail` | A mail server failure cannot fail a request. Each recipient has own retries. |
 | Parameter Object | `TripSubmission` | One typed value replaces many loose arrays between form and workflow. |
 | Form Request | `TripFormRequest` and its children | Validation and the shape of the validated data live next to each other and are reused. |
-| Result enum | `AbsenceSync` | The caller learns whether Pritomnost was written without exceptions or a boolean mix. |
+| Result Object | `AbsenceSync` | The caller learns whether Pritomnost was written and which days were taken, without exceptions. |
 | Strategy | `TripDocument` and its classes | Each document decides its own refusal, extension and file. |
 | Factory Method | `DocumentType::documentFor` | One place turns a document kind into a class. |
 | Template Method | `LatexDocument`, `FilledFeeDocument` | The printing steps are the same, only the values and the template differ. |
@@ -621,7 +622,7 @@ erDiagram
 
 1. Every change of a trip goes through `TripWorkflow`. A controller that calls `$trip->update(['state' => ...])` skips the state check, the events and the Pritomnost sync.
 2. The state check and the application transaction always come first; the Pritomnost write and the event follow. In `confirm` and `cancel` the event comes after the Pritomnost write. In `edit`, `fileReport`, `correct` and `correctAndFileReport` (all end in `afterUpdate`) `TripUpdated` is dispatched before the Pritomnost write.
-3. The two databases have no common transaction. The application database commits first. A failed Pritomnost write never undoes the trip. It shows as `AbsenceSync::FAILED` and a message.
+3. The two databases have no common transaction. The application database commits first. A failed Pritomnost write never undoes the trip. It shows as `AbsenceSync::failed()` and a message.
 4. `TripConfirmed` carries `absencesRecorded`. `AskToApproveAbsences` relies on it, so an approver is never asked about absences that do not exist.
 5. All events implement `ShouldDispatchAfterCommit`. Dispatched inside an open outer transaction, listeners wait for its commit.
 6. `EventServiceProvider::$listen` is the only wiring. Auto discovery is off, so a new listener that is not listed there never runs.

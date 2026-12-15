@@ -10,6 +10,7 @@ use App\Http\Requests\Trips\RequestTripCancellationRequest;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostUser;
 use App\Services\TripWorkflow;
+use App\Support\TakenDaysWarning;
 use Illuminate\Http\RedirectResponse;
 
 /**
@@ -37,16 +38,18 @@ class TripStateController extends Controller
     {
         if ($request->linksAttendanceAccount()) {
             $absences = $this->workflow->confirmLinkingAttendance($trip, $request->identifier(), $request->attendanceNumber());
-            $attendanceAccountNote = ['warning' => $this->attendanceAccountNote($request->attendanceNumber())];
+            $attendanceAccountNote = $this->attendanceAccountNote($request->attendanceNumber());
         } else {
             $absences = $this->workflow->confirm($trip, $request->identifier());
-            $attendanceAccountNote = [];
+            $attendanceAccountNote = null;
         }
+
+        $warnings = array_filter([$attendanceAccountNote, TakenDaysWarning::for($absences)]);
 
         return redirect()
             ->route('trip.edit', $trip)
             ->with('message', $absences->failed() ? self::ABSENCES_NOT_RECORDED : self::CONFIRMED)
-            ->with($attendanceAccountNote);
+            ->with($warnings === [] ? [] : ['warning' => implode("\n", $warnings)]);
     }
 
     public function cancel(CancelTripRequest $request, BusinessTrip $trip): RedirectResponse

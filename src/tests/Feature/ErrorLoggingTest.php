@@ -77,7 +77,7 @@ class ErrorLoggingTest extends DatabaseTestCase
 
         $synchronized = app(PritomnostGateway::class)->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED);
 
-        $this->assertFalse($synchronized);
+        $this->assertTrue($synchronized->failed());
         $this->assertTripFailureLogged($trip);
     }
 
@@ -94,7 +94,7 @@ class ErrorLoggingTest extends DatabaseTestCase
 
         $removed = app(PritomnostGateway::class)->removeTripAbsences($trip);
 
-        $this->assertFalse($removed);
+        $this->assertTrue($removed->failed());
         $this->assertTripFailureLogged($trip);
     }
 

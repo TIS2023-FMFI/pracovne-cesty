@@ -87,6 +87,23 @@ class TripWriteFailuresTest extends DatabaseTestCase
         $this->assertSame('2026-03-11 09:00', $trip->fresh()->datetime_start->format('Y-m-d H:i'));
     }
 
+    public function test_when_the_new_absences_cannot_be_written_the_old_ones_stay(): void
+    {
+        $trip = $this->tripOfSomebodyKnownToPritomnost();
+        $this->confirm($trip);
+        $idsBefore = PritomnostAbsence::orderBy('id')->pluck('id')->all();
+        PritomnostAbsence::creating(fn () => throw new RuntimeException('Writing the new absence is refused in this test.'));
+
+        $response = $this->actingAs($trip->user)->put(route('trip.update', $trip->fresh()), TripForm::reportFor($trip, [
+            'datetime_start' => '2026-03-11T09:00',
+            'datetime_end' => '2026-03-13T16:00',
+        ]));
+
+        $response->assertSessionHas('message', 'Doplnenú cestu sa nepodarilo zosynchronizovať s dochádzkovým systémom.');
+        $this->assertCount(2, $idsBefore);
+        $this->assertSame($idsBefore, PritomnostAbsence::orderBy('id')->pluck('id')->all());
+    }
+
     public function test_a_failed_removal_of_the_absences_still_cancels_the_trip_and_says_so(): void
     {
         $trip = $this->tripOfSomebodyKnownToPritomnost();

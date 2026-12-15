@@ -207,8 +207,8 @@ class TripWorkflow
         });
 
         $absences = $this->pritomnost->knows($trip->user)
-            ? AbsenceSync::of($this->pritomnost->removeTripAbsences($trip))
-            : AbsenceSync::NOT_NEEDED;
+            ? $this->pritomnost->removeTripAbsences($trip)
+            : AbsenceSync::notNeeded();
 
         TripCancelled::dispatch($trip);
 
@@ -297,10 +297,10 @@ class TripWorkflow
         TripUpdated::dispatch($trip);
 
         if (! $this->changesWhatPritomnostShows($before, $trip->getAttributes()) || ! $this->pritomnost->knows($trip->user)) {
-            return AbsenceSync::NOT_NEEDED;
+            return AbsenceSync::notNeeded();
         }
 
-        return AbsenceSync::of($this->pritomnost->moveTripAbsences($trip));
+        return $this->pritomnost->moveTripAbsences($trip);
     }
 
     /** @throws TripNotSaved */
@@ -371,10 +371,10 @@ class TripWorkflow
         });
 
         $absences = $this->pritomnost->knows($trip->user)
-            ? AbsenceSync::of($this->pritomnost->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED))
-            : AbsenceSync::NOT_NEEDED;
+            ? $this->pritomnost->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED)
+            : AbsenceSync::notNeeded();
 
-        TripConfirmed::dispatch($trip, $absences === AbsenceSync::DONE);
+        TripConfirmed::dispatch($trip, $absences->recordedAbsences());
 
         return $absences;
     }

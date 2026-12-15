@@ -8,6 +8,7 @@ use App\Models\BusinessTrip;
 use App\Models\Country;
 use App\Models\User;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\DatabaseTestCase;
 use Tests\Support\TripForm;
 
@@ -276,6 +277,18 @@ class TripLifecycleTest extends DatabaseTestCase
 
         $trip->refresh();
         $this->assertSame(TripState::CANCELLED, $trip->state);
+        $this->assertSame('Choroba.', $trip->cancellation_reason);
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['   '])]
+    public function test_cancelling_keeps_the_travellers_reason_when_the_secretariat_sends_an_empty_one(string $emptyReason): void
+    {
+        $trip = BusinessTrip::factory()->cancellationRequested()->create(['cancellation_reason' => 'Choroba.']);
+
+        $this->asSecretariat()->put(route('trip.cancel', $trip), ['cancellation_reason' => $emptyReason]);
+
+        $this->assertSame(TripState::CANCELLED, $trip->refresh()->state);
         $this->assertSame('Choroba.', $trip->cancellation_reason);
     }
 

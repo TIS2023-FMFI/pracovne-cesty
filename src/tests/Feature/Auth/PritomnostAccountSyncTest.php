@@ -90,9 +90,9 @@ class PritomnostAccountSyncTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->create();
 
-        $this->assertFalse($this->pritomnost()->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED));
-        $this->assertFalse($this->pritomnost()->removeTripAbsences($trip));
-        $this->assertFalse($this->pritomnost()->moveTripAbsences($trip));
+        $this->assertTrue($this->pritomnost()->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED)->failed());
+        $this->assertTrue($this->pritomnost()->removeTripAbsences($trip)->failed());
+        $this->assertTrue($this->pritomnost()->moveTripAbsences($trip)->failed());
     }
 
     private function pritomnost(): PritomnostGateway
