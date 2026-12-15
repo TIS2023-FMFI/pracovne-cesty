@@ -27,7 +27,8 @@ class Country extends Model
     }
 
     public static function getSortedByTripsCount() : Collection {
-        return self::orderby('trips_count', 'desc')->get();
+        // Countries with as many trips keep their usual order, the same on every page load
+        return self::orderby('trips_count', 'desc')->orderBy('id')->get();
     }
 
     public static function makeSlovakiaFirst($countries) : Collection {

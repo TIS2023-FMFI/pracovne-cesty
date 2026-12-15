@@ -1,9 +1,6 @@
+@props(['user' => null])
 @php
-    use App\Models\User;
-
-    $selectedUserId = request()->query('user');
-    $selectedUser = $selectedUserId ? User::find($selectedUserId) : null;
-    $selectedUserName = $selectedUser ? $selectedUser->first_name.' '.$selectedUser->last_name : '';
+    $selectedUserName = $user ? $user->first_name.' '.$user->last_name : '';
 @endphp
 <x-modal title="Deaktivovať účet" name="deactivate-user">
     <form action="{{ route('user.deactivate') }}" method="POST">

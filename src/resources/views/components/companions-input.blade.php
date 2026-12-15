@@ -1,11 +1,6 @@
-@use('App\Enums\UserStatus')
 @use('App\Http\Requests\Trips\TripFormRequest')
-@use('App\Models\User')
-@props(['traveller', 'selected' => []])
+@props(['colleagues', 'selected' => []])
 @php
-    // Active colleagues; the traveller does not travel along with themselves
-    $colleagues = User::where('status', UserStatus::ACTIVE)->whereKeyNot($traveller->id)
-        ->orderBy('last_name')->orderBy('first_name')->get();
     $chosen = array_map('intval', (array) old('companions', $selected));
     $hasError = $errors->has('companions') || $errors->has('companions.*');
 @endphp

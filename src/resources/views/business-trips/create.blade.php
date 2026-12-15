@@ -1,10 +1,4 @@
 @php
-    use App\Models\Country;
-    use App\Models\Transport;
-    use App\Models\TripPurpose;
-    use App\Models\Contribution;
-    use App\Models\SppSymbol;
-    use App\Enums\SppStatus;
     use App\Support\FormDraft;
 
     $old_country_id = old("country_id");
@@ -13,31 +7,6 @@
     $old_spp_symbol_id = old("spp_symbol_id");
     $old_reimbursement_spp_symbol_id = old("reimbursement_spp_symbol_id");
 
-    $sortedCountries = Country::getSortedByTripsCount();
-    $countries = Country::makeSlovakiaFirst($sortedCountries)->pluck('name', 'id');
-    $transports = Transport::where('user_visible', 1)->pluck('name', 'id');
-    $purposes = TripPurpose::all()->pluck('name', 'id');
-    $contributions = Contribution::all()->pluck('name', 'id');
-
-    $sppSymbolsQuery = SppSymbol::where('status', SppStatus::ACTIVE)->orderBy('spp_symbol', 'ASC');
-
-    $spp_symbols = $sppSymbolsQuery
-    ->get()
-    ->mapWithKeys(function ($spp) {
-        $details = array_filter([$spp->agency, $spp->acronym]);
-
-        $grantee = $spp->granteeUser
-        ? $spp->granteeUser->first_name . ' ' . $spp->granteeUser->last_name
-        : 'Unknown';
-
-        if ($spp->granteeUser?->academic_degrees) {
-        $grantee .= ' (' . $spp->granteeUser->academic_degrees . ')';
-        }
-
-        return [$spp->id => $spp->spp_symbol . ' - ' . (count($details) ? implode(', ', $details) . ', ' : '') . $grantee];
-    });
-
-    $user = $selectedUser ?? Auth::user();
     $userType = $user->user_type;
 
 @endphp
@@ -127,7 +96,7 @@
 
                 <div class="form-row">
                     <div class="col-md-6 col-12">
-			<x-dropdown-input name="transport_id" label="Dopravný prostriedok" :values="$transports"
+			<x-dropdown-input name="transport_id" label="Dopravný prostriedok" :values="$options->transports"
                              :selected="$old_transport_id" />
                     </div>
                 </div>
@@ -143,14 +112,14 @@
                         <x-simple-input name="institution" label="Inštitúcia" placeholder="napr. Technická univerzita vo Viedni"/>
                     </div>
 		    <div class="col-md col-12">
-                        <x-dropdown-input name="country_id" label="Štát" :values="$countries"
+                        <x-dropdown-input name="country_id" label="Štát" :values="$options->countries"
 			          :selected="$old_country_id" />
                     </div>
 
                 </div>
                 <div class="form-row">
                     <div class="col-md col-12">
-			<x-dropdown-input name="trip_purpose_id" label="Účel cesty" :values="$purposes"
+			<x-dropdown-input name="trip_purpose_id" label="Účel cesty" :values="$options->purposes"
                              :selected="$old_trip_purpose_id" />
                     </div>
                     <div class="col-md col-12">
@@ -160,7 +129,7 @@
 
                 <div class="form-row">
                     <div class="col-md-6 col-12">
-                        <x-companions-input :traveller="$user"/>
+                        <x-companions-input :colleagues="$options->colleagues"/>
                     </div>
                 </div>
 
@@ -183,7 +152,7 @@
                         Označte prínosy pre fakultu, ktoré sa týkajú Vašej pracovnej cesty. Môžete ich aj špecifikovať.
                     </x-slot:description>
 
-                    @foreach($contributions as $id => $name)
+                    @foreach($options->contributions as $id => $name)
                         @php
                             $oldContributionDetail = old('contribution_'.$id.'_detail', '');
                         @endphp
@@ -216,7 +185,7 @@
                 </div>
                 <div class="form-row align-items-center">
                     <div class="col-md col-12" x-show="!withoutReimbursement">
-                        <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1:" :values="$spp_symbols"
+                        <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1:" :values="$options->sppSymbols"
                            :selected="$old_spp_symbol_id" />
                         <small class="form-text text-muted">Chýba Vám ŠPP prvok? Napíšte sekretariátu.</small>
                     </div>
@@ -229,7 +198,7 @@
                     <div class="form-row">
                         <div class="col-md col-12">
                             <x-dropdown-input name="reimbursement_spp_symbol_id" label="ŠPP prvok 2"
-					      :values="$spp_symbols"
+					      :values="$options->sppSymbols"
                                               :selected="$old_reimbursement_spp_symbol_id"/>
                         </div>
                         <div class="col-md col-12">

@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ReceiptKind;
 use App\Http\Requests\Receipts\StoreExpenseReceiptsRequest;
 use App\Models\BusinessTrip;
 use App\Models\ExpenseReceipt;
 use App\Services\ExpenseReceiptStore;
+use App\ViewModels\ReceiptList;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,7 +44,7 @@ class ExpenseReceiptController extends Controller
             throw $e;
         }
 
-        return response()->json(['receipts' => self::listOf($trip, $kind)], Response::HTTP_CREATED);
+        return response()->json(['receipts' => ReceiptList::of($trip->load('receipts'), $kind)], Response::HTTP_CREATED);
     }
 
     public function download(BusinessTrip $trip, ExpenseReceipt $receipt): BinaryFileResponse
@@ -72,22 +72,6 @@ class ExpenseReceiptController extends Controller
         }
 
         return redirect()->route('trip.edit', $trip)->with('message', 'Doklad „'.$receipt->original_name.'“ bol odstránený.');
-    }
-
-    /**
-     * The receipts of one kind as the trip page lists them.
-     *
-     * @return list<array{id: int, name: string, url: string, deleteUrl: string}>
-     */
-    public static function listOf(BusinessTrip $trip, ReceiptKind $kind): array
-    {
-        return $trip->receipts()->where('kind', $kind)->get()
-            ->map(fn (ExpenseReceipt $receipt) => [
-                'id' => $receipt->id,
-                'name' => $receipt->original_name,
-                'url' => route('trip.receipt', [$trip, $receipt]),
-                'deleteUrl' => route('trip.receipt.delete', [$trip, $receipt]),
-            ])->all();
     }
 
     private static function archiveName(BusinessTrip $trip): string
