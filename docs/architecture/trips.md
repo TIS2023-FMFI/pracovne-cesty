@@ -533,7 +533,7 @@ Other rules:
 - The traveller edits only a `NEW` trip. For a `CONFIRMED` trip the same form files the report (`fileReport`), which sets `COMPLETED`.
 - The secretariat may correct a trip in any state but `CANCELLED`. A correction of a `CLOSED` trip writes a warning to the log (who and which columns, no values).
 - After any update, Pritomnost is touched only when `datetime_start`, `datetime_end` or `type` changed and the traveller is known there. Then `moveTripAbsences` runs, in one Pritomnost transaction: if the new absences cannot be written, the old ones stay. An absence that was approved stays approved.
-- Every change that depends on the state runs in `transactionInSameState`: the row of the trip is locked and its stored state compared with the one the action was decided on. Of two actions at once the second waits, then is refused (`TripStateNotAllowed::changedMeanwhile`).
+- Every change that depends on the state runs in `transactionInSameState`: the row of the trip is locked and its stored state compared with the one the action was decided on. Of two actions at once the second waits, then is refused (`TripStateNotAllowed::changedMeanwhile`). When the state is the same, the trip is read again under the lock, so a save is compared with what is stored now, not with what the page showed.
 - A trip that goes elsewhere now is counted for its new country, whoever changes it (`saveTripData`).
 - A refused change throws `TripStateNotAllowed`. The exception handler turns it into an error on the form field `state`.
 - A trip is late when its start is closer than `Deadlines::noticeWorkingDays` for its type. A late trip is still saved, with a warning.

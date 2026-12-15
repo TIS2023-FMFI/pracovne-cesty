@@ -277,10 +277,13 @@ class TripWorkflow
     private function transactionInSameState(BusinessTrip $trip, Closure $change): void
     {
         DB::transaction(function () use ($trip, $change) {
-            $storedState = BusinessTrip::whereKey($trip->id)->lockForUpdate()->value('state');
-            if ($storedState !== $trip->state) {
+            $stored = BusinessTrip::whereKey($trip->id)->lockForUpdate()->firstOrFail();
+            if ($stored->state !== $trip->state) {
                 throw TripStateNotAllowed::changedMeanwhile();
             }
+            // Other columns may have been changed too: what is saved now has to be compared with what is stored
+            $trip->setRawAttributes($stored->getAttributes(), sync: true);
+            $trip->setRelations([]);
 
             $change();
         });
@@ -290,13 +293,14 @@ class TripWorkflow
     private function saveTripData(BusinessTrip $trip, array $data): void
     {
         $countryBefore = $trip->country;
-        $trip->update($data);
+        $trip->fill($data);
+        $goesElsewhere = $trip->isDirty('country_id');
+        $trip->save();
 
-        $country = $trip->country()->first();
-        if (! $country->is($countryBefore)) {
+        if ($goesElsewhere) {
             $countryBefore->decrementTripsCount();
-            $country->incrementTripsCount();
-            $trip->setRelation('country', $country);
+            $trip->unsetRelation('country');
+            $trip->country->incrementTripsCount();
         }
     }
 
@@ -308,10 +312,13 @@ class TripWorkflow
      */
     private function update(BusinessTrip $trip, Closure $change): AbsenceSync
     {
-        $before = $trip->getAttributes();
+        $before = [];
 
         try {
-            $this->transactionInSameState($trip, $change);
+            $this->transactionInSameState($trip, function () use ($trip, $change, &$before) {
+                $before = $trip->getAttributes();
+                $change();
+            });
         } catch (TripStateNotAllowed $refusal) {
             throw $refusal;
         } catch (Exception $e) {
@@ -339,10 +346,11 @@ class TripWorkflow
     {
         $correctsClosedTrip = $trip->state === TripState::CLOSED;
         $hasTravellerReturned = $trip->state->hasTravellerReturned();
-        $before = $trip->getAttributes();
+        $before = [];
 
         try {
-            $this->transactionInSameState($trip, function () use ($trip, $submission, $stateChange, $hasTravellerReturned) {
+            $this->transactionInSameState($trip, function () use ($trip, $submission, $stateChange, $hasTravellerReturned, &$before) {
+                $before = $trip->getAttributes();
                 if ($hasTravellerReturned) {
                     if ($submission->expenses === null) {
                         $this->claimNothing($trip);
