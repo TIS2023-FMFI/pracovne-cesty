@@ -192,6 +192,35 @@ class TripEditingTest extends DatabaseTestCase
         $this->assertSame(1, $abroad->fresh()->trips_count);
     }
 
+    public function test_the_traveller_moving_a_planned_trip_abroad_moves_it_between_the_countries_counts(): void
+    {
+        $trip = BusinessTrip::factory()->create();
+        $home = $trip->country;
+        $home->forceFill(['trips_count' => 3])->save();
+        $abroad = BusinessTrip::factory()->foreign()->make()->country;
+        $abroad->forceFill(['trips_count' => 0])->save();
+
+        $this->actingAs($trip->user)
+            ->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, ['country_id' => $abroad->id]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($abroad->id, $trip->fresh()->country_id);
+        $this->assertSame(2, $home->fresh()->trips_count);
+        $this->assertSame(1, $abroad->fresh()->trips_count);
+    }
+
+    public function test_a_save_that_keeps_the_country_keeps_its_count(): void
+    {
+        $trip = BusinessTrip::factory()->create();
+        $trip->country->forceFill(['trips_count' => 0])->save();
+
+        $this->actingAs($trip->user)
+            ->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, ['country_id' => (string) $trip->country_id]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(0, $trip->country->fresh()->trips_count);
+    }
+
     public function test_secretariat_removes_the_conference_fee_by_unticking_it(): void
     {
         $trip = BusinessTrip::factory()->create();

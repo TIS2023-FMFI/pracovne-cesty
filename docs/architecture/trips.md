@@ -533,6 +533,8 @@ Other rules:
 - The traveller edits only a `NEW` trip. For a `CONFIRMED` trip the same form files the report (`fileReport`), which sets `COMPLETED`.
 - The secretariat may correct a trip in any state but `CANCELLED`. A correction of a `CLOSED` trip writes a warning to the log (who and which columns, no values).
 - After any update, Pritomnost is touched only when `datetime_start`, `datetime_end` or `type` changed and the traveller is known there. Then `moveTripAbsences` runs, in one Pritomnost transaction: if the new absences cannot be written, the old ones stay. An absence that was approved stays approved.
+- Every change that depends on the state runs in `transactionInSameState`: the row of the trip is locked and its stored state compared with the one the action was decided on. Of two actions at once the second waits, then is refused (`TripStateNotAllowed::changedMeanwhile`).
+- A trip that goes elsewhere now is counted for its new country, whoever changes it (`saveTripData`).
 - A refused change throws `TripStateNotAllowed`. The exception handler turns it into an error on the form field `state`.
 - A trip is late when its start is closer than `Deadlines::noticeWorkingDays` for its type. A late trip is still saved, with a warning.
 - Deadlines come from `config/cesty.php` (`cesty.deadlines.*`). Read them only through `Deadlines`.
@@ -621,7 +623,7 @@ erDiagram
 ## 8 Invariants and pitfalls
 
 1. Every change of a trip goes through `TripWorkflow`. A controller that calls `$trip->update(['state' => ...])` skips the state check, the events and the Pritomnost sync.
-2. The state check and the application transaction always come first; the Pritomnost write and the event follow. In `confirm` and `cancel` the event comes after the Pritomnost write. In `edit`, `fileReport`, `correct` and `correctAndFileReport` (all end in `afterUpdate`) `TripUpdated` is dispatched before the Pritomnost write.
+2. The state check and the application transaction always come first (the state is checked again in the transaction, under a lock); the Pritomnost write and the event follow. In `confirm` and `cancel` the event comes after the Pritomnost write. In `edit`, `fileReport`, `correct` and `correctAndFileReport` (all end in `afterUpdate`) `TripUpdated` is dispatched before the Pritomnost write.
 3. The two databases have no common transaction. The application database commits first. A failed Pritomnost write never undoes the trip. It shows as `AbsenceSync::failed()` and a message.
 4. `TripConfirmed` carries `absencesRecorded`. `AskToApproveAbsences` relies on it, so an approver is never asked about absences that do not exist.
 5. All events implement `ShouldDispatchAfterCommit`. Dispatched inside an open outer transaction, listeners wait for its commit.
