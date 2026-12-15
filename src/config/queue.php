@@ -102,7 +102,8 @@ return [
 
     'failed' => [
         'driver' => env('QUEUE_FAILED_DRIVER', 'database-uuids'),
-        'database' => env('DB_CONNECTION', 'mysql'),
+        // The application's own connection: DB_CONNECTION names no connection of config/database.php
+        'database' => 'cesty',
         'table' => 'failed_jobs',
     ],
 

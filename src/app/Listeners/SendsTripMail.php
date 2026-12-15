@@ -2,11 +2,11 @@
 
 namespace App\Listeners;
 
+use App\Jobs\DeliverMail;
 use App\Mail\MailMessageTexts;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Models\User;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * The two mails about a trip: to every member of the secretariat, and to the traveller; both link to the trip.
@@ -17,7 +17,7 @@ trait SendsTripMail
     {
         $message = MailMessageTexts::getDefaultMessageTextAdmin($trip);
         foreach (User::getAdminEmails() as $recipient) {
-            Mail::to($recipient)->send(new SimpleMail($message, $recipient, $template, $subject, route('trip.edit', $trip)));
+            DeliverMail::dispatch(new SimpleMail($message, $recipient, $template, $subject, route('trip.edit', $trip)));
         }
     }
 
@@ -27,6 +27,6 @@ trait SendsTripMail
         $recipient = $trip->user->email;
         $message = MailMessageTexts::getDefaultMessageTextUser($trip).$continuation;
 
-        Mail::to($recipient)->send(new SimpleMail($message, $recipient, $template, $subject, route('trip.edit', $trip)));
+        DeliverMail::dispatch(new SimpleMail($message, $recipient, $template, $subject, route('trip.edit', $trip)));
     }
 }

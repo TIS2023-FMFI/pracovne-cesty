@@ -3,11 +3,11 @@
 namespace App\Listeners;
 
 use App\Events\TripConfirmed;
+use App\Jobs\DeliverMail;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostUser;
 use App\Support\SlovakDate;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * The absences of a confirmed trip wait in Pritomnost for approval: the approver is asked, as Pritomnost itself
@@ -28,7 +28,7 @@ class AskToApproveAbsences
         $subject = 'Žiadosť o schválenie neprítomnosti ('.SlovakDate::date($trip->datetime_start).')';
 
         foreach (PritomnostUser::absenceApprovers() as $approver) {
-            Mail::to($approver->email)->send(new SimpleMail($message, $approver->email, self::TEMPLATE, $subject));
+            DeliverMail::dispatch(new SimpleMail($message, $approver->email, self::TEMPLATE, $subject));
         }
     }
 
