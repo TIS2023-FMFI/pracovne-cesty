@@ -10,6 +10,7 @@ use App\Http\Requests\Trips\UpdateTripRequest;
 use App\Models\BusinessTrip;
 use App\Services\AbsenceSync;
 use App\Services\TripWorkflow;
+use App\Support\Deadlines;
 use App\Support\FormDraft;
 use DateTime;
 use Illuminate\Http\RedirectResponse;
@@ -30,15 +31,6 @@ class TripController extends Controller
 
     private const ABSENCES_NOT_MOVED = 'Doplnenú cestu sa nepodarilo zosynchronizovať s dochádzkovým systémom.';
 
-    private const SUBMITTED_LATE = 'Vaša pracovná cesta bude pridaná, ale nie je to v súlade s pravidlami.
-                               Cestu vždy pridávajte minimálne 4 pracovné dni pred jej začiatkom v prípade,
-                               že ide o tuzemskú cestu, a 11 pracovných dní pred začiatkom v prípade zahraničnej cesty.';
-
-    /** Working days before its start a trip has to be planned, at home and abroad. */
-    private const DOMESTIC_NOTICE_WORKING_DAYS = '4';
-
-    private const FOREIGN_NOTICE_WORKING_DAYS = '11';
-
     public function __construct(private readonly TripWorkflow $workflow) {}
 
     public function store(StoreTripRequest $request): RedirectResponse
@@ -56,7 +48,7 @@ class TripController extends Controller
             return redirect()->route('homepage')->with('message', self::NOT_CREATED);
         }
 
-        $lateWarning = $this->isSubmittedLate($trip) ? self::SUBMITTED_LATE : null;
+        $lateWarning = $this->isSubmittedLate($trip) ? self::submittedLateWarning() : null;
 
         return redirect()->route('homepage')
             ->with('warning', $lateWarning)
@@ -93,11 +85,18 @@ class TripController extends Controller
             : $this->workflow->fileReport($trip, $request->travellerReport());
     }
 
-    /** A trip is planned at least 4 working days ahead at home and 11 abroad; on the real clock, as always. */
+    private static function submittedLateWarning(): string
+    {
+        return 'Vaša pracovná cesta bude pridaná, ale nie je to v súlade s pravidlami.
+                               Cestu vždy pridávajte minimálne '.Deadlines::noticeWorkingDays(TripType::DOMESTIC).' pracovné dni pred jej začiatkom v prípade,
+                               že ide o tuzemskú cestu, a '.Deadlines::noticeWorkingDays(TripType::FOREIGN).' pracovných dní pred začiatkom v prípade zahraničnej cesty.';
+    }
+
+    /** A trip is planned at least the configured working days ahead, at home and abroad; on the real clock, as always. */
     private function isSubmittedLate(BusinessTrip $trip): bool
     {
         $startDate = new DateTime($trip->datetime_start);
-        $days = $trip->type == TripType::DOMESTIC ? self::DOMESTIC_NOTICE_WORKING_DAYS : self::FOREIGN_NOTICE_WORKING_DAYS;
+        $days = Deadlines::noticeWorkingDays($trip->type);
 
         return $startDate < (new DateTime)->modify('+ '.$days.' weekday');
     }

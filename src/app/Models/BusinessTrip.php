@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\NormalizedIban;
 use App\Enums\TripState;
 use App\Enums\TripType;
+use App\Support\Deadlines;
 use App\ValueObjects\MealDeductions;
 use Carbon\CarbonInterface;
 use Carbon\CarbonPeriod;
@@ -49,12 +50,9 @@ class BusinessTrip extends Model
         'cancellation_reason', 'note', 'conclusion', 'is_template', 'without_reimbursement',
     ];
 
-    /** The report is due this many days after the trip ends, as the Compensation Agreement states (O42). */
-    public const REPORT_DUE_DAYS = 10;
-
     public function reportDueOn(): CarbonInterface
     {
-        return $this->datetime_end->copy()->addDays(self::REPORT_DUE_DAYS);
+        return $this->datetime_end->copy()->addDays(Deadlines::reportDueDays());
     }
 
     /**

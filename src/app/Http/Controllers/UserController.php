@@ -14,6 +14,7 @@ use App\Models\PritomnostUser;
 use App\Models\User;
 use App\Rules\EmailAddress;
 use App\Services\PritomnostGateway;
+use App\Support\Deadlines;
 use App\Support\InvitationOutcome;
 use App\Support\PublicAddress;
 use Carbon\Carbon;
@@ -33,8 +34,6 @@ use Str;
 class UserController extends Controller
 {
     private const ADDRESS_SEPARATOR = ';';
-
-    private const DAYS_AN_INVITATION_IS_VALID = 7;
 
     private const LOGIN_FAILED = 'Zadané meno alebo heslo nie sú správne, alebo je Váš účet deaktivovaný.';
 
@@ -197,7 +196,7 @@ class UserController extends Controller
         $isRenewal = $link->exists;
         $link->fill([
             'token' => bin2hex(random_bytes(10)),
-            'expires_at' => Carbon::now()->addDays(self::DAYS_AN_INVITATION_IS_VALID),
+            'expires_at' => Carbon::now()->addDays(Deadlines::invitationValidDays()),
             'used' => false,
         ])->save();
 
