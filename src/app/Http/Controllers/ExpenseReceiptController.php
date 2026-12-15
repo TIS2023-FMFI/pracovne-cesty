@@ -3,12 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ReceiptKind;
+use App\Http\Requests\Receipts\StoreExpenseReceiptsRequest;
 use App\Models\BusinessTrip;
 use App\Models\ExpenseReceipt;
-use App\Rules\AllowedAttachment;
-use App\Rules\KeepableFileName;
 use App\Services\ExpenseReceiptStore;
-use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,7 +14,6 @@ use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -32,23 +29,15 @@ class ExpenseReceiptController extends Controller
 
     public function __construct(private readonly ExpenseReceiptStore $store) {}
 
-    public function store(Request $request, BusinessTrip $trip): JsonResponse
+    public function store(StoreExpenseReceiptsRequest $request, BusinessTrip $trip): JsonResponse
     {
-        $validated = $request->validate([
-            'kind' => ['required', Rule::enum(ReceiptKind::class)],
-            'files' => ['required', 'array', 'min:1', self::roomForReceipts($trip, $request)],
-            'files.*' => [...AllowedAttachment::rulesForOptionalFile(), new KeepableFileName],
-        ], [
-            'kind.*' => 'Doklady možno priložiť len k cestovnému, ubytovaniu, vložnému, poisteniu, iným nákladom a k faktúre k vložnému.',
-            'files.required' => 'Vyberte súbor s dokladom.',
-        ]);
-        $kind = ReceiptKind::from($validated['kind']);
+        $kind = $request->kind();
         Gate::authorize($kind->managingAbility(), $trip);
 
         $added = [];
         try {
             DB::transaction(function () use ($trip, $kind, $request, &$added) {
-                $added = $this->store->add($trip, [$kind->value => array_values(array_filter($request->file('files')))], Auth::user());
+                $added = $this->store->add($trip, [$kind->value => $request->uploadedFiles()], Auth::user());
             });
         } catch (Throwable $e) {
             $this->store->discardFiles($added);
@@ -99,18 +88,6 @@ class ExpenseReceiptController extends Controller
                 'url' => route('trip.receipt', [$trip, $receipt]),
                 'deleteUrl' => route('trip.receipt.delete', [$trip, $receipt]),
             ])->all();
-    }
-
-    /** At most MAX_RECEIPTS_PER_KIND receipts per kind of expense, counting those already kept. */
-    private static function roomForReceipts(BusinessTrip $trip, Request $request): Closure
-    {
-        return static function (string $attribute, mixed $files, Closure $fail) use ($trip, $request): void {
-            $kind = ReceiptKind::tryFrom((string) $request->input('kind'));
-            $kept = $kind ? $trip->receipts()->where('kind', $kind)->count() : 0;
-            if ($kept + count(array_filter((array) $files)) > self::MAX_RECEIPTS_PER_KIND) {
-                $fail('K jednému druhu nákladov možno mať najviac '.self::MAX_RECEIPTS_PER_KIND.' dokladov.');
-            }
-        };
     }
 
     private static function archiveName(BusinessTrip $trip): string
