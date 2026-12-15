@@ -3,14 +3,13 @@
 namespace App\Listeners;
 
 use App\Events\TripClosed;
-use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
  * Asks the traveller to come with the receipts and sign the settlement of the closed trip.
  */
-class NotifyTravellerOfClosing implements ShouldQueue
+class NotifyTravellerOfClosing
 {
-    use QueuedMail, SendsTripMail;
+    use SendsTripMail;
 
     public function handle(TripClosed $event): void
     {

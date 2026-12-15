@@ -3,14 +3,13 @@
 namespace App\Listeners;
 
 use App\Events\TripCreated;
-use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
  * Tells the secretariat about a new trip.
  */
-class NotifySecretariatOfNewTrip implements ShouldQueue
+class NotifySecretariatOfNewTrip
 {
-    use QueuedMail, SendsTripMail;
+    use SendsTripMail;
 
     public function handle(TripCreated $event): void
     {

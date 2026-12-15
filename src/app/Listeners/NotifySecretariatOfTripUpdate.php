@@ -3,14 +3,13 @@
 namespace App\Listeners;
 
 use App\Events\TripUpdated;
-use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
  * Tells the secretariat that a trip was edited or its report filed.
  */
-class NotifySecretariatOfTripUpdate implements ShouldQueue
+class NotifySecretariatOfTripUpdate
 {
-    use QueuedMail, SendsTripMail;
+    use SendsTripMail;
 
     public function handle(TripUpdated $event): void
     {

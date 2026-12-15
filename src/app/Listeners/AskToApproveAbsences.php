@@ -3,21 +3,18 @@
 namespace App\Listeners;
 
 use App\Events\TripConfirmed;
+use App\Jobs\DeliverMail;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostUser;
 use App\Support\SlovakDate;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * The absences of a confirmed trip wait in Pritomnost for approval: the approver is asked, as Pritomnost itself
  * asks for its own absences (the same mail as Aplikácia/class/day.php there). Without written absences nothing is asked.
  */
-class AskToApproveAbsences implements ShouldQueue
+class AskToApproveAbsences
 {
-    use QueuedMail;
-
     private const TEMPLATE = 'emails.synced_trip_request_admin';
 
     public function handle(TripConfirmed $event): void
@@ -31,7 +28,7 @@ class AskToApproveAbsences implements ShouldQueue
         $subject = 'Žiadosť o schválenie neprítomnosti ('.SlovakDate::date($trip->datetime_start).')';
 
         foreach (PritomnostUser::absenceApprovers() as $approver) {
-            Mail::to($approver->email)->send(new SimpleMail($message, $approver->email, self::TEMPLATE, $subject));
+            DeliverMail::dispatch(new SimpleMail($message, $approver->email, self::TEMPLATE, $subject));
         }
     }
 
