@@ -22,19 +22,7 @@ final class TripFormContent
 
     private const NOT_CLAIMED = 'nenárokujem si';
 
-    /** Expenses of the report in the order of the trip page (see offersExpense). */
-    private const EXPENSES = [
-        'travelling' => 'Cestovné',
-        'accommodation' => 'Ubytovanie',
-        'participation' => 'Vložné',
-        'insurance' => 'Poistenie',
-        'advance' => 'Záloha za cestu',
-        'other' => 'Iné',
-    ];
-
-    private function __construct(private readonly BusinessTrip $trip, private readonly DocumentSettings $settings)
-    {
-    }
+    private function __construct(private readonly BusinessTrip $trip, private readonly DocumentSettings $settings) {}
 
     public static function of(BusinessTrip $trip, DocumentSettings $settings): self
     {
@@ -151,10 +139,8 @@ final class TripFormContent
         $trip = $this->trip;
         $rows = [];
         if (! $trip->without_reimbursement) {
-            foreach (self::EXPENSES as $name => $label) {
-                if ($this->offersExpense($name)) {
-                    $rows[$label] = self::amount($trip->{$name.'Expense'});
-                }
+            foreach ($trip->offeredExpenses() as $name => $label) {
+                $rows[$label] = self::amount($trip->{$name.'Expense'});
             }
             $rows['Stravné'] = $trip->meals_reimbursement ? 'nárokujem si' : self::NOT_CLAIMED;
         }
@@ -162,16 +148,6 @@ final class TripFormContent
         $rows['Doklady'] = $this->receipts();
 
         return $rows;
-    }
-
-    /** The same expenses the trip page offers: a prepaid fee is no expense, insurance and advance only abroad. */
-    private function offersExpense(string $name): bool
-    {
-        return match ($name) {
-            'participation' => $this->trip->conferenceFee === null,
-            'insurance', 'advance' => $this->trip->type === TripType::FOREIGN,
-            default => true,
-        };
     }
 
     private static function amount(?Expense $expense): string

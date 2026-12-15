@@ -382,17 +382,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             @if($tripState->hasTravellerReturned())
             @php
-            $expenses = ['travelling' => 'Cestovné', 'accommodation' => 'Ubytovanie'];
-
-            if ($trip->conferenceFee === null) {
-            $expenses['participation'] = 'Vložné';
-            }
-
-            if($tripType === TripType::FOREIGN) {
-            $expenses = array_merge($expenses, ['insurance' => 'Poistenie', 'advance' => 'Záloha za cestu']);
-            }
-
-            $expenses['other'] = 'Iné';
+            $expenses = $trip->offeredExpenses();
 
             $mealsReimbursement = $trip->meals_reimbursement ?? true;
             // A ticked checkbox is posted, an unticked one is not: after a failed submission "absent" means unticked

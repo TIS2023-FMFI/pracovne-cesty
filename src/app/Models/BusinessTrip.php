@@ -68,6 +68,25 @@ class BusinessTrip extends Model
     }
 
     /**
+     * The expenses the trip page offers and the trip form prints, name => label, in the order of the page:
+     * a conference fee paid in advance is no expense of the traveller, insurance and advance only abroad.
+     *
+     * @return array<string, string>
+     */
+    public function offeredExpenses(): array
+    {
+        $expenses = ['travelling' => 'Cestovné', 'accommodation' => 'Ubytovanie'];
+        if ($this->conferenceFee === null) {
+            $expenses['participation'] = 'Vložné';
+        }
+        if ($this->type === TripType::FOREIGN) {
+            $expenses += ['insurance' => 'Poistenie', 'advance' => 'Záloha za cestu'];
+        }
+
+        return $expenses + ['other' => 'Iné'];
+    }
+
+    /**
      * The meals the traveller does not claim, fitted to the current length of the trip.
      */
     public function mealDeductions(): MealDeductions
