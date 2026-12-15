@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Trips;
 
+use App\Enums\TripState;
 use App\Models\BusinessTrip;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
 use Tests\Support\TripForm;
 
@@ -91,6 +93,34 @@ class TripActionMessagesTest extends DatabaseTestCase
         $response = $this->actingAs($trip->user)->put(route('trip.add-comment', $trip), ['note' => 'Letenku kupujem sám.']);
 
         $response->assertSessionHas('message', 'Poznámka bola pridaná.');
+    }
+
+    /** @return array<string, array{TripState, string, array<string, string>, string}> */
+    public static function actionsTheStateDoesNotAllow(): array
+    {
+        return [
+            'confirm' => [TripState::CONFIRMED, 'trip.confirm', ['sofia_id' => '2026-0042'], 'Potvrdiť možno len novú cestu.'],
+            'cancel' => [TripState::COMPLETED, 'trip.cancel', [], 'Stornovať možno len cestu, ku ktorej ešte nebola podaná správa.'],
+            'close' => [TripState::CONFIRMED, 'trip.close', [], 'Ako spracovanú možno označiť len ukončenú cestu.'],
+            'correct' => [TripState::CANCELLED, 'trip.update', [], 'V tomto stave už cestu nie je možné upraviť.'],
+        ];
+    }
+
+    #[DataProvider('actionsTheStateDoesNotAllow')]
+    public function test_a_refused_action_says_why_in_slovak(TripState $state, string $route, array $form, string $message): void
+    {
+        $trip = BusinessTrip::factory()->inState($state)->create();
+
+        $this->asSecretariat()->put(route($route, $trip), $form)->assertSessionHasErrors(['state' => $message]);
+    }
+
+    public function test_a_refused_cancellation_request_says_why_in_slovak(): void
+    {
+        $trip = BusinessTrip::factory()->completed()->create();
+
+        $this->actingAs($trip->user)
+            ->put(route('trip.request-cancel', $trip), ['cancellation_reason' => 'Neskoro.'])
+            ->assertSessionHasErrors(['state' => 'O storno možno požiadať len pri novej alebo potvrdenej ceste.']);
     }
 
     private function asSecretariat(): static

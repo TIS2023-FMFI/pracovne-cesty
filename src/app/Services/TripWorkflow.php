@@ -18,7 +18,6 @@ use App\Exceptions\TripStateNotAllowed;
 use App\Models\BusinessTrip;
 use App\Models\ConferenceFee;
 use App\Models\Contribution;
-use App\Models\Country;
 use App\Models\Expense;
 use App\Models\Reimbursement;
 use App\Models\TripContribution;
@@ -110,7 +109,7 @@ class TripWorkflow
         }
 
         return $this->update($trip, function () use ($trip, $submission) {
-            $trip->update($submission->tripData);
+            $this->saveTripData($trip, $submission->tripData);
             $this->saveCompanions($trip, $submission->companionIds);
             $this->fitMealDeductionsToDuration($trip);
 
@@ -140,9 +139,7 @@ class TripWorkflow
             } else {
                 $this->saveExpenses($trip, $submission->expenses);
             }
-            $trip->update(['state' => TripState::COMPLETED]);
-
-            $trip->update($submission->tripData);
+            $this->saveTripData($trip, $submission->tripData + ['state' => TripState::COMPLETED]);
             $this->fitMealDeductionsToDuration($trip);
         });
     }
@@ -201,7 +198,7 @@ class TripWorkflow
             throw TripStateNotAllowed::forCancellation();
         }
 
-        DB::transaction(function () use ($trip, $reason) {
+        $this->transactionInSameState($trip, function () use ($trip, $reason) {
             $trip->update(['state' => TripState::CANCELLED, 'cancellation_reason' => $reason]);
             $trip->country->decrementTripsCount();
         });
@@ -222,7 +219,7 @@ class TripWorkflow
             throw TripStateNotAllowed::forCancellationRequest();
         }
 
-        DB::transaction(function () use ($trip, $reason) {
+        $this->transactionInSameState($trip, function () use ($trip, $reason) {
             $trip->update(['state' => TripState::CANCELLATION_REQUEST]);
             $trip->update(['cancellation_reason' => $reason]);
         });
@@ -237,7 +234,7 @@ class TripWorkflow
             throw TripStateNotAllowed::forClosing();
         }
 
-        DB::transaction(fn () => $trip->update(['state' => TripState::CLOSED]));
+        $this->transactionInSameState($trip, fn () => $trip->update(['state' => TripState::CLOSED]));
 
         TripClosed::dispatch($trip);
     }
@@ -272,6 +269,42 @@ class TripWorkflow
     }
 
     /**
+     * Saves the change in one transaction, provided the trip is still in the state the action was decided on. The
+     * row stays locked until the end, so of two actions at once the second waits and then finds the state changed.
+     *
+     * @throws TripStateNotAllowed
+     */
+    private function transactionInSameState(BusinessTrip $trip, Closure $change): void
+    {
+        DB::transaction(function () use ($trip, $change) {
+            $stored = BusinessTrip::whereKey($trip->id)->lockForUpdate()->firstOrFail();
+            if ($stored->state !== $trip->state) {
+                throw TripStateNotAllowed::changedMeanwhile();
+            }
+            // Other columns may have been changed too: what is saved now has to be compared with what is stored
+            $trip->setRawAttributes($stored->getAttributes(), sync: true);
+            $trip->setRelations([]);
+
+            $change();
+        });
+    }
+
+    /** Saves the columns of the trip; one that goes elsewhere now is counted for its new country. */
+    private function saveTripData(BusinessTrip $trip, array $data): void
+    {
+        $countryBefore = $trip->country;
+        $trip->fill($data);
+        $goesElsewhere = $trip->isDirty('country_id');
+        $trip->save();
+
+        if ($goesElsewhere) {
+            $countryBefore->decrementTripsCount();
+            $trip->unsetRelation('country');
+            $trip->country->incrementTripsCount();
+        }
+    }
+
+    /**
      * Saves the change in one transaction, announces it and moves the absences in Pritomnost when the dates or
      * the type changed.
      *
@@ -279,10 +312,15 @@ class TripWorkflow
      */
     private function update(BusinessTrip $trip, Closure $change): AbsenceSync
     {
-        $before = $trip->getAttributes();
+        $before = [];
 
         try {
-            DB::transaction($change);
+            $this->transactionInSameState($trip, function () use ($trip, $change, &$before) {
+                $before = $trip->getAttributes();
+                $change();
+            });
+        } catch (TripStateNotAllowed $refusal) {
+            throw $refusal;
         } catch (Exception $e) {
             Log::error('Updating a business trip failed', ['exception' => $e, 'trip_id' => $trip->id]);
 
@@ -308,10 +346,11 @@ class TripWorkflow
     {
         $correctsClosedTrip = $trip->state === TripState::CLOSED;
         $hasTravellerReturned = $trip->state->hasTravellerReturned();
-        $before = $trip->getAttributes();
+        $before = [];
 
         try {
-            DB::transaction(function () use ($trip, $submission, $stateChange, $hasTravellerReturned) {
+            $this->transactionInSameState($trip, function () use ($trip, $submission, $stateChange, $hasTravellerReturned, &$before) {
+                $before = $trip->getAttributes();
                 if ($hasTravellerReturned) {
                     if ($submission->expenses === null) {
                         $this->claimNothing($trip);
@@ -335,16 +374,12 @@ class TripWorkflow
                 $this->saveContributions($trip, $submission->contributions ?? []);
                 $trip->user->update($submission->travellerData);
 
-                $oldCountryId = $trip->country_id;
-                $trip->update($submission->tripData + $stateChange);
+                $this->saveTripData($trip, $submission->tripData + $stateChange);
                 $this->saveCompanions($trip, $submission->companionIds);
                 $this->fitMealDeductionsToDuration($trip);
-
-                if ($oldCountryId !== $trip->country_id) {
-                    Country::find($oldCountryId)->decrementTripsCount();
-                    $trip->country->incrementTripsCount();
-                }
             });
+        } catch (TripStateNotAllowed $refusal) {
+            throw $refusal;
         } catch (Exception $e) {
             Log::error('Updating a business trip failed', ['exception' => $e, 'trip_id' => $trip->id]);
 
@@ -365,7 +400,7 @@ class TripWorkflow
             throw TripStateNotAllowed::forConfirmation();
         }
 
-        DB::transaction(function () use ($trip, $identifier, $alsoSave) {
+        $this->transactionInSameState($trip, function () use ($trip, $identifier, $alsoSave) {
             $trip->update(['state' => TripState::CONFIRMED, 'sofia_id' => $identifier]);
             $alsoSave();
         });
