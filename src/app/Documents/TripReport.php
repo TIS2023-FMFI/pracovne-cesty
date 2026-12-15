@@ -19,6 +19,10 @@ abstract class TripReport extends LatexDocument
 
     abstract protected function tripType(): TripType;
 
+    /**
+     * Kept word for word from the code before the refactoring, where the names of the two reports are swapped:
+     * the domestic report of a foreign trip says FOREIGN_REPORT. An answer nobody reads, so left as it was.
+     */
     abstract protected function wrongTypeRefusal(): string;
 
     public function refusal(): ?string

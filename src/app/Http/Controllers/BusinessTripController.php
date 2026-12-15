@@ -150,7 +150,7 @@ class BusinessTripController extends Controller
      */
     public static function edit(BusinessTrip $trip)
     {
-        $days = self::getTripDurationInDays($trip);
+        $days = $trip->durationInDays();
 
         return view('business-trips.edit', [
             'trip' => $trip,
@@ -166,13 +166,5 @@ class BusinessTripController extends Controller
         $query = session(self::LIST_QUERY_SESSION_KEY, '');
 
         return route('homepage').($query === '' ? '' : '?'.$query);
-    }
-
-    /**
-     * @throws Exception
-     */
-    private static function getTripDurationInDays(BusinessTrip $trip): int
-    {
-        return $trip->durationInDays();
     }
 }

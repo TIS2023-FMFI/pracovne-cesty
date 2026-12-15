@@ -53,6 +53,8 @@ class PrintedDataSnapshotTest extends DatabaseTestCase
             'domestic report' => [DocumentType::DOMESTIC_REPORT, 'domesticCompleted'],
             'foreign report' => [DocumentType::FOREIGN_REPORT, 'foreignCompleted'],
             'trip form' => [DocumentType::TRIP_FORM, 'foreignCompleted'],
+            'domestic report claiming nothing' => [DocumentType::DOMESTIC_REPORT, 'domesticClaimingNothing'],
+            'compensation agreement abroad' => [DocumentType::COMPENSATION_AGREEMENT, 'externAbroadWithGranteeByHand'],
         ];
     }
 
@@ -66,7 +68,7 @@ class PrintedDataSnapshotTest extends DatabaseTestCase
             ->assertOk();
 
         $printed = json_encode(self::normalized($this->printedData), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)."\n";
-        $snapshot = self::SNAPSHOTS.'/'.$document->fileName().'.json';
+        $snapshot = self::SNAPSHOTS.'/'.$document->fileName().$this->snapshotSuffix().'.json';
         if (! File::exists($snapshot)) {
             File::ensureDirectoryExists(self::SNAPSHOTS);
             File::put($snapshot, $printed);
@@ -74,6 +76,40 @@ class PrintedDataSnapshotTest extends DatabaseTestCase
         }
 
         $this->assertSame(File::get($snapshot), $printed);
+    }
+
+    /** The data set name tells the snapshots of one document apart; the first trip of each keeps the plain name. */
+    private function snapshotSuffix(): string
+    {
+        return match ($this->dataName()) {
+            'domestic report claiming nothing' => '_bez_narokov',
+            'compensation agreement abroad' => '_zahranicie',
+            default => '',
+        };
+    }
+
+    private function domesticClaimingNothing(): BusinessTrip
+    {
+        $trip = $this->filled(BusinessTrip::factory()->completed(), TripTypeKind::DOMESTIC);
+        $trip->update([
+            'travelling_expense_id' => null, 'accommodation_expense_id' => null, 'participation_expense_id' => null,
+            'other_expense_id' => null, 'meals_reimbursement' => false, 'not_reimbursed_meals' => null,
+            'purpose_details' => null, 'spp_symbol_id' => null,
+            'conference_fee_id' => ConferenceFee::factory()->create(['amount' => '80.00'])->id,
+        ]);
+
+        return $trip->fresh();
+    }
+
+    private function externAbroadWithGranteeByHand(): BusinessTrip
+    {
+        $trip = $this->filled(BusinessTrip::factory()->foreign()->confirmed(), TripTypeKind::FOREIGN, User::factory()->extern());
+        $secretaryOfTheFaculty = User::factory()->employee()->create(['first_name' => 'Hana', 'last_name' => 'Ručná']);
+        config(['cesty.spp_symbol_without_grantee_user_id' => $secretaryOfTheFaculty->id]);
+        $trip->sppSymbol->update(['grantee' => $secretaryOfTheFaculty->id]);
+        $trip->update(['purpose_details' => null]);
+
+        return $trip->fresh();
     }
 
     private function foreignConfirmed(): BusinessTrip
