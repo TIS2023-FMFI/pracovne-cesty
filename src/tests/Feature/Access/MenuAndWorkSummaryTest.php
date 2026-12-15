@@ -93,6 +93,16 @@ class MenuAndWorkSummaryTest extends DatabaseTestCase
         }
     }
 
+    public function test_a_garbled_person_in_the_address_is_no_crash(): void
+    {
+        $this->actingAs(User::factory()->secretariat()->create());
+
+        $this->get(route('homepage', ['user' => ['x', 'y']]))->assertOk();
+        $this->get(route('trip.create', ['user' => ['x', 'y']]))
+            ->assertRedirect(route('homepage'))
+            ->assertSessionHasErrors();
+    }
+
     public function test_the_secretariat_confirms_their_own_trip(): void
     {
         $secretariat = User::factory()->secretariat()->create();

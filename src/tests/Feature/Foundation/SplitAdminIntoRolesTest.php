@@ -6,6 +6,7 @@ use App\Enums\UserType;
 use App\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\DatabaseTestCase;
 
@@ -54,20 +55,33 @@ class SplitAdminIntoRolesTest extends DatabaseTestCase
         $this->assertSame([UserType::EXTERN->value, ['traveller']], $this->typeAndRoles($traveller));
     }
 
-    public function test_an_account_that_would_lead_to_somebody_elses_absences_stops_it(): void
+    /** @return array<string, array{list<string>, array<string, int|string|null>}> */
+    public static function accountsThatStopIt(): array
     {
-        $placeholder = $this->oldAccount(self::OLD_TYPE_ADMIN, ['admin'], ['personal_id' => '10790002']);
-        $twoNumbers = $this->oldAccount(self::OLD_TYPE_ADMIN, ['admin'], ['personal_id' => '4321', 'personal_id_dochadzka' => 1234]);
-        $this->oldAccount(self::OLD_TYPE_ADMIN, ['admin'], ['personal_id' => '5555', 'personal_id_dochadzka' => 5555]);
+        return [
+            'number shared by students' => [['admin'], ['personal_id' => '10790002']],
+            'number from the range of shared ones' => [['admin'], ['personal_id' => '10799998']],
+            'two different numbers' => [['admin'], ['personal_id' => '4321', 'personal_id_dochadzka' => 1234]],
+            'linked to Pritomnost without an own number' => [['admin'], ['personal_id' => null, 'personal_id_dochadzka' => 1234]],
+            'gets the mails of the secretariat without its role' => [['traveller'], ['personal_id' => '4321']],
+        ];
+    }
+
+    #[DataProvider('accountsThatStopIt')]
+    public function test_an_account_that_would_lose_or_mistake_something_stops_it(array $roles, array $numbers): void
+    {
+        $doubtful = $this->oldAccount(self::OLD_TYPE_ADMIN, $roles, $numbers);
+        $fine = $this->oldAccount(self::OLD_TYPE_ADMIN, ['admin'], ['personal_id' => '5555', 'personal_id_dochadzka' => 5555]);
 
         try {
             $this->migration->up();
             $this->fail('The migration did not stop.');
         } catch (RuntimeException $e) {
-            $this->assertStringContainsString("{$placeholder}, {$twoNumbers}.", $e->getMessage());
+            $this->assertStringContainsString(": {$doubtful}. ", $e->getMessage());
         }
 
-        $this->assertSame([self::OLD_TYPE_ADMIN, ['admin']], $this->typeAndRoles($placeholder));
+        $this->assertSame([self::OLD_TYPE_ADMIN, $roles], $this->typeAndRoles($doubtful));
+        $this->assertSame([self::OLD_TYPE_ADMIN, ['admin']], $this->typeAndRoles($fine));
     }
 
     /** @param  list<string>  $roles */

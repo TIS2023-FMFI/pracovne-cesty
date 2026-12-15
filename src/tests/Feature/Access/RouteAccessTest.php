@@ -83,7 +83,7 @@ class RouteAccessTest extends DatabaseTestCase
         $response = $this->actingAs($this->account($account, $trip))->{$method}($this->address($route, $trip), $this->input($route));
 
         $letIn
-            ? $this->assertNotSame(Response::HTTP_FORBIDDEN, $response->getStatusCode())
+            ? $this->assertTrue($response->getStatusCode() !== Response::HTTP_FORBIDDEN && ! $response->isServerError(), 'Status '.$response->getStatusCode())
             : $response->assertForbidden();
     }
 
@@ -101,6 +101,11 @@ class RouteAccessTest extends DatabaseTestCase
         $this->{$method}($this->address($route, $this->tripWithReceipt()))
             ->assertRedirect(route('homepage'))
             ->assertSessionHas('warning');
+    }
+
+    public function test_a_guest_uploading_from_the_page_is_told_the_login_expired(): void
+    {
+        $this->postJson(route('trip.receipts.store', $this->tripWithReceipt()))->assertUnauthorized();
     }
 
     public function test_no_route_is_left_out(): void

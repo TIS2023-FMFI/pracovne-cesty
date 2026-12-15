@@ -105,7 +105,7 @@
 
                 <form method="GET" action="{{ route('trip.index') }}">
                     <input type="hidden" name="filter" value="{{ request('filter') }}">
-                    <input type="hidden" name="user" value="{{ request('user') }}">
+                    <input type="hidden" name="user" value="{{ $selectedUserId }}">
                     <input type="hidden" name="inactive" value="{{ request('inactive') }}">
                     <x-content-section title="Zobraziť a usporiadať cesty">
                         <div class="form-row">

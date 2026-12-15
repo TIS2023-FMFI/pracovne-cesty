@@ -113,7 +113,7 @@ class BusinessTripController extends Controller
         // Paginate the results
         $trips = $trips->paginate(10)->withQueryString();
 
-        $selectedUserId = $request->query('user');
+        $selectedUserId = $this->personIn($request);
 
         return view('dashboard', [
             'trips' => $trips,
@@ -149,7 +149,7 @@ class BusinessTripController extends Controller
         $plansForOthers = Auth::user()->can(Permission::PROCESS_TRIPS);
         $selectedUser = null;
         if ($request->has('user') && $plansForOthers) {
-            $selectedUser = User::find($request->query('user'));
+            $selectedUser = User::find($this->personIn($request));
             if (! $selectedUser) {
                 return redirect()->route('homepage')->withErrors('Účet sa nenašiel.');
             }
@@ -163,6 +163,14 @@ class BusinessTripController extends Controller
             'options' => TripFormOptions::forNewTrip($traveller),
             'personalNumber' => PersonalNumber::usualFor($traveller, DocumentSettings::current()),
         ]);
+    }
+
+    /** The person named in the address (?user=ID); null when the value is no number. */
+    private function personIn(Request $request): ?int
+    {
+        $value = $request->query('user');
+
+        return is_string($value) && ctype_digit($value) ? (int) $value : null;
     }
 
     /**

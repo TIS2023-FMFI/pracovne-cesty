@@ -7,7 +7,7 @@
         @csrf
         <x-content-section>
             <p>Naozaj chcete aktivovať účet <b>{{$selectedUserName}}</b>?</p>
-            <input type="hidden" name="user" value="{{ request('user') }}">
+            <input type="hidden" name="user" value="{{ $user?->id }}">
             <input type="hidden" name="sort" value="{{ request('sort') }}">
             <input type="hidden" name="inactive" value="{{ request('inactive') }}">
         </x-content-section>

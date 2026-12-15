@@ -21,12 +21,12 @@ return new class extends Migration
 
     private const USER_MODEL = 'App\Models\User';
 
-    /** Numbers shared by people without their own one; in Pritomnost they may belong to somebody else. */
-    private const PLACEHOLDER_NUMBERS = ['10790002', '10790004', '10799999'];
+    /** Numbers from here up are no staff numbers; some are shared, and in Pritomnost belong to somebody else. */
+    private const FIRST_NUMBER_OUTSIDE_THE_STAFF = 10790002;
 
     public function up(): void
     {
-        $this->refuseAccountsThatCannotBecomeEmployees();
+        $this->refuseDoubtfulAccounts();
 
         DB::transaction(function () {
             $admin = $this->roleNamed('admin');
@@ -41,7 +41,10 @@ return new class extends Migration
         });
     }
 
-    /** The secretariat gets the type and the role "admin" back, everybody else the role traveller. */
+    /**
+     * The secretariat gets the type and the role "admin" back, everybody else the role traveller. The type an account
+     * had before it joined the secretariat is not known: who joined after the migration gets the type "admin" too.
+     */
     public function down(): void
     {
         DB::transaction(function () {
@@ -61,19 +64,24 @@ return new class extends Migration
 
     /**
      * An employee is looked up in Pritomnost by personal_id, every other type by personal_id_dochadzka. Where the
-     * two lead to different people, the absences of the trips would be written to somebody else.
+     * two lead to different people, the absences of the trips would be written to somebody else. An account of the
+     * type "admin" without the role gets the mails of the secretariat but not its access: a person has to decide.
      */
-    private function refuseAccountsThatCannotBecomeEmployees(): void
+    private function refuseDoubtfulAccounts(): void
     {
+        $holdersOfAdmin = DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'role_id')
+            ->where('name', 'admin')->where('model_type', self::USER_MODEL)->select('model_id');
+
         $accounts = DB::table('users')->where('user_type', self::TYPE_ADMIN)
-            ->where(static fn (Builder $number) => $number
-                ->whereIn('personal_id', self::PLACEHOLDER_NUMBERS)
-                ->orWhereColumn('personal_id', '<>', 'personal_id_dochadzka'))
-            ->pluck('id');
+            ->where(static fn (Builder $doubt) => $doubt
+                ->whereRaw('CAST(personal_id AS UNSIGNED) >= ?', [self::FIRST_NUMBER_OUTSIDE_THE_STAFF])
+                ->orWhereRaw('(personal_id_dochadzka IS NOT NULL AND NOT (personal_id <=> personal_id_dochadzka))')
+                ->orWhereNotIn('id', $holdersOfAdmin))
+            ->orderBy('id')->pluck('id');
 
         if ($accounts->isNotEmpty()) {
-            throw new RuntimeException('Accounts of the type "admin" whose personal number is not their own: '
-                .$accounts->join(', ').'. Correct their type or number first; nothing was changed.');
+            throw new RuntimeException('Accounts of the type "admin" with a number that is not their own or without the role "admin": '
+                .$accounts->join(', ').'. Correct them first; nothing was changed.');
         }
     }
 
