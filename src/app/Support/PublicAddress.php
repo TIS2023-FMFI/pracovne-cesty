@@ -14,16 +14,12 @@ final class PublicAddress
     public static function of(string $url): string
     {
         $publicRoot = config('cesty.public_url');
-        if (blank($publicRoot)) {
+        $ownRoot = rtrim(url('/'), '/');
+        if (blank($publicRoot) || ! str_starts_with($url, $ownRoot)) {
             return $url;
         }
 
-        $path = parse_url($url, PHP_URL_PATH) ?? '';
-        $query = parse_url($url, PHP_URL_QUERY);
-        $fragment = parse_url($url, PHP_URL_FRAGMENT);
-
-        return rtrim($publicRoot, '/').$path
-            .($query !== null ? '?'.$query : '')
-            .($fragment !== null ? '#'.$fragment : '');
+        // The application's own root: http://localhost:8097 in a request, APP_URL in the scheduler
+        return rtrim($publicRoot, '/').substr($url, strlen($ownRoot));
     }
 }
