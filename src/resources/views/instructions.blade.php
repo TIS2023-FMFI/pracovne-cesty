@@ -56,7 +56,7 @@
         </x-content-section>
         <x-content-section title="Ľudia a ich účty">
             <il>
-                <li>V menu "<strong>Ľudia</strong>" je zoznam účtov. Človeka nájdete podľa mena, prihlasovacieho mena alebo e-mailu; deaktivované účty si zobrazíte voľbou "<strong>Deaktivované účty</strong>".</li>
+                <li>V menu "<strong>Nastavenia – Ľudia</strong>" je zoznam účtov. Človeka nájdete podľa mena, prihlasovacieho mena alebo e-mailu; deaktivované účty si zobrazíte voľbou "<strong>Deaktivované účty</strong>".</li>
                 <li>Kliknutím na meno otvoríte kartu človeka: osobné údaje, typ cestujúceho a osobné číslo v Dochádzke. Zmeny uložíte tlačidlom "<strong>Uložiť údaje</strong>".</li>
                 <li>Pri účte z Prítomnosti sa meno a e-mail menia v Prítomnosti, tu sú len na čítanie.</li>
                 <li>Na karte je aj tlačidlo "<strong>Deaktivovať účet</strong>", pri deaktivovanom účte "<strong>Aktivovať účet</strong>".</li>

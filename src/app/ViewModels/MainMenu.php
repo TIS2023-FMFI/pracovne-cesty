@@ -11,7 +11,9 @@ use App\Models\User;
  */
 final class MainMenu
 {
-    /** @return array<string, string> label => address */
+    public const SETTINGS = 'Nastavenia';
+
+    /** @return array<string, string|array<string, string>> label => address, or a submenu of the same */
     public static function for(User $user): array
     {
         $links = $user->can(Permission::VIEW_ALL_TRIPS)
@@ -20,20 +22,25 @@ final class MainMenu
 
         $links['Nová cesta'] = route('trip.create');
 
-        if ($user->can(Permission::PROCESS_TRIPS)) {
-            $links['Nepotvrdené'] = self::tripsFilteredBy('unconfirmed');
-            $links['Nevyúčtované'] = self::tripsFilteredBy('unaccounted');
+        $settings = self::settingsFor($user);
+        if ($settings !== []) {
+            $links[self::SETTINGS] = $settings;
         }
-        if ($user->can(Permission::MANAGE_PEOPLE)) {
-            $links['Ľudia'] = route('people.index');
-        }
+
+        return $links + ['Návod' => route('instructions')];
+    }
+
+    /** @return array<string, string> label => address */
+    private static function settingsFor(User $user): array
+    {
+        $links = $user->can(Permission::MANAGE_PEOPLE) ? ['Ľudia' => route('people.index')] : [];
         if ($user->can(Permission::MANAGE_SETTINGS)) {
             $links['ŠPP prvky'] = route('spp.manage');
             $links['Zoznamy a lehoty'] = route('codebooks.index');
             $links['Nastavenia dokumentov'] = route('document-settings.edit');
         }
 
-        return $links + ['Návod' => route('instructions')];
+        return $links;
     }
 
     private static function tripsFilteredBy(string $filter): string

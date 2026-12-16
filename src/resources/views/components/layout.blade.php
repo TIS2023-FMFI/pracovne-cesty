@@ -31,7 +31,20 @@
                     {{-- Main links stay in reach while scrolling (UX 7.1: no more scrolling to the top to move on) --}}
                     <nav class="d-flex flex-wrap align-items-center" aria-label="Hlavné menu">
                         @foreach(MainMenu::for(Auth::user()) as $label => $address)
-                            <a class="text-white mr-3" href="{{ $address }}">{{ $label }}</a>
+                            @if(is_array($address))
+                                <div class="dropdown mr-3" x-data="{ open: false }" x-on:click.outside="open = false"
+                                     x-on:keydown.escape="open = false; $refs.toggle.focus()">
+                                    <button type="button" class="btn btn-link text-white p-0 align-baseline dropdown-toggle" x-ref="toggle"
+                                            x-on:click="open = ! open" x-bind:aria-expanded="open" aria-expanded="false">{{ $label }}</button>
+                                    <div class="dropdown-menu" x-bind:class="{ show: open }">
+                                        @foreach($address as $itemLabel => $itemAddress)
+                                            <a class="dropdown-item" href="{{ $itemAddress }}">{{ $itemLabel }}</a>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @else
+                                <a class="text-white mr-3" href="{{ $address }}">{{ $label }}</a>
+                            @endif
                         @endforeach
                     </nav>
                     <div class="d-flex align-items-center ml-auto">

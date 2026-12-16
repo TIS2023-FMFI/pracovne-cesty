@@ -22,10 +22,9 @@ class MenuAndWorkSummaryTest extends DatabaseTestCase
             ['Všetky cesty', 'Moje cesty', 'Nová cesta', 'Návod'],
             array_keys(MainMenu::for($factory->management()->create()))
         );
-        $this->assertSame(
-            ['Všetky cesty', 'Moje cesty', 'Nová cesta', 'Nepotvrdené', 'Nevyúčtované', 'Ľudia', 'ŠPP prvky', 'Zoznamy a lehoty', 'Nastavenia dokumentov', 'Návod'],
-            array_keys(MainMenu::for($factory->secretariat()->create()))
-        );
+        $menu = MainMenu::for($factory->secretariat()->create());
+        $this->assertSame(['Všetky cesty', 'Moje cesty', 'Nová cesta', 'Nastavenia', 'Návod'], array_keys($menu));
+        $this->assertSame(['Ľudia', 'ŠPP prvky', 'Zoznamy a lehoty', 'Nastavenia dokumentov'], array_keys($menu[MainMenu::SETTINGS]));
     }
 
     public function test_the_home_page_repeats_nothing_from_the_menu_but_adds_a_trip_for_the_chosen_person(): void

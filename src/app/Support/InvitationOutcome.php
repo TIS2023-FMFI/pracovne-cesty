@@ -77,7 +77,7 @@ final class InvitationOutcome
         }
         if ($this->withDeactivatedAccount !== []) {
             $warnings[] = 'Pozvánka sa neposlala, tieto adresy majú deaktivovaný účet. '
-                .'Aktivujte ho v časti „Ľudia“, v zozname „Deaktivované účty“: '
+                .'Aktivujte ho v menu „Nastavenia – Ľudia“, v zozname „Deaktivované účty“: '
                 .$this->listed($this->withDeactivatedAccount);
         }
         if ($this->malformed !== []) {
