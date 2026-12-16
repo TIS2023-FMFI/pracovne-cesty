@@ -35,7 +35,7 @@ class DocumentArchiveTest extends DatabaseTestCase
     {
         $this->actingAs($this->secretariat)->followingRedirects()->post(...$this->controlSheet())
             ->assertOk()
-            ->assertSeeInOrder(['Kontrolný list', 'Sára Vzorná', 'sťahuje sa']);
+            ->assertSeeInOrder(['Kontrolný list', 'Sára Vzorná', 'sťahuje sa', 'window.location.assign']);
 
         $document = IssuedDocument::sole();
         $this->assertSame(DocumentType::CONTROL_SHEET, $document->document_type);
@@ -86,6 +86,17 @@ class DocumentArchiveTest extends DatabaseTestCase
             ->assertSessionHas('warning');
 
         $this->assertSame([], Storage::disk('uploads')->allFiles());
+    }
+
+    public function test_a_trip_not_confirmed_yet_gets_no_document(): void
+    {
+        $new = BusinessTrip::factory()->create(['conference_fee_id' => ConferenceFee::factory()]);
+
+        $this->actingAs($new->user)
+            ->post(route('trip.documents.issue', $new), ['fileType' => DocumentType::CONTROL_SHEET->value])
+            ->assertForbidden();
+
+        $this->assertSame(0, IssuedDocument::count());
     }
 
     public function test_a_lost_file_is_not_found(): void

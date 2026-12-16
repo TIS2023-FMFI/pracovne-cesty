@@ -36,13 +36,11 @@ class TripDocumentController extends Controller
     public function issue(BusinessTrip $trip, Request $request): RedirectResponse
     {
         $type = $this->requestedType($request);
-        $document = $type->documentFor($trip, DocumentSettings::current());
-
-        $refusal = $document->refusal();
-        abort_if($refusal !== null, Response::HTTP_FORBIDDEN, (string) $refusal);
+        $settings = DocumentSettings::current();
+        abort_unless(in_array($type, DocumentType::offeredFor($trip, $settings), true), Response::HTTP_FORBIDDEN);
 
         try {
-            $issued = $this->archive->issue($trip, $type, $document, $request->user());
+            $issued = $this->archive->issue($trip, $type, $type->documentFor($trip, $settings), $request->user());
         } catch (Throwable $e) {
             return $this->reportFailure($trip, $e);
         }
