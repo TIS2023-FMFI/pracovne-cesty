@@ -1,3 +1,4 @@
+@use('App\Services\AbsenceApproval')
 @use('App\Support\SlovakDate')
 
 <x-layout>
@@ -28,7 +29,7 @@
                                     <form method="POST" action="{{ route('absences.approve') }}">
                                         @csrf
                                         @method('PUT')
-                                        <input type="hidden" name="trips[]" value="{{ $trip->id }}">
+                                        <input type="hidden" name="trips[{{ $trip->id }}]" value="{{ AbsenceApproval::datesOf($trip) }}">
                                         <x-button>{{ __('Schváliť') }}</x-button>
                                     </form>
                                 </td>
@@ -43,7 +44,7 @@
                     @csrf
                     @method('PUT')
                     @foreach($trips as $trip)
-                        <input type="hidden" name="trips[]" value="{{ $trip->id }}">
+                        <input type="hidden" name="trips[{{ $trip->id }}]" value="{{ AbsenceApproval::datesOf($trip) }}">
                     @endforeach
                     <x-button color="danger">{{ __('Schváliť všetky') }}</x-button>
                 </form>

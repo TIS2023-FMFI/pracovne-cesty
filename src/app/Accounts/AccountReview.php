@@ -15,14 +15,23 @@ final readonly class AccountReview
     /** @return Collection<int, AccountMatch> the accounts to link and those somebody has to look at, by account */
     public function matches(): Collection
     {
-        $people = PritomnostUser::all();
+        $people = PritomnostUser::whereNotNull('personal_id')->where('personal_id', '!=', '')->get();
         $accounts = User::orderBy('id')->get();
         $peopleByNumber = $people->keyBy('personal_id');
         // How many accounts already claim the person, by the link or by the number typed by the secretariat
         $claims = $accounts->map(static fn (User $account) => $peopleByNumber->has($account->personal_id) ? $account->personal_id : $account->personal_id_dochadzka)
             ->filter()->countBy();
 
-        return $accounts->map(fn (User $account) => $this->matchOf($account, $people, $peopleByNumber, $claims))->filter()->values();
+        return $accounts->map(fn (User $account) => $this->matchOf($account, $people, $peopleByNumber, $claims))
+            ->filter()->map(self::unlessItEndsTheirLogin(...))->values();
+    }
+
+    /** Who still logs in here would lose the access by a link to a disabled record; somebody has to decide that. */
+    private static function unlessItEndsTheirLogin(AccountMatch $match): AccountMatch
+    {
+        return $match->reason->isCertain() && $match->person->isDisabled() && $match->account->isActive()
+            ? new AccountMatch(AccountMatchReason::DISABLED_THERE, $match->person, $match->account)
+            : $match;
     }
 
     private function matchOf(User $account, Collection $people, Collection $peopleByNumber, Collection $claims): ?AccountMatch

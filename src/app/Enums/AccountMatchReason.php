@@ -17,6 +17,8 @@ enum AccountMatchReason: string
     case NUMBER_OF_OTHER_SURNAME = 'attendance number, another surname';
     case NUMBER_TAKEN = 'the person belongs to more accounts';
     case SAME_NAME = 'only the same name';
+    case DISABLED_THERE = 'disabled in Pritomnost, linking would end their login';
+    case NO_NUMBER = 'no personal number in Pritomnost';
     case LINKED_OTHER_SURNAME = 'linked, but another surname';
 
     /** Whether the account may be linked without anybody looking at it. */

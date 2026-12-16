@@ -175,7 +175,7 @@ class RegistrationTest extends DatabaseTestCase
 
     public function test_somebody_who_got_into_pritomnost_since_the_invitation_logs_in_there(): void
     {
-        $link = InvitationLink::factory()->create();
+        $link = InvitationLink::factory()->pending()->create();
         PritomnostUser::factory()->create(['email' => $link->email]);
 
         $this->post(route('user.register-submit'), $this->registrationForm($link))->assertSessionHasErrors('email');

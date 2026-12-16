@@ -3,10 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Accounts\AccountUndo;
+use App\Accounts\UndoRefused;
 use App\Enums\AccountOperationType;
 use App\Models\AccountOperation;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\QueryException;
 
 class UndoAccountOperation extends Command
 {
@@ -26,6 +28,7 @@ class UndoAccountOperation extends Command
             return self::FAILURE;
         }
 
+        $result = self::SUCCESS;
         foreach ($operations as $operation) {
             $what = "operation {$operation->id} ({$operation->type->value}, account {$operation->account_id})";
             if (! $this->option('write')) {
@@ -33,11 +36,20 @@ class UndoAccountOperation extends Command
 
                 continue;
             }
-            $undo->undo($operation);
-            $this->info("Taken back: {$what}.");
+            try {
+                $left = $undo->undo($operation);
+            } catch (UndoRefused|QueryException $e) {
+                // The others may still be taken back; what is left must be looked at before the rollback
+                $this->error("Not taken back: {$what}. ".($e instanceof UndoRefused ? $e->getMessage() : 'The database refused it, see the log.'));
+                report($e);
+                $result = self::FAILURE;
+
+                continue;
+            }
+            $this->info("Taken back: {$what}.".($left === [] ? '' : ' Another account has the former '.implode(', ', $left).' now, left as it is.'));
         }
 
-        return self::SUCCESS;
+        return $result;
     }
 
     /** @return Collection<int, AccountOperation> */

@@ -172,6 +172,123 @@ class AccountCommandsTest extends DatabaseTestCase
         $this->assertSame(0, AccountOperation::whereNull('undone_at')->count());
     }
 
+    public function test_a_person_without_a_number_belongs_to_no_account(): void
+    {
+        $this->person('Bez Čísla', ['personal_id' => null]);
+        $certain = $this->account('Adamová', ['personal_id_dochadzka' => $this->person('Adamová')->personal_id]);
+
+        $this->assertSame(AccountMatchReason::ATTENDANCE_NUMBER, app(AccountReview::class)->matches()->sole()->reason);
+        $this->artisan('cesty:accounts-link', ['account' => $certain->id, '--write' => true])->assertFailed();
+    }
+
+    public function test_an_active_account_of_somebody_disabled_in_pritomnost_waits_for_a_decision(): void
+    {
+        $account = $this->account('Adamová', ['personal_id_dochadzka' => $this->person('Adamová', ['status' => PritomnostUserStatus::DISABLED])->personal_id]);
+
+        $this->assertSame(AccountMatchReason::DISABLED_THERE, app(AccountReview::class)->matches()->sole()->reason);
+        $this->artisan('cesty:accounts-link', ['--all' => true, '--write' => true])->assertSuccessful();
+
+        $this->assertNull($account->fresh()->personal_id);
+    }
+
+    public function test_a_namesake_gets_an_account_on_request(): void
+    {
+        $this->account('Malý', ['first_name' => 'Ján']);
+        $person = $this->person('Malý', ['name' => 'Ján']);
+
+        $this->artisan('cesty:accounts-create', ['number' => $person->personal_id])->assertSuccessful();
+        $this->assertSame(1, User::count());
+
+        $this->artisan('cesty:accounts-create', ['number' => $person->personal_id, '--write' => true])->assertSuccessful();
+        $this->artisan('cesty:accounts-create', ['number' => $person->personal_id, '--write' => true])->assertFailed();
+        $this->artisan('cesty:accounts-create', ['number' => '99999999', '--write' => true])->assertFailed();
+
+        $this->assertSame($person->username, User::where('personal_id', $person->personal_id)->sole()->username);
+    }
+
+    public function test_taking_back_a_link_leaves_a_username_somebody_else_got_since(): void
+    {
+        [$first, $second] = [$this->account('Malý', ['username' => 'maly']), $this->account('Veľký')];
+        app(AccountLinking::class)->link($first, $this->person('Malý'));
+        app(AccountLinking::class)->link($second, $this->person('Veľký'));
+        $first->update(['username' => 'maly2']);
+        $second->update(['username' => 'maly']);
+        AccountOperation::where('account_id', $second->id)->delete();
+
+        $this->assertStringContainsString('username', $this->outputOf('cesty:accounts-undo', ['--all' => true, '--write' => true]));
+
+        $this->assertSame([null, 'maly2'], [$first->fresh()->personal_id, $first->fresh()->username]);
+    }
+
+    public function test_an_operation_is_not_taken_back_before_a_newer_one_on_the_same_account(): void
+    {
+        [$old, $new] = [$this->account('Malý'), $this->account('Malý')];
+        $link = app(AccountLinking::class)->link($old, $this->person('Malý', ['status' => PritomnostUserStatus::DISABLED]));
+        $this->artisan('cesty:accounts-link', ['account' => $new->id, 'number' => $this->person('Malý')->personal_id, '--write' => true]);
+        $this->artisan('cesty:accounts-merge', ['old' => $old->id, 'new' => $new->id, '--write' => true])->assertSuccessful();
+
+        $this->artisan('cesty:accounts-undo', ['operation' => $link->id, '--write' => true])->assertFailed();
+        $this->assertNotNull($old->fresh()->personal_id);
+
+        $this->artisan('cesty:accounts-undo', ['--all' => true, '--write' => true])->assertSuccessful();
+        $this->assertNull($old->fresh()->personal_id);
+    }
+
+    public function test_taking_back_a_merge_keeps_what_the_person_changed_since(): void
+    {
+        [$old, $new] = [$this->account('Malý', ['address' => 'Stará 1']), $this->account('Malý', ['address' => null])];
+        $this->artisan('cesty:accounts-merge', ['old' => $old->id, 'new' => $new->id, '--write' => true]);
+        $new->refresh()->update(['address' => 'Nová 2']);
+
+        $this->artisan('cesty:accounts-undo', ['--all' => true, '--write' => true])->assertSuccessful();
+
+        $this->assertSame('Nová 2', $new->fresh()->address);
+    }
+
+    public function test_nothing_is_merged_into_an_account_nobody_can_log_in_to(): void
+    {
+        $old = $this->account('Malý');
+        $deactivated = $this->account('Malý');
+        $deactivated->deactivate();
+        $disabledThere = $this->account('Malý', ['personal_id' => $this->person('Malý', ['status' => PritomnostUserStatus::DISABLED])->personal_id]);
+
+        foreach ([$deactivated, $disabledThere] as $new) {
+            $this->artisan('cesty:accounts-merge', ['old' => $old->id, 'new' => $new->id, '--write' => true])->assertFailed();
+        }
+
+        $this->assertTrue($old->fresh()->isActive());
+    }
+
+    public function test_nobody_accompanies_their_own_trip_after_a_merge(): void
+    {
+        [$old, $new] = [$this->account('Malý'), $this->account('Malý')];
+        $old->assignRole(Role::SECRETARIAT);
+        $trip = BusinessTrip::factory()->for($old)->create();
+        $trip->companions()->attach($new);
+
+        $this->assertStringContainsString('role', $this->outputOf('cesty:accounts-merge', ['old' => $old->id, 'new' => $new->id, '--write' => true]));
+        $this->assertSame(0, $trip->companions()->count());
+
+        $this->artisan('cesty:accounts-undo', ['--all' => true, '--write' => true])->assertSuccessful();
+        $this->assertSame([$new->id], $trip->companions()->pluck('users.id')->all());
+    }
+
+    public function test_the_rollback_is_refused_until_everything_is_taken_back(): void
+    {
+        $migration = require database_path('migrations/2026_12_17_110000_clear_placeholder_personal_numbers.php');
+        app(AccountLinking::class)->link($this->account('Malý'), $this->person('Malý'));
+
+        try {
+            $migration->down();
+            $this->fail('The rollback went through.');
+        } catch (\RuntimeException $refusal) {
+            $this->assertStringContainsString('cesty:accounts-undo --all --write', $refusal->getMessage());
+        }
+
+        $this->artisan('cesty:accounts-undo', ['--all' => true, '--write' => true])->assertSuccessful();
+        $migration->down();
+    }
+
     private function account(string $surname, array $data = []): User
     {
         return User::factory()->extern()->create($data + ['last_name' => $surname, 'personal_id' => null]);

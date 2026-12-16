@@ -22,7 +22,7 @@ class AbsenceApprovalController extends Controller
         $approved = $this->approval->approve($request->trips(), $request->user());
 
         return redirect()->route('absences.index')->with('message', $approved === 0
-            ? __('Tieto cesty už na schválenie nečakajú.')
+            ? __('Tieto cesty už na schválenie nečakajú alebo sa medzitým zmenili.')
             : __('Neprítomnosť bola schválená. Počet ciest: :count.', ['count' => $approved]));
     }
 }

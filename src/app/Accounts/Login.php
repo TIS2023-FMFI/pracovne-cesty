@@ -5,15 +5,11 @@ namespace App\Accounts;
 use App\Enums\AccountMatchReason;
 use App\Enums\LoginOutcome;
 use App\Enums\UserStatus;
-use App\Enums\UserType;
 use App\Models\PritomnostUser;
 use App\Models\User;
 use App\Services\PritomnostGateway;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 /**
  * Logs a person in (Application Service). Who is in Pritomnost uses the username and the password kept there, everybody
@@ -48,7 +44,7 @@ final readonly class Login
         $account = match ($match->reason) {
             AccountMatchReason::LINKED => $match->account,
             AccountMatchReason::SAME_PERSON => $this->linked($match->account, $person),
-            AccountMatchReason::NOBODY => $this->newAccountOf($person),
+            AccountMatchReason::NOBODY => $this->linking->createFor($person),
             default => null,
         };
 
@@ -87,33 +83,6 @@ final readonly class Login
         $this->linking->link($account, $person);
 
         return $account;
-    }
-
-    /** @return User|null null when another account got the same username or e-mail in the meantime */
-    private function newAccountOf(PritomnostUser $person): ?User
-    {
-        try {
-            return User::create(self::dataOfNewAccount($person));
-        } catch (UniqueConstraintViolationException) {
-            // The same person logging in twice at once has created it already
-            return User::where('personal_id', $person->personal_id)->first();
-        }
-    }
-
-    /** @return array<string, mixed> */
-    private static function dataOfNewAccount(PritomnostUser $person): array
-    {
-        return [
-            'personal_id' => $person->personal_id,
-            'user_type' => UserType::ofPersonalNumber($person->personal_id),
-            'username' => $person->username,
-            // Never used: the password is checked in Pritomnost
-            'password' => Hash::make(Str::random(40)),
-            'first_name' => $person->name,
-            'last_name' => $person->surname,
-            'email' => $person->email,
-            'status' => UserStatus::ACTIVE,
-        ];
     }
 
     /** The name, the username and the e-mail are changed only in Pritomnost. One that another account has is left as it was. */

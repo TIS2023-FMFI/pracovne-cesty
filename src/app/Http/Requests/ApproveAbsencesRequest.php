@@ -9,12 +9,12 @@ class ApproveAbsencesRequest extends FormRequest
 {
     public function rules(): array
     {
-        return ['trips' => 'required|array', 'trips.*' => 'integer'];
+        return ['trips' => 'required|array', 'trips.*' => 'string'];
     }
 
-    /** @return list<int> */
+    /** @return array<int, string> id of a trip => the dates shown for it */
     public function trips(): array
     {
-        return array_map(intval(...), $this->validated('trips'));
+        return $this->validated('trips');
     }
 }

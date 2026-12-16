@@ -23,4 +23,10 @@ class AccountOperation extends Model
     {
         return $this->belongsTo(User::class, 'account_id');
     }
+
+    /** @return list<int> ids of the accounts it changed */
+    public function accounts(): array
+    {
+        return array_values(array_filter([$this->account_id, $this->details['old_account'] ?? null]));
+    }
 }

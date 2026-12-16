@@ -66,9 +66,11 @@ class PritomnostGateway
             ->where('confirmation', PritomnostAbsenceConfirmedStatus::UNCONFIRMED)->distinct()->pluck('cesty_id')->all();
     }
 
-    public function approveTripAbsences(BusinessTrip $trip): void
+    /** @return bool whether anything was still waiting */
+    public function approveTripAbsences(BusinessTrip $trip): bool
     {
-        self::absencesOf($trip)->update(['confirmation' => PritomnostAbsenceConfirmedStatus::CONFIRMED]);
+        return self::absencesOf($trip)->where('confirmation', PritomnostAbsenceConfirmedStatus::UNCONFIRMED)
+            ->update(['confirmation' => PritomnostAbsenceConfirmedStatus::CONFIRMED]) > 0;
     }
 
     /**
@@ -77,17 +79,16 @@ class PritomnostGateway
      */
     public function moveTripAbsences(BusinessTrip $trip): AbsenceSync
     {
-        $pritomnostUser = $trip->user->pritomnostUser()->first();
-        if (! $pritomnostUser) {
-            return AbsenceSync::failure();
-        }
-
-        $confirmation = self::absencesOf($trip)->first()?->confirmation
-            ? PritomnostAbsenceConfirmedStatus::CONFIRMED
-            : PritomnostAbsenceConfirmedStatus::UNCONFIRMED;
-
         return $this->writeOrLog($trip, 'Moving the absence of a business trip in Pritomnost failed',
-            function () use ($trip, $pritomnostUser, $confirmation) {
+            function () use ($trip) {
+                $written = self::absencesOf($trip)->first();
+                // Somebody not linked (any more) may still have absences written by the trip
+                $pritomnostUser = $trip->user->pritomnostUser()->first() ?? PritomnostUser::find($written?->user_id);
+                if ($pritomnostUser === null) {
+                    return AbsenceSync::notNeeded();
+                }
+
+                $confirmation = $written?->confirmation ? PritomnostAbsenceConfirmedStatus::CONFIRMED : PritomnostAbsenceConfirmedStatus::UNCONFIRMED;
                 self::absencesOf($trip)->delete();
 
                 return $this->writeAbsences($trip, $pritomnostUser, $confirmation);
@@ -153,19 +154,12 @@ class PritomnostGateway
      */
     private function writeOrLog(BusinessTrip $trip, string $failureMessage, callable $write): AbsenceSync
     {
-        $connection = DB::connection(self::CONNECTION);
-        $connection->beginTransaction();
-
         try {
-            $absences = $write();
-            $connection->commit();
+            return DB::connection(self::CONNECTION)->transaction($write);
         } catch (Exception $e) {
-            $connection->rollBack();
             Log::error($failureMessage, ['exception' => $e, 'trip_id' => $trip->id]);
 
             return AbsenceSync::failure();
         }
-
-        return $absences;
     }
 }

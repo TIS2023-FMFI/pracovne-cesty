@@ -330,7 +330,7 @@ class TripWorkflow
     {
         TripUpdated::dispatch($trip);
 
-        if (! $this->changesWhatPritomnostShows($before, $trip->getAttributes()) || ! $this->pritomnost->knows($trip->user)) {
+        if (! $this->changesWhatPritomnostShows($before, $trip->getAttributes())) {
             return AbsenceSync::notNeeded();
         }
 

@@ -190,7 +190,20 @@ class TripPritomnostSyncTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->create();
 
         $this->assertTrue(app(PritomnostGateway::class)->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED)->failed());
-        $this->assertTrue(app(PritomnostGateway::class)->moveTripAbsences($trip)->failed());
+        $this->assertFalse(app(PritomnostGateway::class)->moveTripAbsences($trip)->failed());
+        $this->assertSame(0, PritomnostAbsence::count());
+    }
+
+    public function test_the_absences_move_with_the_trip_of_somebody_not_linked_any_more(): void
+    {
+        [$trip, $pritomnostUser] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
+        $this->confirm($trip);
+        $trip->user->update(['personal_id' => null]);
+
+        $trip->fresh()->update(['datetime_end' => Carbon::parse('2026-03-10 18:00')]);
+        app(PritomnostGateway::class)->moveTripAbsences($trip->fresh());
+
+        $this->assertSame([$pritomnostUser->id, '2026-03-10'], [PritomnostAbsence::sole()->user_id, PritomnostAbsence::sole()->date_time->format('Y-m-d')]);
     }
 
     public function test_changing_the_dates_moves_the_absences(): void

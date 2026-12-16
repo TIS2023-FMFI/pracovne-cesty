@@ -29,6 +29,14 @@ class MergeAccounts extends Command
 
             return self::FAILURE;
         }
+        if (! $new->isActive() || $new->pritomnostUser?->isDisabled()) {
+            $this->error('Nobody can log in to the new account: it is deactivated, or its person is disabled in Pritomnost.');
+
+            return self::FAILURE;
+        }
+        if ($old->accessRoles()->isNotEmpty() || $old->tripPreferences !== null) {
+            $this->warn("The roles and the trip defaults of account {$old->id} are not moved, set them by hand.");
+        }
         if (! $this->option('write')) {
             $this->line("Account {$new->id} would get {$old->businessTrips()->count()} trips of account {$old->id}, which would be deactivated.");
 

@@ -29,6 +29,11 @@ return new class extends Migration
 
     public function down(): void
     {
+        // The next step of the rollback drops the table, and with it the only way to take the links back
+        if (DB::table('account_operations')->where('type', '!=', self::OPERATION)->whereNull('undone_at')->exists()) {
+            throw new RuntimeException('First run: php artisan cesty:accounts-undo --all --write');
+        }
+
         DB::transaction(static function () {
             foreach (DB::table('account_operations')->where('type', self::OPERATION)->get() as $operation) {
                 foreach (json_decode($operation->details, true)['numbers'] as $id => $number) {

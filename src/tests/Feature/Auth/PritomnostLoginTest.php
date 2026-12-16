@@ -209,6 +209,66 @@ class PritomnostLoginTest extends DatabaseTestCase
         $this->assertGuest();
     }
 
+    public function test_a_person_without_a_number_never_gets_the_account_of_somebody_without_one(): void
+    {
+        $stranger = User::factory()->extern()->create(['personal_id' => null]);
+        $before = $stranger->fresh()->getAttributes();
+
+        $this->logIn($this->inPritomnost(['personal_id' => null]))->assertSessionHas('warning', self::NEEDS_LINKING);
+
+        $this->assertGuest();
+        $this->assertSame([1, $before], [User::count(), $stranger->fresh()->getAttributes()]);
+    }
+
+    public function test_no_second_account_is_created_for_somebody_who_seems_to_have_one(): void
+    {
+        $byNumber = $this->inPritomnost(['personal_id' => self::DOCTORAL_NUMBER]);
+        User::factory()->extern()->create(['personal_id' => null, 'personal_id_dochadzka' => self::DOCTORAL_NUMBER]);
+        $byName = $this->inPritomnost(['name' => 'Eva', 'surname' => 'Nová']);
+        User::factory()->extern()->create(['personal_id' => null, 'first_name' => 'Éva', 'last_name' => 'Nova']);
+
+        $this->logIn($byNumber)->assertSessionHas('warning', self::NEEDS_LINKING);
+        $this->logIn($byName)->assertSessionHas('warning', self::NEEDS_LINKING);
+
+        $this->assertSame(2, User::count());
+    }
+
+    public function test_a_namesake_with_their_own_link_is_in_nobodys_way(): void
+    {
+        $linked = $this->inPritomnost(['name' => 'Eva', 'surname' => 'Nová']);
+        User::factory()->employee()->create(['personal_id' => $linked->personal_id, 'first_name' => 'Eva', 'last_name' => 'Nová']);
+
+        $this->logIn($this->inPritomnost(['name' => 'Eva', 'surname' => 'Nová']));
+
+        $this->assertAuthenticated();
+        $this->assertSame(2, User::count());
+    }
+
+    public function test_a_new_password_in_pritomnost_ends_the_logins_with_the_old_one(): void
+    {
+        $person = $this->inPritomnost();
+        User::factory()->extern()->create(['personal_id' => null, 'email' => $person->email, 'last_name' => $person->surname]);
+        $recaller = auth()->guard()->getRecallerName();
+        $cookie = $this->post(route('user.login'), ['username' => $person->username, 'password' => 'shared-secret', 'remember' => '1'])->getCookie($recaller)->getValue();
+        $this->get(route('trip.create'))->assertOk();
+
+        $this->onAnotherVisit();
+        $this->withCookie($recaller, $cookie)->get(route('trip.create'))->assertOk();
+
+        $person->forceFill(['password' => Hash::make('new-secret')])->save();
+        auth()->forgetGuards();
+        $this->get(route('trip.create'))->assertRedirect(route('homepage'));
+
+        $this->onAnotherVisit();
+        $this->withCookie($recaller, $cookie)->get(route('trip.create'))->assertRedirect(route('homepage'));
+    }
+
+    private function onAnotherVisit(): void
+    {
+        auth()->forgetGuards();
+        session()->flush();
+    }
+
     private function inPritomnost(array $data = []): PritomnostUser
     {
         return PritomnostUser::factory()->create($data + ['password' => Hash::make('shared-secret')]);

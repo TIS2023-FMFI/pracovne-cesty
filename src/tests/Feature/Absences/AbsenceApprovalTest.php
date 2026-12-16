@@ -13,6 +13,7 @@ use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
 use App\Models\Staff;
 use App\Models\User;
+use App\Services\AbsenceApproval;
 use App\Services\PritomnostGateway;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -56,10 +57,10 @@ class AbsenceApprovalTest extends DatabaseTestCase
         $trips = [$this->tripWithAbsences('2027-02-10'), $this->tripWithAbsences('2027-02-11'), $this->tripWithAbsences('2027-02-12')];
         $this->actingAs($this->approver);
 
-        $this->put(route('absences.approve'), ['trips' => [$trips[0]->id]])->assertRedirect(route('absences.index'))->assertSessionHas('message');
+        $this->put(route('absences.approve'), $this->seen($trips[0]))->assertRedirect(route('absences.index'))->assertSessionHas('message');
         $this->assertSame([2, 0, 0], array_map($this->approvedDays(...), $trips));
 
-        $this->put(route('absences.approve'), ['trips' => array_map(static fn (BusinessTrip $trip) => $trip->id, $trips)]);
+        $this->put(route('absences.approve'), $this->seen(...$trips));
         $this->assertSame([2, 2, 2], array_map($this->approvedDays(...), $trips));
 
         $entry = AuditEntry::whereMorphedTo('auditable', $trips[0])->where('column_name', 'absences_approved')->sole();
@@ -71,7 +72,7 @@ class AbsenceApprovalTest extends DatabaseTestCase
     {
         $cancelled = $this->tripWithAbsences('2027-02-12', TripState::CANCELLED);
 
-        $this->actingAs($this->approver)->put(route('absences.approve'), ['trips' => [$cancelled->id, 999999]])->assertRedirect(route('absences.index'));
+        $this->actingAs($this->approver)->put(route('absences.approve'), ['trips' => $this->seen($cancelled)['trips'] + [999999 => 'x']])->assertRedirect(route('absences.index'));
         $this->put(route('absences.approve'), ['trips' => 'x'])->assertSessionHasErrors('trips');
 
         $this->assertSame(0, $this->approvedDays($cancelled));
@@ -83,7 +84,7 @@ class AbsenceApprovalTest extends DatabaseTestCase
 
         foreach ([User::factory()->secretariat()->create(), User::factory()->management()->create(), User::factory()->admin()->create(), $trip->user] as $person) {
             $this->actingAs($person)->get(route('absences.index'))->assertForbidden();
-            $this->put(route('absences.approve'), ['trips' => [$trip->id]])->assertForbidden();
+            $this->put(route('absences.approve'), $this->seen($trip))->assertForbidden();
         }
         // Without an approver set nobody is one, not even somebody without a number
         Staff::where('position', PositionTitle::DAI_CHAIR)->update(['personal_id' => null]);
@@ -149,6 +150,24 @@ class AbsenceApprovalTest extends DatabaseTestCase
     {
         $this->actingAs($this->approver)->get(route('homepage'))->assertSee(route('absences.index'));
         $this->actingAs(User::factory()->secretariat()->create())->get(route('homepage'))->assertDontSee(route('absences.index'));
+    }
+
+    public function test_dates_changed_since_the_page_was_opened_are_not_approved(): void
+    {
+        $trip = $this->tripWithAbsences('2027-02-10');
+        $seen = $this->seen($trip);
+        $trip->update(['datetime_end' => Carbon::parse('2027-02-20 18:00')]);
+
+        $this->actingAs($this->approver)->put(route('absences.approve'), $seen)->assertSessionHas('message', 'Tieto cesty už na schválenie nečakajú alebo sa medzitým zmenili.');
+
+        $this->assertSame(0, $this->approvedDays($trip));
+        $this->assertFalse(AuditEntry::where('column_name', 'absences_approved')->exists());
+    }
+
+    /** @return array{trips: array<int, string>} what the page sends for the trips */
+    private function seen(BusinessTrip ...$trips): array
+    {
+        return ['trips' => collect($trips)->mapWithKeys(static fn (BusinessTrip $trip) => [$trip->id => AbsenceApproval::datesOf($trip->fresh())])->all()];
     }
 
     private function tripWithAbsences(string $start, TripState $state = TripState::CONFIRMED,

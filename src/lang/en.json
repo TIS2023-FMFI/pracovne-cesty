@@ -787,7 +787,6 @@
     "Neprítomnosti na schválenie": "Absences to approve",
     "tieto pracovné cesty čakajú na schválenie neprítomnosti:": "the absences of these business trips wait for approval:",
     "Schváliť neprítomnosti": "Approve absences",
-    "Tieto cesty už na schválenie nečakajú.": "These trips no longer wait for approval.",
     "Neprítomnosť bola schválená. Počet ciest: :count.": "The absence was approved. Number of trips: :count.",
     "Na schválenie nič nečaká.": "Nothing waits for approval.",
     "Schválenie sa zapíše do Prítomnosti ku všetkým dňom cesty. Zrušiť ho možno v Prítomnosti.": "The approval is written into the attendance system for every day of the trip. It can be taken back there.",
@@ -798,5 +797,6 @@
     "Máte účet v Prítomnosti. Registrácia netreba, prihláste sa menom a heslom z Prítomnosti.": "You have an account in the attendance system. No registration is needed; log in with your username and password from there.",
     "Pozvánka sa neposlala, títo ľudia sú v Prítomnosti a prihlásia sa menom a heslom z nej: :addresses": "The invitation was not sent, these people are in the attendance system and log in with their username and password from there: :addresses",
     "Začiatok": "Start",
-    "Koniec": "End"
+    "Koniec": "End",
+    "Tieto cesty už na schválenie nečakajú alebo sa medzitým zmenili.": "These trips no longer wait for approval or have changed meanwhile."
 }

@@ -68,6 +68,12 @@ class User extends Authenticatable implements HasLocalePreference
         return $this->hasOne(PritomnostUser::class, 'personal_id', 'personal_id');
     }
 
+    /** The hash that decides about the login: a new password in Pritomnost ends sessions and remembered logins like one changed here. */
+    public function getAuthPassword(): string
+    {
+        return $this->pritomnostUser->password ?? $this->password;
+    }
+
     /** Whether any role of the account grants the permission; asked through the Gate of the permission. */
     public function hasRoleGranting(Permission $permission): bool
     {

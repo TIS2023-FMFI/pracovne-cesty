@@ -70,6 +70,8 @@ class Kernel extends HttpKernel
             PreventRequestForgery::class,
             SubstituteBindings::class,
             EnsureUserIsActive::class,
+            // Ends the sessions and the remembered logins made with a former password
+            AuthenticateSession::class,
             ProxySafeDownloads::class,
         ],
     ];

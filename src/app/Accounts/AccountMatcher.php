@@ -15,6 +15,11 @@ final class AccountMatcher
 {
     public function accountOf(PritomnostUser $person): AccountMatch
     {
+        // Without a number the search would find everybody who has none
+        if (blank($person->personal_id)) {
+            return new AccountMatch(AccountMatchReason::NO_NUMBER, $person);
+        }
+
         $linked = User::where('personal_id', $person->personal_id)->orderByDesc('status')->first();
         if ($linked !== null) {
             return new AccountMatch(AccountMatchReason::LINKED, $person, $linked);
@@ -26,10 +31,25 @@ final class AccountMatcher
         }
 
         $sameUsername = User::where('username', $person->username)->first();
+        if ($sameUsername !== null) {
+            return new AccountMatch(AccountMatchReason::USERNAME_TAKEN, $person, $sameUsername);
+        }
 
-        return $sameUsername === null
-            ? new AccountMatch(AccountMatchReason::NOBODY, $person)
-            : new AccountMatch(AccountMatchReason::USERNAME_TAKEN, $person, $sameUsername);
+        return $this->seemingAccountOf($person) ?? new AccountMatch(AccountMatchReason::NOBODY, $person);
+    }
+
+    /** An account that may be theirs although the login data differ: a second one must not be created beside it. */
+    private function seemingAccountOf(PritomnostUser $person): ?AccountMatch
+    {
+        $free = fn (User $account) => ! $this->belongsToSomebodyElse($account);
+        $sameNumber = User::where('personal_id_dochadzka', $person->personal_id)->get()->first($free);
+        if ($sameNumber !== null) {
+            return new AccountMatch(AccountMatchReason::ATTENDANCE_NUMBER, $person, $sameNumber);
+        }
+
+        $sameName = User::all()->first(static fn (User $account) => self::haveSameName($account, $person) && $free($account));
+
+        return $sameName === null ? null : new AccountMatch(AccountMatchReason::SAME_NAME, $person, $sameName);
     }
 
     /** Whether the account with the e-mail of the person is surely theirs. */

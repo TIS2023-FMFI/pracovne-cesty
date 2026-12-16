@@ -42,21 +42,23 @@ final readonly class AbsenceApproval
             ->orderBy('datetime_start')->orderBy('id')->get();
     }
 
+    /** What the approver sees and approves; when it changes meanwhile, the approval does not count. */
+    public static function datesOf(BusinessTrip $trip): string
+    {
+        return $trip->datetime_start->toDateTimeString().'/'.$trip->datetime_end->toDateTimeString();
+    }
+
     /**
-     * @param  list<int>  $tripIds  those that do not wait (any more) are left alone
+     * @param  array<int, string>  $seen  id of a trip => the dates the approver saw; those that do not wait (any more) are left alone
      * @return int how many trips were approved
      */
-    public function approve(array $tripIds, User $approver): int
+    public function approve(array $seen, User $approver): int
     {
-        $trips = $this->waiting()->whereIn('id', $tripIds);
-        foreach ($trips as $trip) {
-            $this->pritomnost->approveTripAbsences($trip);
-            AuditEntry::create([
+        return $this->waiting()
+            ->filter(fn (BusinessTrip $trip) => ($seen[$trip->id] ?? null) === self::datesOf($trip) && $this->pritomnost->approveTripAbsences($trip))
+            ->each(static fn (BusinessTrip $trip) => AuditEntry::create([
                 'auditable_type' => $trip->getMorphClass(), 'auditable_id' => $trip->id, 'user_id' => $approver->id,
                 'action' => AuditAction::CHANGED, 'column_name' => self::IN_HISTORY, 'old_value' => '0', 'new_value' => '1',
-            ]);
-        }
-
-        return $trips->count();
+            ]))->count();
     }
 }
