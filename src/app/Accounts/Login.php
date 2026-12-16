@@ -27,17 +27,18 @@ final readonly class Login
         private PritomnostGateway $pritomnost,
     ) {}
 
-    public function attempt(string $username, string $password): LoginOutcome
+    /** @param  bool  $remember  keep the person logged in on this device (config auth.guards.web.remember) */
+    public function attempt(string $username, string $password, bool $remember): LoginOutcome
     {
         $person = PritomnostUser::where('username', $username)->first();
 
         // With a wrong password the username may still be of somebody whose account is only here
         return $person !== null && password_verify($password, $person->password)
-            ? $this->withPritomnost($person)
-            : $this->withAccountHere($username, $password);
+            ? $this->withPritomnost($person, $remember)
+            : $this->withAccountHere($username, $password, $remember);
     }
 
-    private function withPritomnost(PritomnostUser $person): LoginOutcome
+    private function withPritomnost(PritomnostUser $person, bool $remember): LoginOutcome
     {
         if ($person->isDisabled()) {
             return LoginOutcome::REFUSED;
@@ -63,12 +64,12 @@ final readonly class Login
         }
 
         self::takeOverData($account, $person);
-        Auth::login($account);
+        Auth::login($account, $remember);
 
         return LoginOutcome::LOGGED_IN;
     }
 
-    private function withAccountHere(string $username, string $password): LoginOutcome
+    private function withAccountHere(string $username, string $password, bool $remember): LoginOutcome
     {
         $account = User::where('username', $username)->where('status', UserStatus::ACTIVE)->first();
         if ($account === null) {
@@ -78,7 +79,7 @@ final readonly class Login
             return password_verify($password, $account->password) ? LoginOutcome::USE_PRITOMNOST : LoginOutcome::REFUSED;
         }
 
-        return Auth::attempt(['username' => $username, 'password' => $password]) ? LoginOutcome::LOGGED_IN : LoginOutcome::REFUSED;
+        return Auth::attempt(['username' => $username, 'password' => $password], $remember) ? LoginOutcome::LOGGED_IN : LoginOutcome::REFUSED;
     }
 
     private function linked(User $account, PritomnostUser $person): User

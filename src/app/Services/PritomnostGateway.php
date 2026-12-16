@@ -11,6 +11,7 @@ use App\Models\PritomnostUser;
 use App\Models\User;
 use Carbon\CarbonPeriod;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -47,20 +48,27 @@ class PritomnostGateway
             fn () => $this->writeAbsences($trip, $pritomnostUser, $confirmation));
     }
 
-    /** Removes the absences written for the trip, e.g. after it was cancelled. */
+    /** Removes the absences written for the trip, e.g. after it was cancelled, under whichever record of the traveller. */
     public function removeTripAbsences(BusinessTrip $trip): AbsenceSync
     {
-        $pritomnostUser = $trip->user->pritomnostUser()->first();
-        if (! $pritomnostUser) {
-            return AbsenceSync::failure();
-        }
-
         return $this->writeOrLog($trip, 'Removing the absence of a business trip from Pritomnost failed',
-            function () use ($trip, $pritomnostUser) {
-                $this->deleteAbsences($trip, $pritomnostUser);
+            static function () use ($trip) {
+                self::absencesOf($trip)->delete();
 
                 return AbsenceSync::removed();
             });
+    }
+
+    /** @return list<int> ids of trips */
+    public function tripsWithUnapprovedAbsences(): array
+    {
+        return PritomnostAbsence::whereNotNull('cesty_id')
+            ->where('confirmation', PritomnostAbsenceConfirmedStatus::UNCONFIRMED)->distinct()->pluck('cesty_id')->all();
+    }
+
+    public function approveTripAbsences(BusinessTrip $trip): void
+    {
+        self::absencesOf($trip)->update(['confirmation' => PritomnostAbsenceConfirmedStatus::CONFIRMED]);
     }
 
     /**
@@ -74,29 +82,22 @@ class PritomnostGateway
             return AbsenceSync::failure();
         }
 
-        $existingAbsence = PritomnostAbsence::where([
-            'user_id' => $pritomnostUser->id,
-            'cesty_id' => $trip->id,
-        ])->first();
-
-        $confirmation = $existingAbsence?->confirmation
+        $confirmation = self::absencesOf($trip)->first()?->confirmation
             ? PritomnostAbsenceConfirmedStatus::CONFIRMED
             : PritomnostAbsenceConfirmedStatus::UNCONFIRMED;
 
         return $this->writeOrLog($trip, 'Moving the absence of a business trip in Pritomnost failed',
             function () use ($trip, $pritomnostUser, $confirmation) {
-                $this->deleteAbsences($trip, $pritomnostUser);
+                self::absencesOf($trip)->delete();
 
                 return $this->writeAbsences($trip, $pritomnostUser, $confirmation);
             });
     }
 
-    private function deleteAbsences(BusinessTrip $trip, PritomnostUser $pritomnostUser): void
+    /** By the trip, not by the person: somebody who got a new record in Pritomnost has older absences under the former one. */
+    private static function absencesOf(BusinessTrip $trip): Builder
     {
-        PritomnostAbsence::where('user_id', $pritomnostUser->id)
-            ->whereNotNull('cesty_id')
-            ->where('cesty_id', $trip->id)
-            ->delete();
+        return PritomnostAbsence::where('cesty_id', $trip->id);
     }
 
     private function writeAbsences(BusinessTrip $trip, PritomnostUser $pritomnostUser, PritomnostAbsenceConfirmedStatus $confirmation): AbsenceSync
@@ -105,7 +106,6 @@ class PritomnostGateway
         $endDate = $trip->datetime_end;
         $dateRange = CarbonPeriod::create($startDate->copy()->startOfDay(), '1 day', $endDate->copy()->startOfDay());
 
-        $recordedDays = [];
         $takenDays = [];
 
         foreach ($dateRange as $date) {
@@ -121,8 +121,6 @@ class PritomnostGateway
 
             // Changing the dates of a trip not yet confirmed has already written its absences
             if ($existingAbsence?->cesty_id === $trip->id) {
-                $recordedDays[] = $date;
-
                 continue;
             }
 
@@ -143,10 +141,9 @@ class PritomnostGateway
                 'cesty_id' => $trip->id,
                 // Other values are not defined
             ]);
-            $recordedDays[] = $date;
         }
 
-        return AbsenceSync::written($recordedDays, $takenDays);
+        return AbsenceSync::written($takenDays);
     }
 
     /**

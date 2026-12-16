@@ -48,6 +48,12 @@ class PritomnostUser extends Model
         return $this->status === PritomnostUserStatus::DISABLED;
     }
 
+    /** Whether the e-mail is of somebody who logs in with Pritomnost and so needs no invitation. */
+    public static function withEmailLogsIn(string $email): bool
+    {
+        return self::where('email', $email)->where('status', '!=', PritomnostUserStatus::DISABLED)->exists();
+    }
+
     /** Who is asked to approve the absences of a confirmed trip: the person set in the document settings. */
     public static function absenceApprovers(): Collection
     {

@@ -184,7 +184,7 @@ class TripWorkflow
             ? $this->pritomnost->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED)
             : AbsenceSync::notNeeded();
 
-        TripConfirmed::dispatch($trip, $absences->recordedAbsences());
+        TripConfirmed::dispatch($trip);
 
         return $absences;
     }
@@ -201,9 +201,7 @@ class TripWorkflow
             $trip->country->decrementTripsCount();
         });
 
-        $absences = $this->pritomnost->knows($trip->user)
-            ? $this->pritomnost->removeTripAbsences($trip)
-            : AbsenceSync::notNeeded();
+        $absences = $this->pritomnost->removeTripAbsences($trip);
 
         TripCancelled::dispatch($trip);
 

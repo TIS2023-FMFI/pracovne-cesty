@@ -5,6 +5,7 @@ namespace App\ViewModels;
 use App\Enums\Permission;
 use App\Http\Controllers\BusinessTripController;
 use App\Models\User;
+use App\Services\AbsenceApproval;
 
 /**
  * The links of the main menu (View Model): the same for everybody, and more by the permissions of the person.
@@ -21,6 +22,10 @@ final class MainMenu
             : [__('Moje cesty') => route('homepage')];
 
         $links[__('Nová cesta')] = route('trip.create');
+
+        if ($user->can(AbsenceApproval::GATE)) {
+            $links[__('Neprítomnosti na schválenie')] = route('absences.index');
+        }
 
         $settings = self::settingsFor($user);
         if ($settings !== []) {

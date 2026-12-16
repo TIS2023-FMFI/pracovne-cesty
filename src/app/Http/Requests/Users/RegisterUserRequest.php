@@ -4,6 +4,7 @@ namespace App\Http\Requests\Users;
 
 use App\Enums\UserType;
 use App\Models\InvitationLink;
+use App\Models\PritomnostUser;
 use App\Models\User;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -41,6 +42,9 @@ class RegisterUserRequest extends FormRequest
     {
         if (User::where('email', $this->invitation()->email)->exists()) {
             throw ValidationException::withMessages(['email' => __('Pole e-mail už bolo zaregistrované.')]);
+        }
+        if (PritomnostUser::withEmailLogsIn($this->invitation()->email)) {
+            throw ValidationException::withMessages(['email' => __('Máte účet v Prítomnosti. Registrácia netreba, prihláste sa menom a heslom z Prítomnosti.')]);
         }
 
         return parent::getValidatorInstance();

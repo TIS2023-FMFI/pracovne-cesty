@@ -12,6 +12,7 @@ use App\Http\Requests\Users\RegisterUserRequest;
 use App\Http\Requests\Users\ResetPasswordRequest;
 use App\Mail\SimpleMail;
 use App\Models\InvitationLink;
+use App\Models\PritomnostUser;
 use App\Models\User;
 use App\Rules\EmailAddress;
 use App\Services\PritomnostGateway;
@@ -102,7 +103,7 @@ class UserController extends Controller
      */
     public function authenticate(LoginRequest $request, Login $login): RedirectResponse
     {
-        $outcome = $login->attempt($request->validated('username'), $request->validated('password'));
+        $outcome = $login->attempt($request->validated('username'), $request->validated('password'), $request->boolean('remember'));
 
         if ($outcome === LoginOutcome::LOGGED_IN) {
             $request->session()->regenerate();
@@ -161,6 +162,12 @@ class UserController extends Controller
             } else {
                 $outcome->hasDeactivatedAccount($email);
             }
+
+            return;
+        }
+
+        if (PritomnostUser::withEmailLogsIn($email)) {
+            $outcome->logsInWithPritomnost($email);
 
             return;
         }
