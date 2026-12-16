@@ -30,21 +30,16 @@ class TripStateController extends Controller
 
     private const CLOSED = 'Stav cesty bol zmenený na Spracovaná. Na ceste už nie je možné vykonať žiadne zmeny.';
 
-    private const NOT_LINKED_TO_ATTENDANCE = 'Cestujúci nie je prepojený s Dochádzkou, neprítomnosť počas cesty sa do nej nezapíše.';
+    private const NOT_IN_PRITOMNOST = 'Cestujúci nie je prepojený s Prítomnosťou, neprítomnosť počas cesty sa do nej nezapíše.';
+
+    private const DISABLED_IN_PRITOMNOST = 'Účet cestujúceho je v Prítomnosti vypnutý, neprítomnosť sa vo výkaze stravného neprejaví.';
 
     public function __construct(private readonly TripWorkflow $workflow) {}
 
     public function confirm(ConfirmTripRequest $request, BusinessTrip $trip): RedirectResponse
     {
-        if ($request->linksAttendanceAccount()) {
-            $absences = $this->workflow->confirmLinkingAttendance($trip, $request->identifier(), $request->attendanceNumber());
-            $attendanceAccountNote = $this->attendanceAccountNote($request->attendanceNumber());
-        } else {
-            $absences = $this->workflow->confirm($trip, $request->identifier());
-            $attendanceAccountNote = null;
-        }
-
-        $warnings = array_filter([$attendanceAccountNote, TakenDaysWarning::for($absences)]);
+        $absences = $this->workflow->confirm($trip, $request->identifier());
+        $warnings = array_filter([$this->noteOnLink($trip->user->pritomnostUser), TakenDaysWarning::for($absences)]);
 
         return redirect()
             ->route('trip.edit', $trip)
@@ -75,24 +70,12 @@ class TripStateController extends Controller
         return redirect()->route('trip.edit', $trip)->with('message', __(self::CLOSED));
     }
 
-    /**
-     * Whether the traveller is linked to Pritomnost. The secretariat types the number by hand: naming its owner
-     * lets a typo that hits somebody else be seen at once (task 1.3.16). Shown as a warning, which stays until
-     * it is read. Until the accounts are paired in stage 2.
-     */
-    private function attendanceAccountNote(?string $personalNumber): string
+    private function noteOnLink(?PritomnostUser $traveller): ?string
     {
-        if ($personalNumber === null) {
-            return __(self::NOT_LINKED_TO_ATTENDANCE);
-        }
-
-        $owner = PritomnostUser::where('personal_id', $personalNumber)->firstOrFail();
-        $note = __('Osobné číslo :number patrí v Dochádzke osobe :name.', ['number' => $personalNumber, 'name' => $owner->name.' '.$owner->surname]);
-
-        if ($owner->status === PritomnostUserStatus::DISABLED) {
-            $note .= ' '.__('Pozor: tento účet je v Dochádzke vypnutý, neprítomnosť sa vo výkaze stravného neprejaví.');
-        }
-
-        return $note;
+        return match (true) {
+            $traveller === null => __(self::NOT_IN_PRITOMNOST),
+            $traveller->status === PritomnostUserStatus::DISABLED => __(self::DISABLED_IN_PRITOMNOST),
+            default => null,
+        };
     }
 }

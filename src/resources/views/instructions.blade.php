@@ -57,7 +57,7 @@
         <x-content-section :title="__('Ľudia a ich účty')">
             <il>
                 <li>{!! __('V menu "<strong>Nastavenia – Ľudia</strong>" je zoznam účtov. Človeka nájdete podľa mena, prihlasovacieho mena alebo e-mailu; deaktivované účty si zobrazíte voľbou "<strong>Deaktivované účty</strong>".') !!}</li>
-                <li>{!! __('Kliknutím na meno otvoríte kartu človeka: osobné údaje, typ cestujúceho a osobné číslo v Dochádzke. Zmeny uložíte tlačidlom "<strong>Uložiť údaje</strong>".') !!}</li>
+                <li>{!! __('Kliknutím na meno otvoríte kartu človeka: osobné údaje, typ cestujúceho a osobné číslo v Prítomnosti. Zmeny uložíte tlačidlom "<strong>Uložiť údaje</strong>".') !!}</li>
                 <li>{{ __('Pri účte z Prítomnosti sa meno a e-mail menia v Prítomnosti, tu sú len na čítanie.') }}</li>
                 <li>{!! __('Na karte je aj tlačidlo "<strong>Deaktivovať účet</strong>", pri deaktivovanom účte "<strong>Aktivovať účet</strong>".') !!}</li>
                 <li>{!! __('Nových ľudí pozvete tlačidlom "<strong>Poslať pozvánky</strong>" nad zoznamom.') !!}</li>

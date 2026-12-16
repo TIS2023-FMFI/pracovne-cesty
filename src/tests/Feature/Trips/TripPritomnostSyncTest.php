@@ -4,6 +4,7 @@ namespace Tests\Feature\Trips;
 
 use App\Enums\PositionTitle;
 use App\Enums\PritomnostAbsenceType;
+use App\Enums\PritomnostUserStatus;
 use App\Enums\TripState;
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
@@ -100,15 +101,15 @@ class TripPritomnostSyncTest extends DatabaseTestCase
 
     public function test_the_note_on_the_linked_account_and_the_taken_days_are_both_told(): void
     {
-        $trip = BusinessTrip::factory()->for(User::factory()->extern())
+        $trip = BusinessTrip::factory()->for(User::factory()->extern()->create(['personal_id' => '4712']))
             ->between(Carbon::parse('2026-03-10 08:00'), Carbon::parse('2026-03-11 18:00'))->create();
-        $pritomnostUser = PritomnostUser::factory()->create(['personal_id' => '4712']);
+        $pritomnostUser = PritomnostUser::factory()->create(['personal_id' => '4712', 'status' => PritomnostUserStatus::DISABLED]);
         $this->absenceOf($pritomnostUser, '2026-03-11', PritomnostAbsenceType::SICK);
 
         $response = $this->actingAs($this->secretariat)
-            ->put(route('trip.confirm', $trip), ['sofia_id' => self::IDENTIFIER, 'dochadzka_id' => '4712']);
+            ->put(route('trip.confirm', $trip), ['sofia_id' => self::IDENTIFIER]);
 
-        $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'Osobné číslo 4712 patrí')
+        $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'je v Prítomnosti vypnutý')
             && str_contains($warning, "\n".self::DAYS_TAKEN.'11. 3. 2026.'));
     }
 

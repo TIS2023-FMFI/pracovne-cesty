@@ -2,16 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Accounts\Login;
 use App\Enums\Language;
+use App\Enums\LoginOutcome;
 use App\Enums\UserType;
-use App\Exceptions\PritomnostAccountNeedsLinking;
 use App\Http\Requests\Users\ForgotPasswordRequest;
 use App\Http\Requests\Users\LoginRequest;
 use App\Http\Requests\Users\RegisterUserRequest;
 use App\Http\Requests\Users\ResetPasswordRequest;
 use App\Mail\SimpleMail;
 use App\Models\InvitationLink;
-use App\Models\PritomnostUser;
 use App\Models\User;
 use App\Rules\EmailAddress;
 use App\Services\PritomnostGateway;
@@ -25,7 +25,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
@@ -37,10 +36,6 @@ class UserController extends Controller
     private const ADDRESS_SEPARATOR = ';';
 
     private const INVITATION_SUBJECT = 'Pracovné cesty - registrácia / Business trips - registration';
-
-    private const LOGIN_FAILED = 'Zadané meno alebo heslo nie sú správne, alebo je Váš účet deaktivovaný.';
-
-    private const ACCOUNT_NEEDS_LINKING = 'Váš účet treba prepojiť s Dochádzkou, obráťte sa na sekretariát.';
 
     /**
      * Display the registration form to the holder of a valid invitation link.
@@ -105,42 +100,17 @@ class UserController extends Controller
     /**
      * Authenticate the user.
      */
-    public function authenticate(LoginRequest $request, PritomnostGateway $pritomnost): RedirectResponse
+    public function authenticate(LoginRequest $request, Login $login): RedirectResponse
     {
-        $credentials = $request->validated();
-        try {
-            $pritomnost->syncUser($credentials['username']);
-        } catch (PritomnostAccountNeedsLinking $needsLinking) {
-            return self::refuseLoginUntilLinked($credentials, $needsLinking);
-        }
-        $user = User::where('username', $credentials['username'])
-            ->where('status', 1)->first();
+        $outcome = $login->attempt($request->validated('username'), $request->validated('password'));
 
-        if ($user && Auth::attempt($credentials)) {
+        if ($outcome === LoginOutcome::LOGGED_IN) {
             $request->session()->regenerate();
 
-            return redirect()->intended(route('homepage'))->with('message', __('Prihlásenie prebehlo úspešne.'));
+            return redirect()->intended(route('homepage'))->with('message', $outcome->message());
         }
 
-        return back()->with('message', __(self::LOGIN_FAILED));
-    }
-
-    /**
-     * Only someone who knows the Pritomnost password learns that the account needs linking;
-     * anyone else gets the usual failure, so the notice does not reveal which usernames exist.
-     * password_verify (not Hash::check) because one Pritomnost account has a non-bcrypt hash (O46).
-     */
-    private static function refuseLoginUntilLinked(array $credentials, PritomnostAccountNeedsLinking $needsLinking): RedirectResponse
-    {
-        $pritomnostPassword = PritomnostUser::where('username', $credentials['username'])->value('password');
-
-        if (! password_verify($credentials['password'], (string) $pritomnostPassword)) {
-            return back()->with('message', __(self::LOGIN_FAILED));
-        }
-
-        Log::warning($needsLinking->getMessage());
-
-        return back()->with('warning', __(self::ACCOUNT_NEEDS_LINKING));
+        return back()->with($outcome === LoginOutcome::REFUSED ? 'message' : 'warning', $outcome->message());
     }
 
     /**
@@ -224,12 +194,12 @@ class UserController extends Controller
     /**
      * Process password reset request and send reset link
      */
-    public function forgotPassword(ForgotPasswordRequest $request): RedirectResponse
+    public function forgotPassword(ForgotPasswordRequest $request, PritomnostGateway $pritomnost): RedirectResponse
     {
         $user = User::where('email', $request->input('email'))->first();
-        if ($user && ! $user->user_type->resetsPasswordHere()) {
+        if ($user && $pritomnost->knows($user)) {
             return redirect()->route('homepage')
-                ->with('warning', __('Vaše heslo nemôže byť zmenené v Pracovných cestách kvôli vášmu existujúcemu účtu v Prítomnosti.'));
+                ->with('warning', __('Prihlasujete sa heslom z Prítomnosti, zmeniť ho možno len tam: :url. Ak ho neviete, obráťte sa na sekretariát.', ['url' => config('cesty.pritomnost_profile_url')]));
         }
 
         $status = Password::sendResetLink(

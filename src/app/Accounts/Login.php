@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Accounts;
+
+use App\Enums\AccountMatchReason;
+use App\Enums\LoginOutcome;
+use App\Enums\PritomnostUserStatus;
+use App\Enums\UserStatus;
+use App\Enums\UserType;
+use App\Models\PritomnostUser;
+use App\Models\User;
+use App\Services\PritomnostGateway;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+/**
+ * Logs a person in (Application Service). Who is in Pritomnost uses the username and the password kept there, everybody
+ * else those kept here. Nothing is created, linked or told before the password is right.
+ */
+final readonly class Login
+{
+    public function __construct(
+        private AccountMatcher $matcher,
+        private AccountLinking $linking,
+        private PritomnostGateway $pritomnost,
+    ) {}
+
+    public function attempt(string $username, string $password): LoginOutcome
+    {
+        $person = PritomnostUser::where('username', $username)->first();
+
+        // With a wrong password the username may still be of somebody whose account is only here
+        return $person !== null && password_verify($password, $person->password)
+            ? $this->withPritomnost($person)
+            : $this->withAccountHere($username, $password);
+    }
+
+    private function withPritomnost(PritomnostUser $person): LoginOutcome
+    {
+        if ($person->status === PritomnostUserStatus::DISABLED) {
+            return LoginOutcome::REFUSED;
+        }
+
+        $match = $this->matcher->accountOf($person);
+        $account = match ($match->reason) {
+            AccountMatchReason::LINKED => $match->account,
+            AccountMatchReason::SAME_PERSON => $this->linked($match->account, $person),
+            AccountMatchReason::NOBODY => self::newAccountOf($person),
+            default => null,
+        };
+
+        if ($account === null) {
+            Log::warning('Pritomnost user was not logged in, the account needs linking', [
+                'pritomnost_user_id' => $person->id, 'account_id' => $match->account->id, 'reason' => $match->reason->value,
+            ]);
+
+            return LoginOutcome::NEEDS_LINKING;
+        }
+        if (! $account->isActive()) {
+            return LoginOutcome::REFUSED;
+        }
+
+        self::takeOverData($account, $person);
+        Auth::login($account);
+
+        return LoginOutcome::LOGGED_IN;
+    }
+
+    private function withAccountHere(string $username, string $password): LoginOutcome
+    {
+        $account = User::where('username', $username)->where('status', UserStatus::ACTIVE)->first();
+        if ($account === null) {
+            return LoginOutcome::REFUSED;
+        }
+        if ($this->pritomnost->knows($account)) {
+            return password_verify($password, $account->password) ? LoginOutcome::USE_PRITOMNOST : LoginOutcome::REFUSED;
+        }
+
+        return Auth::attempt(['username' => $username, 'password' => $password]) ? LoginOutcome::LOGGED_IN : LoginOutcome::REFUSED;
+    }
+
+    private function linked(User $account, PritomnostUser $person): User
+    {
+        $this->linking->link($account, $person);
+
+        return $account;
+    }
+
+    private static function newAccountOf(PritomnostUser $person): User
+    {
+        return User::create([
+            'personal_id' => $person->personal_id,
+            'user_type' => UserType::ofPersonalNumber($person->personal_id),
+            'username' => $person->username,
+            // Never used: the password is checked in Pritomnost
+            'password' => Hash::make(Str::random(40)),
+            'first_name' => $person->name,
+            'last_name' => $person->surname,
+            'email' => $person->email,
+            'status' => UserStatus::ACTIVE,
+        ]);
+    }
+
+    /** The name, the username and the e-mail are changed only in Pritomnost. One that another account has is left as it was. */
+    private static function takeOverData(User $account, PritomnostUser $person): void
+    {
+        $unique = ['username' => $person->username, 'email' => $person->email];
+        foreach ($unique as $column => $value) {
+            if (User::where($column, $value)->whereKeyNot($account->id)->exists()) {
+                Log::warning('Data from Pritomnost were not taken over, another account has them', ['account_id' => $account->id, 'column' => $column]);
+                unset($unique[$column]);
+            }
+        }
+
+        $account->update($unique + ['first_name' => $person->name, 'last_name' => $person->surname, 'last_login' => $person->last_login]);
+    }
+}

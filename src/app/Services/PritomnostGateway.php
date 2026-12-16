@@ -5,10 +5,6 @@ namespace App\Services;
 use App\Enums\Language;
 use App\Enums\PritomnostAbsenceConfirmedStatus;
 use App\Enums\PritomnostAbsenceType;
-use App\Enums\PritomnostUserStatus;
-use App\Enums\UserStatus;
-use App\Enums\UserType;
-use App\Exceptions\PritomnostAccountNeedsLinking;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
@@ -20,69 +16,17 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Gateway to Pritomnost, the attendance system of the faculty: the only place that writes to its database (connection
- * `dochadzka`) or takes accounts over from it. Writes are synchronous, so the caller learns at once whether they failed.
+ * `dochadzka`). Writes are synchronous, so the caller learns at once whether they failed.
  */
 class PritomnostGateway
 {
     private const CONNECTION = 'dochadzka';
 
-    /** Personal numbers from here up are placeholders the application hands out; such accounts are not taken over. */
-    private const FIRST_PLACEHOLDER_PERSONAL_ID = 10790002;
-
     private const START_OF_DAY = '00:00:00';
 
     private const END_OF_DAY = '23:59:59';
 
-    /**
-     * Brings the account with the given username in line with Pritomnost, or creates it from there.
-     *
-     * @return bool whether Pritomnost knows the username
-     *
-     * @throws PritomnostAccountNeedsLinking when the account would be new but its e-mail belongs to another account
-     */
-    public function syncUser(string $username): bool
-    {
-        $cestyDatabase = config('database.connections.cesty.database');
-        $dochadzkaDatabase = config('database.connections.dochadzka.database');
-
-        // Use LEFT JOIN to check if the user exists in the Cesty database
-        $userToSync = PritomnostUser::leftJoin(
-            "{$cestyDatabase}.users",
-            "{$cestyDatabase}.users.personal_id", '=', "{$dochadzkaDatabase}.users.personal_id"
-        )
-            ->where("{$dochadzkaDatabase}.users.username", $username)
-            ->where("{$dochadzkaDatabase}.users.personal_id", '<', self::FIRST_PLACEHOLDER_PERSONAL_ID)
-            ->select("{$dochadzkaDatabase}.users.*", "{$cestyDatabase}.users.id as cesty_user_id")
-            ->first();
-
-        if (! $userToSync) {
-            return false;
-        }
-
-        if ($userToSync->cesty_user_id) {
-            $this->updateAccountFrom($userToSync);
-        } else {
-            $this->createAccountFrom($userToSync);
-        }
-
-        return true;
-    }
-
-    /** Whether the login takes the name, e-mail and password over from Pritomnost, so that they are changed only there. */
-    public function keepsAccountOf(User $person): bool
-    {
-        return $person->personal_id !== null
-            && PritomnostUser::where('personal_id', $person->personal_id)
-                ->where('personal_id', '<', self::FIRST_PLACEHOLDER_PERSONAL_ID)->exists();
-    }
-
-    /** Whether the personal number is a placeholder of the application, not a number of the staff. */
-    public static function isHandedOut(?string $personalNumber): bool
-    {
-        return (int) $personalNumber >= self::FIRST_PLACEHOLDER_PERSONAL_ID;
-    }
-
-    /** Whether the traveller has an account in Pritomnost, so that their absences can be written there. */
+    /** Whether the person is in Pritomnost: their absences are written there and their login, name and e-mail are kept there. */
     public function knows(User $traveller): bool
     {
         return $traveller->pritomnostUser()->exists();
@@ -145,57 +89,6 @@ class PritomnostGateway
 
                 return $this->writeAbsences($trip, $pritomnostUser, $confirmation);
             });
-    }
-
-    private function updateAccountFrom(PritomnostUser $userToSync): void
-    {
-        // Through the model, so that a changed name or e-mail is recorded in the history
-        User::findOrFail($userToSync->cesty_user_id)->forceFill([
-            'personal_id' => $userToSync->personal_id,
-            'username' => $userToSync->username,
-            'password' => $userToSync->password,
-            'first_name' => $userToSync->name,
-            'last_name' => $userToSync->surname,
-            'email' => $userToSync->email,
-            'last_login' => $userToSync->last_login,
-            // Other values are not defined
-        ])->save();
-    }
-
-    /** @throws PritomnostAccountNeedsLinking */
-    private function createAccountFrom(PritomnostUser $userToSync): void
-    {
-        $this->refuseSecondAccountForEmail($userToSync->email, $userToSync->personal_id);
-
-        $newUser = User::create([
-            'personal_id' => $userToSync->personal_id,
-            'username' => $userToSync->username,
-            'password' => $userToSync->password,
-            'first_name' => $userToSync->name,
-            'last_name' => $userToSync->surname,
-            'email' => $userToSync->email,
-            'status' => $userToSync->status->value > PritomnostUserStatus::DISABLED->value ? UserStatus::ACTIVE : UserStatus::INACTIVE,
-            'last_login' => $userToSync->last_login,
-            // Other values are not defined
-        ]);
-
-        $newUser->user_type = UserType::EMPLOYEE;
-        $newUser->save();
-    }
-
-    /**
-     * The unique key on users.email ignores case, so the lookup does too: "Radovan.Gregor@" from Pritomnost
-     * finds the invited account "radovan.gregor@", which would otherwise end in a duplicate-key error.
-     *
-     * @throws PritomnostAccountNeedsLinking
-     */
-    private function refuseSecondAccountForEmail(string $email, string $pritomnostPersonalId): void
-    {
-        $existingAccountId = User::where('email', $email)->value('id');
-
-        if ($existingAccountId !== null) {
-            throw new PritomnostAccountNeedsLinking($pritomnostPersonalId, (int) $existingAccountId);
-        }
     }
 
     private function deleteAbsences(BusinessTrip $trip, PritomnostUser $pritomnostUser): void

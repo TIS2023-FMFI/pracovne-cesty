@@ -37,11 +37,11 @@
                         </select>
                         @error('user_type')<p class="invalid-feedback">{{ $message }}</p>@enderror
                     </div>
-                    <div class="col-md-8 col-12" x-show="type !== '{{ UserType::EMPLOYEE->value }}'">
-                        <x-simple-input name="personal_id_dochadzka" :label="__('Osobné číslo v Dochádzke (prázdne, ak v Dochádzke nie je)')" :value="$person->personal_id_dochadzka ?? ($person->user_type === UserType::EMPLOYEE ? $person->pritomnostUser?->personal_id : null) ?? ''"/>
+                    <div class="col-md-8 col-12">
+                        <x-simple-input name="personal_id" :label="__('Osobné číslo v Prítomnosti (prázdne, ak v nej nie je)')" :value="$person->personal_id ?? ''"/>
                     </div>
                 </div>
-                <p class="small text-muted mb-0">{{ __('Podľa typu sa vyberajú údaje a dokumenty cesty; zmena sa týka aj už založených ciest. Študent a externista uvádzajú bydlisko a prínos cesty a majú Dohodu o náhrade.') }}</p>
+                <p class="small text-muted mb-0">{{ __('Podľa typu sa vyberajú údaje a dokumenty cesty; zmena sa týka aj už založených ciest. Doktorand, študent a externista uvádzajú bydlisko a prínos cesty a majú Dohodu o náhrade.') }}</p>
             </x-content-section>
 
             <div class="d-flex justify-content-between">

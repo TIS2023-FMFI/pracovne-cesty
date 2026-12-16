@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\UserStatus;
 use App\Http\Requests\Users\ChangeRolesRequest;
 use App\Http\Requests\Users\UpdatePersonRequest;
+use App\Models\PritomnostUser;
 use App\Models\User;
 use App\Services\PritomnostGateway;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,15 +37,24 @@ class PeopleController extends Controller
     {
         return view('people.edit', [
             'person' => $person,
-            'isKeptByPritomnost' => $pritomnost->keepsAccountOf($person),
+            'isKeptByPritomnost' => $pritomnost->knows($person),
         ]);
     }
 
     public function update(UpdatePersonRequest $request, User $person): RedirectResponse
     {
         $person->update($request->card());
+        $saved = redirect()->route('people.edit', $person)->with('message', __('Údaje boli uložené.'));
 
-        return redirect()->route('people.edit', $person)->with('message', __('Údaje boli uložené.'));
+        return $person->wasChanged('personal_id') && $person->pritomnostUser !== null
+            ? $saved->with('warning', self::ownerOfNumber($person->pritomnostUser))
+            : $saved;
+    }
+
+    /** The number is typed by hand: naming its owner lets a typo that hits somebody else be seen at once. */
+    private static function ownerOfNumber(PritomnostUser $owner): string
+    {
+        return __('Osobné číslo :number patrí v Prítomnosti osobe :name.', ['number' => $owner->personal_id, 'name' => $owner->name.' '.$owner->surname]);
     }
 
     public function activate(User $person): RedirectResponse

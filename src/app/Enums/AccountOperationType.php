@@ -1,0 +1,10 @@
+<?php
+
+namespace App\Enums;
+
+enum AccountOperationType: string
+{
+    case LINK = 'link';
+    /** Written by the migration that cleared the shared numbers; its rollback takes it back. */
+    case CLEAR_PLACEHOLDERS = 'clear-placeholders';
+}

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\PritomnostUser;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Hash;
@@ -37,12 +38,24 @@ class PasswordResetTest extends DatabaseTestCase
     public function test_an_employee_is_sent_to_pritomnost_instead(): void
     {
         $employee = User::factory()->employee()->create();
+        PritomnostUser::factory()->matching($employee)->create();
 
         $response = $this->post(route('password.email'), ['email' => $employee->email]);
 
         $response->assertRedirect(route('homepage'));
         $response->assertSessionHas('warning');
         Notification::assertNothingSent();
+    }
+
+    public function test_where_the_password_is_kept_is_told_by_the_link_not_by_the_type(): void
+    {
+        Notification::fake();
+        $linkedStudent = User::factory()->student()->create();
+        PritomnostUser::factory()->matching($linkedStudent)->create();
+        $employeeOnlyHere = User::factory()->employee()->create();
+
+        $this->post(route('password.email'), ['email' => $linkedStudent->email])->assertSessionHas('warning');
+        $this->post(route('password.email'), ['email' => $employeeOnlyHere->email])->assertSessionHas('status');
     }
 
     public function test_an_unknown_address_is_reported(): void

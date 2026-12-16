@@ -174,17 +174,19 @@ class TripWorkflow
     /** The secretariat confirms the new trip under the identifier from SOFIA. */
     public function confirm(BusinessTrip $trip, string $identifier): AbsenceSync
     {
-        return $this->confirmSaving($trip, $identifier, static fn () => null);
-    }
+        if (! $trip->state->canBecome(TripState::CONFIRMED)) {
+            throw TripStateNotAllowed::forConfirmation();
+        }
 
-    /**
-     * The secretariat confirms the trip of a traveller outside the staff and links them to Pritomnost by the
-     * typed number; without a number their absences are not written.
-     */
-    public function confirmLinkingAttendance(BusinessTrip $trip, string $identifier, ?string $attendanceNumber): AbsenceSync
-    {
-        return $this->confirmSaving($trip, $identifier,
-            static fn () => $trip->user->update(['personal_id_dochadzka' => $attendanceNumber]));
+        $this->transactionInSameState($trip, static fn () => $trip->update(['state' => TripState::CONFIRMED, 'sofia_id' => $identifier]));
+
+        $absences = $this->pritomnost->knows($trip->user)
+            ? $this->pritomnost->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED)
+            : AbsenceSync::notNeeded();
+
+        TripConfirmed::dispatch($trip, $absences->recordedAbsences());
+
+        return $absences;
     }
 
     /** The secretariat cancels the trip; its absences are removed from Pritomnost. */
@@ -384,26 +386,6 @@ class TripWorkflow
         }
 
         return $this->afterUpdate($trip, $before);
-    }
-
-    private function confirmSaving(BusinessTrip $trip, string $identifier, Closure $alsoSave): AbsenceSync
-    {
-        if (! $trip->state->canBecome(TripState::CONFIRMED)) {
-            throw TripStateNotAllowed::forConfirmation();
-        }
-
-        $this->transactionInSameState($trip, function () use ($trip, $identifier, $alsoSave) {
-            $trip->update(['state' => TripState::CONFIRMED, 'sofia_id' => $identifier]);
-            $alsoSave();
-        });
-
-        $absences = $this->pritomnost->knows($trip->user)
-            ? $this->pritomnost->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED)
-            : AbsenceSync::notNeeded();
-
-        TripConfirmed::dispatch($trip, $absences->recordedAbsences());
-
-        return $absences;
     }
 
     private function changesWhatPritomnostShows(array $before, array $after): bool
