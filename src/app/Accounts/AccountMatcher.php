@@ -3,7 +3,6 @@
 namespace App\Accounts;
 
 use App\Enums\AccountMatchReason;
-use App\Enums\PritomnostUserStatus;
 use App\Models\PritomnostUser;
 use App\Models\User;
 use Illuminate\Support\Str;
@@ -18,25 +17,26 @@ final class AccountMatcher
     {
         $linked = User::where('personal_id', $person->personal_id)->orderByDesc('status')->first();
         if ($linked !== null) {
-            return new AccountMatch(AccountMatchReason::LINKED, $linked);
+            return new AccountMatch(AccountMatchReason::LINKED, $person, $linked);
         }
 
         $sameEmail = User::where('email', $person->email)->first();
         if ($sameEmail !== null) {
-            return new AccountMatch($this->judge($sameEmail, $person), $sameEmail);
+            return new AccountMatch($this->judge($sameEmail, $person), $person, $sameEmail);
         }
 
         $sameUsername = User::where('username', $person->username)->first();
 
         return $sameUsername === null
-            ? new AccountMatch(AccountMatchReason::NOBODY)
-            : new AccountMatch(AccountMatchReason::USERNAME_TAKEN, $sameUsername);
+            ? new AccountMatch(AccountMatchReason::NOBODY, $person)
+            : new AccountMatch(AccountMatchReason::USERNAME_TAKEN, $person, $sameUsername);
     }
 
-    private function judge(User $account, PritomnostUser $person): AccountMatchReason
+    /** Whether the account with the e-mail of the person is surely theirs. */
+    public function judge(User $account, PritomnostUser $person): AccountMatchReason
     {
         return match (true) {
-            self::plain($account->last_name) !== self::plain($person->surname) => AccountMatchReason::OTHER_SURNAME,
+            ! self::haveSameSurname($account, $person) => AccountMatchReason::OTHER_SURNAME,
             ! $account->isActive() => AccountMatchReason::DEACTIVATED,
             $account->accessRoles()->isNotEmpty() => AccountMatchReason::HAS_ROLE,
             $this->belongsToSomebodyElse($account) => AccountMatchReason::LINKED_TO_OTHER,
@@ -44,12 +44,23 @@ final class AccountMatcher
         };
     }
 
+    /** Regardless of the case and the diacritics. */
+    public static function haveSameSurname(User $account, PritomnostUser $person): bool
+    {
+        return self::plain($account->last_name) === self::plain($person->surname);
+    }
+
+    public static function haveSameName(User $account, PritomnostUser $person): bool
+    {
+        return self::haveSameSurname($account, $person) && self::plain($account->first_name) === self::plain($person->name);
+    }
+
     /** A disabled record does not count: a doctoral student who became an employee has a new one. */
     private function belongsToSomebodyElse(User $account): bool
     {
         $linkedTo = $account->pritomnostUser;
 
-        return $linkedTo !== null && $linkedTo->status !== PritomnostUserStatus::DISABLED;
+        return $linkedTo !== null && ! $linkedTo->isDisabled();
     }
 
     private static function plain(string $name): string

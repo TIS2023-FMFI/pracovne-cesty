@@ -3,10 +3,11 @@
 namespace App\Accounts;
 
 use App\Enums\AccountMatchReason;
+use App\Models\PritomnostUser;
 use App\Models\User;
 
-/** The account found for a person from Pritomnost and why; the account is null when there is none. */
+/** A person from Pritomnost, the account found for them (null when there is none) and why. */
 final readonly class AccountMatch
 {
-    public function __construct(public AccountMatchReason $reason, public ?User $account = null) {}
+    public function __construct(public AccountMatchReason $reason, public PritomnostUser $person, public ?User $account = null) {}
 }

@@ -28,4 +28,9 @@ final class AccountLinking
             return $operation;
         });
     }
+
+    public function undo(AccountOperation $operation): void
+    {
+        $operation->account->update($operation->details['before']);
+    }
 }

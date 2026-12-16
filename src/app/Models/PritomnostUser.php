@@ -43,6 +43,11 @@ class PritomnostUser extends Model
         return $this->hasOne(User::class, 'personal_id', 'personal_id');
     }
 
+    public function isDisabled(): bool
+    {
+        return $this->status === PritomnostUserStatus::DISABLED;
+    }
+
     /** Who is asked to approve the absences of a confirmed trip: the person set in the document settings. */
     public static function absenceApprovers(): Collection
     {

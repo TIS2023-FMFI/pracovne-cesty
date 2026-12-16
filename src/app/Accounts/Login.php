@@ -4,7 +4,6 @@ namespace App\Accounts;
 
 use App\Enums\AccountMatchReason;
 use App\Enums\LoginOutcome;
-use App\Enums\PritomnostUserStatus;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
 use App\Models\PritomnostUser;
@@ -40,7 +39,7 @@ final readonly class Login
 
     private function withPritomnost(PritomnostUser $person): LoginOutcome
     {
-        if ($person->status === PritomnostUserStatus::DISABLED) {
+        if ($person->isDisabled()) {
             return LoginOutcome::REFUSED;
         }
 

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Trips;
 
-use App\Enums\PritomnostUserStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Trips\CancelTripRequest;
 use App\Http\Requests\Trips\ConfirmTripRequest;
@@ -74,7 +73,7 @@ class TripStateController extends Controller
     {
         return match (true) {
             $traveller === null => __(self::NOT_IN_PRITOMNOST),
-            $traveller->status === PritomnostUserStatus::DISABLED => __(self::DISABLED_IN_PRITOMNOST),
+            $traveller->isDisabled() => __(self::DISABLED_IN_PRITOMNOST),
             default => null,
         };
     }
