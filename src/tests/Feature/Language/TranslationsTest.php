@@ -24,13 +24,13 @@ class TranslationsTest extends DatabaseTestCase
 
     private const TEXT = "'((?:\\\\.|[^'\\\\])*)'";
 
-    /** What is Slovak in every language: the documents, Pritomnost, its mail, the invitation, the built-in printed values. */
+    /** What is Slovak in every language: the documents, Pritomnost, its mail, the built-in printed values. */
     private const ALWAYS_SLOVAK = [
         'app/Documents/', 'app/Support/AmountInWords.php', 'app/Services/PritomnostGateway.php', 'app/Listeners/AskToApproveAbsences.php',
         'resources/views/latex/', 'resources/views/vendor/', 'resources/views/welcome.blade.php',
     ];
 
-    private const SLOVAK_TEXTS = ['Slovenčina', 'Pre registráciu kliknite na tento odkaz: ', 'Pracovné cesty - registrácia',
+    private const SLOVAK_TEXTS = ['Slovenčina', 'Pracovné cesty - registrácia / Business trips - registration',
         'Univerzita Komenského v Bratislave', 'Mlynská dolina',
         // Two halves of one constant, translated as a whole
         'Platnosť prihlásenia vypršala a formulár sa neodoslal. Prihláste sa znova; ', 'rozpísané údaje Vám formulár ponúkne obnoviť, prílohu treba vybrať znova.'];

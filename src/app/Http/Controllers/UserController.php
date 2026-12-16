@@ -36,6 +36,8 @@ class UserController extends Controller
 {
     private const ADDRESS_SEPARATOR = ';';
 
+    private const INVITATION_SUBJECT = 'Pracovné cesty - registrácia / Business trips - registration';
+
     private const LOGIN_FAILED = 'Zadané meno alebo heslo nie sú správne, alebo je Váš účet deaktivovaný.';
 
     private const ACCOUNT_NEEDS_LINKING = 'Váš účet treba prepojiť s Dochádzkou, obráťte sa na sekretariát.';
@@ -213,9 +215,8 @@ class UserController extends Controller
     {
         $url = PublicAddress::of(route('user.register', ['token' => $link->token]));
 
-        // The language of somebody without an account is not known
-        $mail = Language::SLOVAK->during(static fn () => SimpleMail::inCurrentLanguage(
-            'Pre registráciu kliknite na tento odkaz: '.$url, $link->email, 'emails.registration_externist', 'Pracovné cesty - registrácia'));
+        // The template writes the invitation in every language
+        $mail = new SimpleMail($url, $link->email, 'emails.registration_externist', self::INVITATION_SUBJECT);
 
         Mail::to($link->email)->send($mail);
     }

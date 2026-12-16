@@ -10,6 +10,7 @@ use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Models\ConferenceFee;
 use App\Models\Country;
+use App\Models\InvitationLink;
 use App\Models\IssuedDocument;
 use App\Models\User;
 use App\Services\DocumentArchive;
@@ -87,6 +88,24 @@ class LanguageTest extends DatabaseTestCase
         $this->assertStringContainsString('was cancelled.', $this->mailTo($traveller));
         $this->assertStringContainsString('Hello,', $this->mailTo($traveller));
         $this->assertStringContainsString('Open the trip', $this->mailTo($traveller));
+    }
+
+    public function test_an_invitation_is_in_both_languages(): void
+    {
+        Mail::fake();
+        $secretariat = User::factory()->secretariat()->create(['language' => Language::ENGLISH]);
+
+        $this->actingAs($secretariat)->post(route('user.invite'), ['email' => 'guest@example.com']);
+
+        Mail::assertSent(SimpleMail::class, static function (SimpleMail $mail) {
+            $mail->assertHasSubject('Pracovné cesty - registrácia / Business trips - registration');
+            foreach (['Dobrý deň,', 'Pre registráciu kliknite na tento odkaz:', 'Hello,', 'To register, click this link:'] as $text) {
+                $mail->assertSeeInHtml($text);
+                $mail->assertSeeInText($text);
+            }
+
+            return substr_count($mail->render(), InvitationLink::sole()->token) >= 2;
+        });
     }
 
     public function test_a_reminder_is_in_the_language_of_the_traveller(): void
