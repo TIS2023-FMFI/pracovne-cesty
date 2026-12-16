@@ -149,7 +149,7 @@
 \end{table}
 \vspace*{-0.5em}
 
-Príjemca náhrady \textbf{je povinný do 10 dní od uskutočnenia pracovnej cesty} predložiť (zaslať) poskytovateľovi
+Príjemca náhrady \textbf{je povinný do @latex($reportDueWithin) od uskutočnenia pracovnej cesty} predložiť (zaslať) poskytovateľovi
 náhrady originály dokladov preukazujúcich výšku opodstatnených nákladov, ktoré sú predmetom cestovných náhrad
 v zmysle tejto dohody, inak nebudú náhrady preplatené. \textbf{Dohoda musí byť uzavretá pred nástupom
 na pracovnú cestu. Dohodu je potrebné priložiť pri odovzdávaní cestovného príkazu.}

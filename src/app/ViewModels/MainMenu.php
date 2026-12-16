@@ -29,6 +29,7 @@ final class MainMenu
         }
         if ($user->can(Permission::MANAGE_SETTINGS)) {
             $links['ŠPP prvky'] = route('spp.manage');
+            $links['Zoznamy a lehoty'] = route('codebooks.index');
             $links['Nastavenia dokumentov'] = route('document-settings.edit');
         }
 

@@ -6,6 +6,7 @@ use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Support\Deadlines;
 use App\Support\SlovakDate;
+use App\Support\SlovakDays;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -50,7 +51,7 @@ class TripReportDeadlineReminder extends Command
         $recipient = $trip->user->email;
         $deadline = $trip->reportDueOn();
         $daysLeft = Deadlines::reportDueDays() - Deadlines::reportDeadlineReminderAfterDays();
-        $message = 'Upozorňujeme Vás, že o '.$daysLeft.' dni, '.SlovakDate::date($deadline)
+        $message = 'Upozorňujeme Vás, že o '.SlovakDays::count($daysLeft).', '.SlovakDate::date($deadline)
             .', uplynie termín na podanie správy z pracovnej cesty ukončenej '
             .SlovakDate::dateTime($trip->datetime_end).' na mieste '.$trip->place.'.';
         $viewTemplate = 'emails.trip_report_reminder_user';

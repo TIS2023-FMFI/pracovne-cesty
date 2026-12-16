@@ -12,6 +12,7 @@ use App\Services\AbsenceSync;
 use App\Services\TripWorkflow;
 use App\Support\Deadlines;
 use App\Support\FormDraft;
+use App\Support\SlovakDays;
 use App\Support\TakenDaysWarning;
 use DateTime;
 use Illuminate\Http\RedirectResponse;
@@ -90,8 +91,8 @@ class TripController extends Controller
     private function submittedLateWarning(): string
     {
         return 'Vaša pracovná cesta bude pridaná, ale nie je to v súlade s pravidlami.
-                               Cestu vždy pridávajte minimálne '.Deadlines::noticeWorkingDays(TripType::DOMESTIC).' pracovné dni pred jej začiatkom v prípade,
-                               že ide o tuzemskú cestu, a '.Deadlines::noticeWorkingDays(TripType::FOREIGN).' pracovných dní pred začiatkom v prípade zahraničnej cesty.';
+                               Cestu vždy pridávajte minimálne '.SlovakDays::workingCount(Deadlines::noticeWorkingDays(TripType::DOMESTIC)).' pred jej začiatkom v prípade,
+                               že ide o tuzemskú cestu, a '.SlovakDays::workingCount(Deadlines::noticeWorkingDays(TripType::FOREIGN)).' pred začiatkom v prípade zahraničnej cesty.';
     }
 
     /** A trip is planned at least the configured working days ahead, at home and abroad; on the real clock, as always. */

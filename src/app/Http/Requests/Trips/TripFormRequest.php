@@ -40,8 +40,6 @@ abstract class TripFormRequest extends FormRequest
 
     private const CONTRIBUTION_PREFIX = 'contribution_';
 
-    private const HOME_COUNTRY = 'Slovensko';
-
     /** Checkbox names of the meals in the report form, per Meal case; the day index follows (b0, l0, d0, b1, ...). */
     private const MEAL_CHECKBOX_PREFIXES = ['b', 'l', 'd'];
 
@@ -161,7 +159,7 @@ abstract class TripFormRequest extends FormRequest
             'country_id' => 'required|exists:countries,id',
             'transport_id' => 'required|exists:transports,id',
             'place' => 'required|string|max:200',
-            'trip_purpose_id' => 'required|integer|min:0',
+            'trip_purpose_id' => 'required|exists:trip_purposes,id',
             'purpose_details' => 'nullable|string|max:200',
             // exclude_if above and below compares with this field; the boolean rule keeps both reading the same yes/no
             self::WITHOUT_REIMBURSEMENT => 'boolean',
@@ -290,7 +288,7 @@ abstract class TripFormRequest extends FormRequest
         }
 
         // The type of the trip follows from the country
-        $validated['type'] = (int) $validated['country_id'] === Country::getIdOf(self::HOME_COUNTRY)
+        $validated['type'] = (int) $validated['country_id'] === Country::getIdOf(Country::HOME)
             ? TripType::DOMESTIC : TripType::FOREIGN;
 
         return $validated;

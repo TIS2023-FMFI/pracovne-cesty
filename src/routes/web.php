@@ -2,6 +2,7 @@
 
 use App\Enums\Permission;
 use App\Http\Controllers\BusinessTripController;
+use App\Http\Controllers\CodebookController;
 use App\Http\Controllers\DocumentSettingsController;
 use App\Http\Controllers\ExpenseReceiptController;
 use App\Http\Controllers\PeopleController;
@@ -234,6 +235,18 @@ Route::controller(PeopleController::class)
         Route::put('/{person}/roles', 'changeRoles')
             ->middleware(Authorize::using(Permission::ASSIGN_ROLES))
             ->name('roles');
+    });
+
+// The choices of the trip form and the deadlines
+Route::controller(CodebookController::class)
+    ->prefix('codebooks')
+    ->name('codebooks.')
+    ->middleware(['auth', Authorize::using(Permission::MANAGE_SETTINGS)])
+    ->group(static function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/deadlines', 'updateDeadlines')->name('deadlines');
+        Route::post('/{codebook}', 'store')->name('store');
+        Route::put('/{codebook}/{item}', 'update')->whereNumber('item')->name('update');
     });
 
 // SPP management

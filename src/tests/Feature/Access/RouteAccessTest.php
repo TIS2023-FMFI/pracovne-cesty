@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Access;
 
+use App\Enums\Codebook;
 use App\Enums\DocumentType;
 use App\Enums\ReceiptKind;
 use App\Models\BusinessTrip;
 use App\Models\IssuedDocument;
+use App\Models\Transport;
 use App\Models\User;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
@@ -58,6 +60,10 @@ class RouteAccessTest extends DatabaseTestCase
         'user.logout' => ['post', self::EVERYBODY],
         'document-settings.edit' => ['get', self::PROCESSING_TRIPS],
         'document-settings.update' => ['put', self::PROCESSING_TRIPS],
+        'codebooks.index' => ['get', self::PROCESSING_TRIPS],
+        'codebooks.deadlines' => ['put', self::PROCESSING_TRIPS],
+        'codebooks.store' => ['post', self::PROCESSING_TRIPS],
+        'codebooks.update' => ['put', self::PROCESSING_TRIPS],
         'spp.manage' => ['get', self::PROCESSING_TRIPS],
         'spp.store' => ['post', self::PROCESSING_TRIPS],
         'spp.activate' => ['put', self::PROCESSING_TRIPS],
@@ -125,7 +131,7 @@ class RouteAccessTest extends DatabaseTestCase
             'password.email', 'password.reset', 'password.update'];
 
         $ours = collect(app('router')->getRoutes())->map->getName()->filter()
-            ->filter(static fn (string $name) => preg_match('/^(homepage|instructions|trip|user|people|profile|password|spp|document-settings)(\.|$)/', $name));
+            ->filter(static fn (string $name) => preg_match('/^(homepage|instructions|trip|user|people|profile|password|codebooks|spp|document-settings)(\.|$)/', $name));
 
         $this->assertEqualsCanonicalizing([...$public, ...array_keys(self::ALLOWED)], $ours->values()->all());
     }
@@ -159,6 +165,8 @@ class RouteAccessTest extends DatabaseTestCase
             in_array($route, ['trip.index', 'trip.create', 'trip.store'], true) => [],
             str_starts_with($route, 'trip.') => [$trip, 'fileType' => self::UNKNOWN_DOCUMENT],
             str_starts_with($route, 'people.') && $route !== 'people.index' => [$trip->user],
+            $route === 'codebooks.store' => [Codebook::TRANSPORTS],
+            $route === 'codebooks.update' => [Codebook::TRANSPORTS, Transport::value('id')],
             in_array($route, ['spp.edit', 'spp.update'], true) => ['id' => 1],
             default => [],
         };

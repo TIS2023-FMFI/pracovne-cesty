@@ -23,7 +23,7 @@ class MenuAndWorkSummaryTest extends DatabaseTestCase
             array_keys(MainMenu::for($factory->management()->create()))
         );
         $this->assertSame(
-            ['Všetky cesty', 'Moje cesty', 'Nová cesta', 'Nepotvrdené', 'Nevyúčtované', 'Ľudia', 'ŠPP prvky', 'Nastavenia dokumentov', 'Návod'],
+            ['Všetky cesty', 'Moje cesty', 'Nová cesta', 'Nepotvrdené', 'Nevyúčtované', 'Ľudia', 'ŠPP prvky', 'Zoznamy a lehoty', 'Nastavenia dokumentov', 'Návod'],
             array_keys(MainMenu::for($factory->secretariat()->create()))
         );
     }

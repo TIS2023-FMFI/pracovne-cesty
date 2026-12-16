@@ -15,8 +15,8 @@ use Illuminate\Support\Facades\Auth;
  */
 trait RecordsChanges
 {
-    /** Times the record keeps itself, and secrets: the history must not become a second place to steal them from. */
-    private static array $neverRecorded = ['id', 'created_at', 'updated_at', 'last_login', 'password', 'remember_token'];
+    /** Times and counts the record keeps itself, and secrets: the history must not become a second place to steal them from. */
+    private static array $neverRecorded = ['id', 'created_at', 'updated_at', 'last_login', 'password', 'remember_token', 'trips_count'];
 
     public static function bootRecordsChanges(): void
     {
