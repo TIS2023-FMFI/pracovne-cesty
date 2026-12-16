@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Trips;
 
 use App\Enums\DocumentType;
+use App\Enums\Language;
 use App\Http\Controllers\Controller;
 use App\Models\BusinessTrip;
 use App\Models\IssuedDocument;
@@ -61,7 +62,7 @@ class TripDocumentController extends Controller
     public function tripForm(BusinessTrip $trip): BinaryFileResponse|RedirectResponse
     {
         try {
-            $file = DocumentType::TRIP_FORM->documentFor($trip, DocumentSettings::current())->produce();
+            $file = Language::SLOVAK->during(DocumentType::TRIP_FORM->documentFor($trip, DocumentSettings::current())->produce(...));
         } catch (Throwable $e) {
             return $this->reportFailure($trip, $e);
         }
@@ -86,7 +87,7 @@ class TripDocumentController extends Controller
     {
         Log::error('Printing a document failed', ['exception' => $e, 'trip_id' => $trip->id]);
 
-        return $this->backToDocuments($trip)->with('warning', self::PRINTING_FAILED_MESSAGE);
+        return $this->backToDocuments($trip)->with('warning', __(self::PRINTING_FAILED_MESSAGE));
     }
 
     private function backToDocuments(BusinessTrip $trip): RedirectResponse

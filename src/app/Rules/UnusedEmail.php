@@ -24,7 +24,7 @@ final class UnusedEmail implements ValidationRule
         }
 
         if (User::where('email', $value)->whereKeyNot($this->person->id)->exists() || $this->belongsToSomebodyInPritomnost($value)) {
-            $fail(self::MESSAGE);
+            $fail(__(self::MESSAGE));
         }
     }
 

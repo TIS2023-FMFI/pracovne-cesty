@@ -37,9 +37,9 @@ class UpdatePersonRequest extends PersonalDataRequest
     public function messages(): array
     {
         return [
-            self::ATTENDANCE_NUMBER.'.exists' => 'Osobné číslo :input v Dochádzke neexistuje. Ak človek v Dochádzke nie je, nechajte pole prázdne.',
-            self::ATTENDANCE_NUMBER.'.required' => 'Vyplňte osobné číslo v Dochádzke, inak by sa neprítomnosti tohto človeka prestali zapisovať.',
-            'user_type.not_in' => 'Tento účet má len pridelené číslo, nie osobné číslo zamestnanca. Zamestnanec sa do Pracovných ciest prihlási účtom z Prítomnosti.',
+            self::ATTENDANCE_NUMBER.'.exists' => __('Osobné číslo :input v Dochádzke neexistuje. Ak človek v Dochádzke nie je, nechajte pole prázdne.'),
+            self::ATTENDANCE_NUMBER.'.required' => __('Vyplňte osobné číslo v Dochádzke, inak by sa neprítomnosti tohto človeka prestali zapisovať.'),
+            'user_type.not_in' => __('Tento účet má len pridelené číslo, nie osobné číslo zamestnanca. Zamestnanec sa do Pracovných ciest prihlási účtom z Prítomnosti.'),
         ];
     }
 

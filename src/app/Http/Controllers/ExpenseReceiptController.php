@@ -69,7 +69,7 @@ class ExpenseReceiptController extends Controller
             return response()->noContent();
         }
 
-        return redirect()->route('trip.edit', $trip)->with('message', 'Doklad „'.$receipt->original_name.'“ bol odstránený.');
+        return redirect()->route('trip.edit', $trip)->with('message', __('Doklad „:name“ bol odstránený.', ['name' => $receipt->original_name]));
     }
 
     private static function archiveName(BusinessTrip $trip): string

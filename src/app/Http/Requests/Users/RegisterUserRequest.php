@@ -40,7 +40,7 @@ class RegisterUserRequest extends FormRequest
     protected function getValidatorInstance(): Validator
     {
         if (User::where('email', $this->invitation()->email)->exists()) {
-            throw ValidationException::withMessages(['email' => 'Pole e-mail už bolo zaregistrované.']);
+            throw ValidationException::withMessages(['email' => __('Pole e-mail už bolo zaregistrované.')]);
         }
 
         return parent::getValidatorInstance();
@@ -62,13 +62,13 @@ class RegisterUserRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'required' => 'Pole :attribute je povinné.',
-            'string' => 'Pole :attribute musí byť reťazec.',
-            'max' => 'Pole :attribute môže mať maximálne :max znakov.',
-            'email' => 'Pole :attribute musí byť platná e-mailová adresa.',
-            'unique' => 'Pole :attribute už bolo zaregistrované.',
+            'required' => __('Pole :attribute je povinné.'),
+            'string' => __('Pole :attribute musí byť reťazec.'),
+            'max' => __('Pole :attribute môže mať maximálne :max znakov.'),
+            'email' => __('Pole :attribute musí byť platná e-mailová adresa.'),
+            'unique' => __('Pole :attribute už bolo zaregistrované.'),
             'confirmed' => 'Potvrdenie :attribute sa nezhoduje.',
-            'min' => 'Pole :attribute musí obsahovať aspoň :min znakov.',
+            'min' => __('Pole :attribute musí obsahovať aspoň :min znakov.'),
         ];
     }
 
@@ -77,7 +77,7 @@ class RegisterUserRequest extends FormRequest
         return [
             'first_name' => 'meno',
             'last_name' => 'priezvisko',
-            'email' => 'e-mail',
+            'email' => __('e-mail'),
             'password' => 'heslo',
             'username' => 'prihlasovacie meno',
         ];

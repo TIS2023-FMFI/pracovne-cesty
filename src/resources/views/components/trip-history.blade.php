@@ -1,21 +1,21 @@
 @props(['changes'])
 
 {{-- Every change of the trip since the history is kept, newest first (2B.7) --}}
-<x-content-box title="História zmien">
+<x-content-box :title="__('História zmien')">
     @if($changes === [])
-        <p class="mb-0">Odkedy sa zmeny zaznamenávajú, táto cesta sa nezmenila.</p>
+        <p class="mb-0">{{ __('Odkedy sa zmeny zaznamenávajú, táto cesta sa nezmenila.') }}</p>
     @else
     <details>
-        <summary>Zobraziť zmeny ({{ count($changes) }})</summary>
+        <summary>{{ __('Zobraziť zmeny') }} ({{ count($changes) }})</summary>
         <div class="table-responsive mt-3">
             <table class="table table-sm">
                 <thead>
                 <tr>
-                    <th>Kedy</th>
-                    <th>Kto</th>
-                    <th>Čo</th>
-                    <th>Predtým</th>
-                    <th>Potom</th>
+                    <th>{{ __('Kedy') }}</th>
+                    <th>{{ __('Kto') }}</th>
+                    <th>{{ __('Čo') }}</th>
+                    <th>{{ __('Predtým') }}</th>
+                    <th>{{ __('Potom') }}</th>
                 </tr>
                 </thead>
                 <tbody>

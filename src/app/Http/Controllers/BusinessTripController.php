@@ -135,7 +135,7 @@ class BusinessTripController extends Controller
             'work' => WorkSummary::for($user),
             'selectedUserId' => $selectedUserId,
             'selectedUser' => $selectedUserId ? User::find($selectedUserId) : null,
-            'filters' => self::FILTERS,
+            'filters' => array_map(__(...), self::FILTERS),
         ]);
     }
 
@@ -161,7 +161,7 @@ class BusinessTripController extends Controller
         if ($request->has('user') && $plansForOthers) {
             $selectedUser = User::find($this->personIn($request));
             if (! $selectedUser) {
-                return redirect()->route('homepage')->withErrors('Účet sa nenašiel.');
+                return redirect()->route('homepage')->withErrors(__('Účet sa nenašiel.'));
             }
         }
 

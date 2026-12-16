@@ -17,27 +17,27 @@ final class MainMenu
     public static function for(User $user): array
     {
         $links = $user->can(Permission::VIEW_ALL_TRIPS)
-            ? ['Všetky cesty' => route('homepage'), 'Moje cesty' => self::tripsFilteredBy(BusinessTripController::OWN_TRIPS)]
-            : ['Moje cesty' => route('homepage')];
+            ? [__('Všetky cesty') => route('homepage'), __('Moje cesty') => self::tripsFilteredBy(BusinessTripController::OWN_TRIPS)]
+            : [__('Moje cesty') => route('homepage')];
 
-        $links['Nová cesta'] = route('trip.create');
+        $links[__('Nová cesta')] = route('trip.create');
 
         $settings = self::settingsFor($user);
         if ($settings !== []) {
-            $links[self::SETTINGS] = $settings;
+            $links[__(self::SETTINGS)] = $settings;
         }
 
-        return $links + ['Návod' => route('instructions')];
+        return $links + [__('Návod') => route('instructions')];
     }
 
     /** @return array<string, string> label => address */
     private static function settingsFor(User $user): array
     {
-        $links = $user->can(Permission::MANAGE_PEOPLE) ? ['Ľudia' => route('people.index')] : [];
+        $links = $user->can(Permission::MANAGE_PEOPLE) ? [__('Ľudia') => route('people.index')] : [];
         if ($user->can(Permission::MANAGE_SETTINGS)) {
-            $links['ŠPP prvky'] = route('spp.manage');
-            $links['Zoznamy a lehoty'] = route('codebooks.index');
-            $links['Nastavenia dokumentov'] = route('document-settings.edit');
+            $links[__('ŠPP prvky')] = route('spp.manage');
+            $links[__('Zoznamy a lehoty')] = route('codebooks.index');
+            $links[__('Nastavenia dokumentov')] = route('document-settings.edit');
         }
 
         return $links;

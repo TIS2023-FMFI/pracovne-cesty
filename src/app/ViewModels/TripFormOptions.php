@@ -44,9 +44,9 @@ final class TripFormOptions
     {
         return new self(
             self::countries(Country::offered()),
-            Transport::offered()->orderBy('id')->pluck('name', 'id'),
-            TripPurpose::offered()->orderBy('id')->pluck('name', 'id'),
-            Contribution::all()->pluck('name', 'id'),
+            self::named(Transport::offered()->orderBy('id')->get()),
+            self::named(TripPurpose::offered()->orderBy('id')->get()),
+            Contribution::all()->pluck('name', 'id')->map(static fn (string $name) => __($name)),
             self::sppSymbolLabels(self::activeSppSymbols()),
             self::colleaguesOf($traveller),
         );
@@ -69,9 +69,9 @@ final class TripFormOptions
 
         return new self(
             self::countries($choices(Country::class, $trip->country_id)),
-            $choices(Transport::class, $trip->transport_id)->orderBy('id')->pluck('name', 'id'),
-            $choices(TripPurpose::class, $trip->trip_purpose_id)->orderBy('id')->pluck('name', 'id'),
-            Contribution::all()->pluck('name', 'id'),
+            self::named($choices(Transport::class, $trip->transport_id)->orderBy('id')->get()),
+            self::named($choices(TripPurpose::class, $trip->trip_purpose_id)->orderBy('id')->get()),
+            Contribution::all()->pluck('name', 'id')->map(static fn (string $name) => __($name)),
             self::sppSymbolLabels($sppSymbols),
             self::colleaguesOf($trip->user),
         );
@@ -95,7 +95,16 @@ final class TripFormOptions
      */
     private static function countries(Builder $countries): Collection
     {
-        return Country::makeSlovakiaFirst(Country::sortedByTripsCount($countries))->pluck('name', 'id');
+        return self::named(Country::makeSlovakiaFirst(Country::sortedByTripsCount($countries)));
+    }
+
+    /**
+     * @param  Collection<int, Country|Transport|TripPurpose>  $items
+     * @return Collection<int, string> id => name in the language of the screen
+     */
+    private static function named(Collection $items): Collection
+    {
+        return collect($items->pluck('local_name', 'id'));
     }
 
     /** @return Builder<SppSymbol> */
@@ -117,7 +126,7 @@ final class TripFormOptions
 
             $grantee = $spp->granteeUser
                 ? $spp->granteeUser->first_name.' '.$spp->granteeUser->last_name
-                : 'Unknown';
+                : __('neznámy');
             if ($spp->granteeUser?->academic_degrees) {
                 $grantee .= ' ('.$spp->granteeUser->academic_degrees.')';
             }

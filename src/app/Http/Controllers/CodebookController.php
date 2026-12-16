@@ -24,21 +24,21 @@ class CodebookController extends Controller
     {
         $request->filledItem()->save();
 
-        return $this->backTo($codebook->value)->with('message', 'Položka bola pridaná.');
+        return $this->backTo($codebook->value)->with('message', __('Položka bola pridaná.'));
     }
 
     public function update(SaveCodebookItemRequest $request, Codebook $codebook): RedirectResponse
     {
         $request->filledItem()->save();
 
-        return $this->backTo($codebook->value)->with('message', 'Položka bola uložená.');
+        return $this->backTo($codebook->value)->with('message', __('Položka bola uložená.'));
     }
 
     public function updateDeadlines(UpdateDeadlinesRequest $request): RedirectResponse
     {
         Deadlines::store($request->validated());
 
-        return $this->backTo('lehoty')->with('message', 'Lehoty boli uložené.');
+        return $this->backTo('lehoty')->with('message', __('Lehoty boli uložené.'));
     }
 
     private function backTo(string $section): RedirectResponse

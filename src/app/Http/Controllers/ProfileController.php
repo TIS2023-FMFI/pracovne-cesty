@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Language;
 use App\Http\Requests\Users\ChangeLoginRequest;
 use App\Http\Requests\Users\UpdateProfileRequest;
 use App\Models\TripPreferences;
@@ -9,6 +10,7 @@ use App\Services\PritomnostGateway;
 use App\ViewModels\TripFormOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -32,11 +34,14 @@ class ProfileController extends Controller
     public function update(UpdateProfileRequest $request): RedirectResponse
     {
         DB::transaction(static function () use ($request) {
-            $request->user()->update($request->personalData());
+            $request->user()->update($request->personalData() + ['language' => $request->language()]);
             $request->user()->tripPreferences()->updateOrCreate([], $request->tripPreferences());
         });
 
-        return redirect()->route('profile.edit')->with('message', 'Profil bol uložený.');
+        App::setLocale(($request->language() ?? Language::of($request))->value);
+
+        // The choice in the account replaces the one made by the switch
+        return redirect()->route('profile.edit')->with('message', __('Profil bol uložený.'))->withoutCookie(Language::COOKIE);
     }
 
     public function changeLogin(ChangeLoginRequest $request): RedirectResponse
@@ -48,6 +53,6 @@ class ProfileController extends Controller
         }
         $person->save();
 
-        return redirect()->route('profile.edit')->with('message', 'Prihlasovacie údaje boli zmenené.');
+        return redirect()->route('profile.edit')->with('message', __('Prihlasovacie údaje boli zmenené.'));
     }
 }

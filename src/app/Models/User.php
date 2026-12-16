@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Casts\NormalizedIban;
 use App\Enums\AuditAction;
+use App\Enums\Language;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
 use Illuminate\Auth\Passwords\CanResetPassword;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -18,7 +20,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
     use CanResetPassword, HasFactory, HasRoles, Notifiable, RecordsChanges;
 
@@ -34,6 +36,7 @@ class User extends Authenticatable
         'user_type' => UserType::class,
         'status' => UserStatus::class,
         'last_login' => 'datetime',
+        'language' => Language::class,
         'iban' => NormalizedIban::class,
     ];
 
@@ -42,7 +45,7 @@ class User extends Authenticatable
         'first_name', 'last_name', 'academic_degrees', 'academic_degrees_after',
         'personal_id', 'department', 'address',
         'email', 'username', 'password', 'status', 'user_type',
-        'iban', 'spp_user_type', 'personal_id_dochadzka',
+        'language', 'iban', 'spp_user_type', 'personal_id_dochadzka',
     ];
 
     /**
@@ -158,5 +161,16 @@ class User extends Authenticatable
         }
 
         return $user->nameWithDegrees();
+    }
+
+    /** The language of the mails: Slovak for who has never chosen, because the browser of a recipient is not known. */
+    public function mailLanguage(): Language
+    {
+        return $this->language ?? Language::SLOVAK;
+    }
+
+    public function preferredLocale(): string
+    {
+        return $this->mailLanguage()->value;
     }
 }

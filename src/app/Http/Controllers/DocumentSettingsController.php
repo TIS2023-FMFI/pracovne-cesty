@@ -34,6 +34,6 @@ class DocumentSettingsController extends Controller
             DocumentSettings::store($validated['settings']);
         });
 
-        return redirect()->route('document-settings.edit')->with('message', 'Nastavenia dokumentov boli uložené.');
+        return redirect()->route('document-settings.edit')->with('message', __('Nastavenia dokumentov boli uložené.'));
     }
 }

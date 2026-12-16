@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Reference data the application cannot work without: codebooks, signatories and access roles.
@@ -23,5 +24,15 @@ class CodebookSeeder extends Seeder
             StaffSeeder::class,
             RoleAndPermissionSeeder::class,
         ]);
+        $this->addEnglishNames();
+    }
+
+    private function addEnglishNames(): void
+    {
+        foreach (require database_path('data/english_codebook_names.php') as $codebook => $names) {
+            foreach ($names as $name => $nameEn) {
+                DB::table($codebook)->where('name', $name)->update(['name_en' => $nameEn]);
+            }
+        }
     }
 }

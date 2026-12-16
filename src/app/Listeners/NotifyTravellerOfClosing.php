@@ -14,8 +14,8 @@ class NotifyTravellerOfClosing
     public function handle(TripClosed $event): void
     {
         $this->mailTraveller($event->trip,
-            ' bola vyúčtovaná.'.PHP_EOL
-            .'Prosíme Vás, aby ste sa so všetkými potrebnými dokladmi dostavili na podpísanie vyúčtovania pracovnej cesty.',
+            ['bola vyúčtovaná.',
+                'Prosíme Vás, aby ste sa so všetkými potrebnými dokladmi dostavili na podpísanie vyúčtovania pracovnej cesty.'],
             'emails.accounting_sign_request_user', 'Pracovné cesty - vyúčtovanie cesty');
     }
 }

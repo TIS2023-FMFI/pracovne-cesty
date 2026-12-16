@@ -12,12 +12,12 @@ enum Role: string
     case MANAGEMENT = 'management';
     case ADMIN = 'admin';
 
-    public function inSlovak(): string
+    public function label(): string
     {
         return match ($this) {
-            self::SECRETARIAT => 'Sekretariát',
-            self::MANAGEMENT => 'Vedenie',
-            self::ADMIN => 'Admin',
+            self::SECRETARIAT => __('Sekretariát'),
+            self::MANAGEMENT => __('Vedenie'),
+            self::ADMIN => __('Admin'),
         };
     }
 

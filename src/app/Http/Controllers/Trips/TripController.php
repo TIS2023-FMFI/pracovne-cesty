@@ -10,9 +10,9 @@ use App\Http\Requests\Trips\UpdateTripRequest;
 use App\Models\BusinessTrip;
 use App\Services\AbsenceSync;
 use App\Services\TripWorkflow;
+use App\Support\DayCount;
 use App\Support\Deadlines;
 use App\Support\FormDraft;
-use App\Support\SlovakDays;
 use App\Support\TakenDaysWarning;
 use DateTime;
 use Illuminate\Http\RedirectResponse;
@@ -41,20 +41,20 @@ class TripController extends Controller
         if (! $traveller) {
             Log::error('User not found for ID: '.$request->input('target_user'));
 
-            return redirect()->back()->withErrors('Účet sa nenašiel.');
+            return redirect()->back()->withErrors(__('Účet sa nenašiel.'));
         }
 
         try {
             $trip = $this->workflow->create($traveller, $request->submission(), $request->user());
         } catch (TripNotSaved) {
-            return redirect()->route('homepage')->with('message', self::NOT_CREATED);
+            return redirect()->route('homepage')->with('message', __(self::NOT_CREATED));
         }
 
         $lateWarning = $this->isSubmittedLate($trip) ? $this->submittedLateWarning() : null;
 
         return redirect()->route('homepage')
             ->with('warning', $lateWarning)
-            ->with('message', $lateWarning === null ? self::CREATED : null)
+            ->with('message', $lateWarning === null ? __(self::CREATED) : null)
             ->with(FormDraft::SAVED_FLASH, true);
     }
 
@@ -63,13 +63,13 @@ class TripController extends Controller
         try {
             $absences = $this->saveChanges($request, $trip);
         } catch (TripNotSaved) {
-            return redirect()->route('trip.edit', ['trip' => $trip])->with('message', self::NOT_UPDATED);
+            return redirect()->route('trip.edit', ['trip' => $trip])->with('message', __(self::NOT_UPDATED));
         }
 
         // The trip itself is saved even when only the attendance record is behind
         return redirect()
             ->route('trip.edit', ['trip' => $trip])
-            ->with('message', $absences->failed() ? self::ABSENCES_NOT_MOVED : self::UPDATED)
+            ->with('message', $absences->failed() ? __(self::ABSENCES_NOT_MOVED) : __(self::UPDATED))
             ->with(array_filter(['warning' => TakenDaysWarning::for($absences)]))
             ->with(FormDraft::SAVED_FLASH, true);
     }
@@ -90,9 +90,10 @@ class TripController extends Controller
 
     private function submittedLateWarning(): string
     {
-        return 'Vaša pracovná cesta bude pridaná, ale nie je to v súlade s pravidlami.
-                               Cestu vždy pridávajte minimálne '.SlovakDays::workingCount(Deadlines::noticeWorkingDays(TripType::DOMESTIC)).' pred jej začiatkom v prípade,
-                               že ide o tuzemskú cestu, a '.SlovakDays::workingCount(Deadlines::noticeWorkingDays(TripType::FOREIGN)).' pred začiatkom v prípade zahraničnej cesty.';
+        return __('Vaša pracovná cesta bude pridaná, ale nie je to v súlade s pravidlami. Cestu vždy pridávajte minimálne :domestic pred jej začiatkom v prípade, že ide o tuzemskú cestu, a :foreign pred začiatkom v prípade zahraničnej cesty.', [
+            'domestic' => DayCount::working(Deadlines::noticeWorkingDays(TripType::DOMESTIC)),
+            'foreign' => DayCount::working(Deadlines::noticeWorkingDays(TripType::FOREIGN)),
+        ]);
     }
 
     /** A trip is planned at least the configured working days ahead, at home and abroad; on the real clock, as always. */

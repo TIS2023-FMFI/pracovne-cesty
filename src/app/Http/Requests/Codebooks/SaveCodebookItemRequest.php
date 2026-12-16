@@ -33,18 +33,19 @@ class SaveCodebookItemRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:'.$this->codebook()->nameMaxLength(),
                 Rule::unique($this->codebook()->model(), 'name')->ignore($this->route('item'))],
+            'name_en' => 'nullable|string|max:100',
             'user_visible' => 'boolean',
         ];
     }
 
     public function messages(): array
     {
-        return ['name.required' => 'Vyplňte názov.', 'name.unique' => 'Taká položka v zozname už je.'];
+        return ['name.required' => __('Vyplňte názov.'), 'name.unique' => __('Taká položka v zozname už je.')];
     }
 
     public function attributes(): array
     {
-        return ['name' => 'názov'];
+        return ['name' => __('názov')];
     }
 
     /** The item to save: the changed one, or a new one. */
@@ -52,7 +53,7 @@ class SaveCodebookItemRequest extends FormRequest
     {
         $item = $this->item() ?? new ($this->codebook()->model());
 
-        return $item->fill(['name' => $this->validated('name'), 'user_visible' => $this->boolean('user_visible')]);
+        return $item->fill([...$this->safe()->only(['name', 'name_en']), 'user_visible' => $this->boolean('user_visible')]);
     }
 
     public function codebook(): Codebook

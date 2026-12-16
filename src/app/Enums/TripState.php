@@ -45,39 +45,32 @@ enum TripState: int
         self::CANCELLATION_REQUEST->value => [self::CANCELLED],
     ];
 
-    public function inSlovak(): string
+    public function label(): string
     {
         return match ($this) {
-            self::NEW => 'Nová',
-            self::CONFIRMED => 'Potvrdená',
-            self::COMPLETED => 'Ukončená',
-            self::CLOSED => 'Spracovaná',
-            self::CANCELLATION_REQUEST => 'Žiadosť o stornovanie',
-            self::CANCELLED => 'Stornovaná',
+            self::NEW => __('Nová'),
+            self::CONFIRMED => __('Potvrdená'),
+            self::COMPLETED => __('Ukončená'),
+            self::CLOSED => __('Spracovaná'),
+            self::CANCELLATION_REQUEST => __('Žiadosť o stornovanie'),
+            self::CANCELLED => __('Stornovaná'),
         };
     }
 
     public function description(): string
     {
         return match ($this) {
-            self::NEW => 'Cesta je v stave Nová. To znamená, že sekretariát ju ešte nepotvrdil.',
+            self::NEW => __('Cesta je v stave Nová. To znamená, že sekretariát ju ešte nepotvrdil.'),
 
-            self::CONFIRMED => 'Cesta je v stave Potvrdená.
-                                Sekretariát ju potvrdil a zaevidoval, ceste pridelil číselný identifikátor.
-                                Teraz je možné aktualizovať niektoré z dávnejšie uvedených údajov. Ak nechcete vykonať žiadne zmeny, údaje iba potvrďte.
-                                Vykonajte tak až po absolvovaní cesty, keď si budete istý presnosťou týchto údajov. Zároveň doplňte údaje o výdavkoch a výsledkoch cesty.',
+            self::CONFIRMED => __('Cesta je v stave Potvrdená. Sekretariát ju potvrdil a zaevidoval, ceste pridelil číselný identifikátor. Teraz je možné aktualizovať niektoré z dávnejšie uvedených údajov. Ak nechcete vykonať žiadne zmeny, údaje iba potvrďte. Vykonajte tak až po absolvovaní cesty, keď si budete istý presnosťou týchto údajov. Zároveň doplňte údaje o výdavkoch a výsledkoch cesty.'),
 
-            self::COMPLETED => 'Cesta je v stave Ukončená.
-                                Sú pri nej zaevidované všetky potrebné údaje.
-                                Čaká sa na kontrolu sekretariátom.',
+            self::COMPLETED => __('Cesta je v stave Ukončená. Sú pri nej zaevidované všetky potrebné údaje. Čaká sa na kontrolu sekretariátom.'),
 
-            self::CLOSED => 'Cesta je v stave Spracovaná.
-                             Sekretariát skontroloval a zaevidoval všetky údaje.',
+            self::CLOSED => __('Cesta je v stave Spracovaná. Sekretariát skontroloval a zaevidoval všetky údaje.'),
 
-            self::CANCELLATION_REQUEST => 'Pre cestu bola odoslaná žiadosť o stornovanie.
-                                           Čaká sa na jej potvrdenie sekretariátom.',
+            self::CANCELLATION_REQUEST => __('Pre cestu bola odoslaná žiadosť o stornovanie. Čaká sa na jej potvrdenie sekretariátom.'),
 
-            self::CANCELLED => 'Cesta je v stave Stornovaná. Nedajú sa v nej vykonávať žiadne ďalšie zmeny.',
+            self::CANCELLED => __('Cesta je v stave Stornovaná. Nedajú sa v nej vykonávať žiadne ďalšie zmeny.'),
         };
     }
 

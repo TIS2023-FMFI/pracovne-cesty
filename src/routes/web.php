@@ -5,6 +5,7 @@ use App\Http\Controllers\BusinessTripController;
 use App\Http\Controllers\CodebookController;
 use App\Http\Controllers\DocumentSettingsController;
 use App\Http\Controllers\ExpenseReceiptController;
+use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\PeopleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SPPController;
@@ -236,6 +237,9 @@ Route::controller(PeopleController::class)
             ->middleware(Authorize::using(Permission::ASSIGN_ROLES))
             ->name('roles');
     });
+
+// The language switch, for guests too
+Route::post('/language/{language}', LanguageController::class)->name('language');
 
 // The choices of the trip form and the deadlines
 Route::controller(CodebookController::class)

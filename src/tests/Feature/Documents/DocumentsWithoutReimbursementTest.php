@@ -73,7 +73,7 @@ class DocumentsWithoutReimbursementTest extends DatabaseTestCase
 
         $this->actingAs($trip->user)->get(route('trip.edit', $trip))
             ->assertOk()
-            ->assertDontSee('Vytvoriť: '.$document->inSlovak());
+            ->assertDontSee('Vytvoriť: '.$document->label());
     }
 
     #[DataProvider('documentsOfAPaidTripOnly')]
@@ -82,7 +82,7 @@ class DocumentsWithoutReimbursementTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->confirmed()->create(['conference_fee_id' => ConferenceFee::factory()->create()->id]);
 
         $this->actingAs($trip->user)->get(route('trip.edit', $trip))
-            ->assertSee('Vytvoriť: '.$document->inSlovak());
+            ->assertSee('Vytvoriť: '.$document->label());
     }
 
     #[DataProvider('reports')]

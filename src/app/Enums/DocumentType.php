@@ -88,16 +88,16 @@ enum DocumentType: int
         };
     }
 
-    public function inSlovak(): string
+    public function label(): string
     {
         return match ($this) {
-            self::FOREIGN_TRIP_AFFIDAVIT => 'Čestné vyhlásenie k zahraničnej pracovnej ceste',
-            self::COMPENSATION_AGREEMENT => 'Dohoda o poskytnutí cestovných náhrad',
-            self::CONTROL_SHEET => 'Kontrolný list',
-            self::PAYMENT_ORDER => 'Platobný príkaz',
-            self::DOMESTIC_REPORT => 'Správa z tuzemskej pracovnej cesty',
-            self::FOREIGN_REPORT => 'Správa zo zahraničnej pracovnej cesty',
-            self::TRIP_FORM => 'Formulár cesty',
+            self::FOREIGN_TRIP_AFFIDAVIT => __('Čestné vyhlásenie k zahraničnej pracovnej ceste'),
+            self::COMPENSATION_AGREEMENT => __('Dohoda o poskytnutí cestovných náhrad'),
+            self::CONTROL_SHEET => __('Kontrolný list'),
+            self::PAYMENT_ORDER => __('Platobný príkaz'),
+            self::DOMESTIC_REPORT => __('Správa z tuzemskej pracovnej cesty'),
+            self::FOREIGN_REPORT => __('Správa zo zahraničnej pracovnej cesty'),
+            self::TRIP_FORM => __('Formulár cesty'),
         };
     }
 }

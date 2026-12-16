@@ -87,10 +87,10 @@ class StoreTripRequest extends TripFormRequest
     public function messages(): array
     {
         return [
-            'datetime_start.after_or_equal' => self::MISTYPED_START_YEAR,
-            'datetime_start.before_or_equal' => self::MISTYPED_START_YEAR,
-            'event_url.required_without' => self::LINK_OR_DOCUMENT_MESSAGE,
-            'fee_invoices.max' => 'Faktúr k vložnému môže byť najviac '.ExpenseReceipt::MAX_PER_KIND.'.',
+            'datetime_start.after_or_equal' => __(self::MISTYPED_START_YEAR),
+            'datetime_start.before_or_equal' => __(self::MISTYPED_START_YEAR),
+            'event_url.required_without' => __(self::LINK_OR_DOCUMENT_MESSAGE),
+            'fee_invoices.max' => __('Faktúr k vložnému môže byť najviac :max.', ['max' => ExpenseReceipt::MAX_PER_KIND]),
         ];
     }
 
@@ -105,7 +105,7 @@ class StoreTripRequest extends TripFormRequest
             $dateStart = date('Y-m-d', strtotime($this->input('datetime_start')));
             $dateEnd = date('Y-m-d', strtotime($this->input('datetime_end')));
             if (BusinessTrip::isDuplicate($this->traveller()->id, $this->input('place'), $dateStart, $dateEnd)) {
-                $validator->errors()->add(self::DUPLICATE, self::DUPLICATE_MESSAGE);
+                $validator->errors()->add(self::DUPLICATE, __(self::DUPLICATE_MESSAGE));
             }
         }];
     }

@@ -7,8 +7,8 @@ use App\Enums\PositionTitle;
 use App\Enums\TripType;
 use App\Models\Staff;
 use App\Models\User;
+use App\Support\DayCount;
 use App\Support\Deadlines;
-use App\Support\SlovakDays;
 
 /** The agreement on travel compensation, for travellers outside the faculty's staff. */
 final class CompensationAgreement extends LatexDocument
@@ -53,7 +53,7 @@ final class CompensationAgreement extends LatexDocument
             'account' => $this->settings->value($trip->type === TripType::DOMESTIC ? 'account_domestic' : 'account_foreign'),
             'grantee' => $this->granteeName(),
             'iban' => $trip->iban,
-            'reportDueWithin' => SlovakDays::within(Deadlines::reportDueDays()),
+            'reportDueWithin' => DayCount::within(Deadlines::reportDueDays()),
             'incumbentNameA' => $dean->incumbent_name ?? '',
             'incumbentNameB' => $secretary->incumbent_name ?? '',
             'positionNameA' => $dean->position_name ?? '',

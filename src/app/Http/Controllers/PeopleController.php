@@ -44,31 +44,31 @@ class PeopleController extends Controller
     {
         $person->update($request->card());
 
-        return redirect()->route('people.edit', $person)->with('message', 'Údaje boli uložené.');
+        return redirect()->route('people.edit', $person)->with('message', __('Údaje boli uložené.'));
     }
 
     public function activate(User $person): RedirectResponse
     {
         $person->activate();
 
-        return redirect()->route('people.edit', $person)->with('message', 'Účet bol aktivovaný.');
+        return redirect()->route('people.edit', $person)->with('message', __('Účet bol aktivovaný.'));
     }
 
     public function deactivate(Request $request, User $person): RedirectResponse
     {
         if ($person->is($request->user())) {
-            return redirect()->route('people.edit', $person)->with('message', 'Nemôžete deaktivovať svoj vlastný účet.');
+            return redirect()->route('people.edit', $person)->with('message', __('Nemôžete deaktivovať svoj vlastný účet.'));
         }
         $person->deactivate();
 
-        return redirect()->route('people.edit', $person)->with('message', 'Účet bol deaktivovaný.');
+        return redirect()->route('people.edit', $person)->with('message', __('Účet bol deaktivovaný.'));
     }
 
     public function changeRoles(ChangeRolesRequest $request, User $person): RedirectResponse
     {
         $person->changeRoles($request->roles());
 
-        return redirect()->route('people.edit', $person)->with('message', 'Roly boli uložené.');
+        return redirect()->route('people.edit', $person)->with('message', __('Roly boli uložené.'));
     }
 
     /** Every typed word is in the name, the login or the e-mail. */

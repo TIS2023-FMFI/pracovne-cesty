@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Users;
 
+use App\Enums\Language;
 use App\Enums\SppStatus;
 use App\Models\SppSymbol;
 use App\Models\Transport;
@@ -18,12 +19,18 @@ class UpdateProfileRequest extends PersonalDataRequest
 
     public function rules(): array
     {
-        return $this->personalDataRules() + $this->tripPreferenceRules();
+        return $this->personalDataRules() + $this->tripPreferenceRules() + ['language' => ['nullable', Rule::enum(Language::class)]];
     }
 
     public function messages(): array
     {
-        return ['date_format' => 'Zadajte čas v tvare hodiny:minúty, napr. 08:00.'];
+        return ['date_format' => __('Zadajte čas v tvare hodiny:minúty, napr. 08:00.')];
+    }
+
+    /** Null leaves the screens to the browser. */
+    public function language(): ?Language
+    {
+        return $this->enum('language', Language::class);
     }
 
     /** @return array<string, mixed> columns of TripPreferences */

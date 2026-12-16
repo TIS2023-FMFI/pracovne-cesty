@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\Language;
 use App\Enums\PritomnostAbsenceConfirmedStatus;
 use App\Enums\PritomnostAbsenceType;
 use App\Enums\PritomnostUserStatus;
@@ -243,7 +244,7 @@ class PritomnostGateway
                 'date_time' => $date->format('Y-m-d'),
                 'from_time' => $date->isSameDay($startDate) ? $startDate->format('H:i:s') : self::START_OF_DAY,
                 'to_time' => $date->isSameDay($endDate) ? $endDate->format('H:i:s') : self::END_OF_DAY,
-                'description' => $trip->type->inSlovak().' pracovná cesta '.$trip->place,
+                'description' => Language::SLOVAK->during($trip->type->label(...)).' pracovná cesta '.$trip->place,
                 'type' => PritomnostAbsenceType::BUSINESS_TRIP,
                 'confirmation' => $confirmation,
                 'cesty_id' => $trip->id,

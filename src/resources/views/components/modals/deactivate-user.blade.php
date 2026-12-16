@@ -1,13 +1,13 @@
 @props(['user'])
-<x-modal title="Deaktivovať účet" name="deactivate-user">
+<x-modal :title="__('Deaktivovať účet')" name="deactivate-user">
     <form action="{{ route('people.deactivate', $user) }}" method="POST">
         @csrf
         @method('PUT')
         <x-content-section>
-            <p>Naozaj chcete deaktivovať účet <b>{{ $user->fullName() }}</b>?</p>
+            <p>{{ __('Naozaj chcete deaktivovať účet') }} <b>{{ $user->fullName() }}</b>?</p>
         </x-content-section>
         <div class="d-flex justify-content-end">
-            <x-button>Deaktivovať</x-button>
+            <x-button>{{ __('Deaktivovať') }}</x-button>
         </div>
     </form>
 </x-modal>

@@ -62,7 +62,7 @@ class UpdateTripRequest extends TripFormRequest
 
     public function messages(): array
     {
-        return ['event_url.required' => self::LINK_OR_DOCUMENT_MESSAGE];
+        return ['event_url.required' => __(self::LINK_OR_DOCUMENT_MESSAGE)];
     }
 
     /** The traveller's changes of the planned trip, for TripWorkflow::edit. */

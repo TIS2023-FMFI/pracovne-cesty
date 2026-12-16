@@ -1,5 +1,7 @@
 /** What the uploads on the trip page (receipts, attachment) share: the request, its error text and a list item. */
 
+import { t } from './translate.js';
+
 const csrfToken = () => document.querySelector('input[name="_token"]')?.value ?? '';
 
 export async function send(url, options) {
@@ -16,9 +18,9 @@ export async function send(url, options) {
 export function messageOf(answer, { forbidden, failed }) {
     const errors = answer.body?.errors;
     if (errors) return Object.values(errors).flat()[0];
-    if (answer.status === 413) return 'Súbor je príliš veľký.';
+    if (answer.status === 413) return t('Súbor je príliš veľký.');
     if (answer.status === 403) return forbidden;
-    if ([401, 419].includes(answer.status)) return 'Platnosť prihlásenia vypršala. Obnovte stránku a skúste to znova.';
+    if ([401, 419].includes(answer.status)) return t('Platnosť prihlásenia vypršala. Obnovte stránku a skúste to znova.');
     return failed;
 }
 

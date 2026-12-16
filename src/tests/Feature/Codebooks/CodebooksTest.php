@@ -10,8 +10,8 @@ use App\Models\BusinessTrip;
 use App\Models\Country;
 use App\Models\TripPurpose;
 use App\Models\User;
+use App\Support\DayCount;
 use App\Support\Deadlines;
-use App\Support\SlovakDays;
 use App\ViewModels\TripFormOptions;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
@@ -128,9 +128,9 @@ class CodebooksTest extends DatabaseTestCase
 
     public function test_days_are_counted_in_slovak(): void
     {
-        $this->assertSame(['1 deň', '2 dni', '4 dni', '5 dní', '22 dní', '0 dní'], array_map(SlovakDays::count(...), [1, 2, 4, 5, 22, 0]));
-        $this->assertSame(['1 dňa', '3 dní'], array_map(SlovakDays::within(...), [1, 3]));
-        $this->assertSame(['1 pracovný deň', '4 pracovné dni', '11 pracovných dní'], array_map(SlovakDays::workingCount(...), [1, 4, 11]));
+        $this->assertSame(['1 deň', '2 dni', '4 dni', '5 dní', '22 dní', '0 dní'], array_map(DayCount::of(...), [1, 2, 4, 5, 22, 0]));
+        $this->assertSame(['1 dňa', '3 dní'], array_map(DayCount::within(...), [1, 3]));
+        $this->assertSame(['1 pracovný deň', '4 pracovné dni', '11 pracovných dní'], array_map(DayCount::working(...), [1, 4, 11]));
     }
 
     private function offersToTraveller(string $name): bool

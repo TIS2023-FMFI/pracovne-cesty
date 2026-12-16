@@ -26,7 +26,7 @@ class ChangeRolesRequest extends FormRequest
     {
         return [function (Validator $validator) {
             if ($validator->errors()->isEmpty() && $this->wouldLockThemselfOut()) {
-                $validator->errors()->add(self::ROLES, 'Sebe nemôžete odobrať právo prideľovať roly; musí to urobiť iný admin.');
+                $validator->errors()->add(self::ROLES, __('Sebe nemôžete odobrať právo prideľovať roly; musí to urobiť iný admin.'));
             }
         }];
     }

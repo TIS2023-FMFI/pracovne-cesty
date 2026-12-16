@@ -22,11 +22,11 @@ class UpdateDeadlinesRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'required' => 'Vyplňte počet dní.',
-            'integer' => 'Zadajte celé číslo.',
-            'between' => 'Zadajte číslo od :min do :max.',
-            'min' => 'Zadajte aspoň :min.',
-            'lt' => 'Pripomienka musí prísť skôr, ako uplynie termín na správu.',
+            'required' => __('Vyplňte počet dní.'),
+            'integer' => __('Zadajte celé číslo.'),
+            'between' => __('Zadajte číslo od :min do :max.'),
+            'min' => __('Zadajte aspoň :min.'),
+            'lt' => __('Pripomienka musí prísť skôr, ako uplynie termín na správu.'),
         ];
     }
 }

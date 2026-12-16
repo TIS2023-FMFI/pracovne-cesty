@@ -9,13 +9,13 @@ enum UserType: int
     case STUDENT = 2;
     case EXTERN = 3;
 
-    public function inSlovak(): string
+    public function label(): string
     {
         return match ($this) {
-            self::EMPLOYEE => 'Zamestnanec',
-            self::PHD_STUDENT => 'Doktorand',
-            self::STUDENT => 'Študent',
-            self::EXTERN => 'Externista',
+            self::EMPLOYEE => __('Zamestnanec'),
+            self::PHD_STUDENT => __('Doktorand'),
+            self::STUDENT => __('Študent'),
+            self::EXTERN => __('Externista'),
         };
     }
 

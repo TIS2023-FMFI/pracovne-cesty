@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Nová poznámka pri ceste</title>
+    <title>{{ __('Nová poznámka pri ceste') }}</title>
     @include('emails.partials.email_styles')
 </head>
 <body>
 <div class="email-container">
     <div class="content">
-        Dobrý deň, <br>
-        k jednej z ciest bola pridaná nová poznámka. <br>
+        {{ __('Dobrý deň,') }} <br>
+        {{ __('k jednej z ciest bola pridaná nová poznámka.') }} <br>
         {!! nl2br(e($messageText)) !!}
     </div>
     @include('emails.partials.action_button')
     <div class="footer">
-        S pozdravom,<br>
-        Tím Pracovné Cesty
+        {{ __('S pozdravom,') }}<br>
+        {{ __('Tím Pracovné Cesty') }}
     </div>
 </div>
 </body>

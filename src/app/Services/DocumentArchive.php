@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Documents\ProducedFile;
 use App\Documents\TripDocument;
 use App\Enums\DocumentType;
+use App\Enums\Language;
 use App\Models\BusinessTrip;
 use App\Models\IssuedDocument;
 use App\Models\User;
@@ -28,7 +29,7 @@ final class DocumentArchive
     /** @throws Throwable when the document cannot be produced or kept; nothing is kept then */
     public function issue(BusinessTrip $trip, DocumentType $type, TripDocument $document, User $issuer): IssuedDocument
     {
-        $file = $document->produce();
+        $file = Language::SLOVAK->during($document->produce(...));
         $path = null;
 
         try {

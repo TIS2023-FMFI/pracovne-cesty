@@ -23,10 +23,8 @@ class TripCreationTest extends DatabaseTestCase
 {
     private const LATE_WARNING_FRAGMENT = 'nie je to v súlade s pravidlami';
 
-    /** The warning as rendered with the default notice periods (4 and 11 working days), whitespace included. */
-    private const DEFAULT_LATE_WARNING = 'Vaša pracovná cesta bude pridaná, ale nie je to v súlade s pravidlami.
-                               Cestu vždy pridávajte minimálne 4 pracovné dni pred jej začiatkom v prípade,
-                               že ide o tuzemskú cestu, a 11 pracovných dní pred začiatkom v prípade zahraničnej cesty.';
+    /** The warning as rendered with the default notice periods (4 and 11 working days). */
+    private const DEFAULT_LATE_WARNING = 'Vaša pracovná cesta bude pridaná, ale nie je to v súlade s pravidlami. Cestu vždy pridávajte minimálne 4 pracovné dni pred jej začiatkom v prípade, že ide o tuzemskú cestu, a 11 pracovných dní pred začiatkom v prípade zahraničnej cesty.';
 
     public function test_a_new_trip_is_stored_with_what_the_form_says(): void
     {

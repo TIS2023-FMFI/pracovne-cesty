@@ -7,11 +7,11 @@ enum TripType: int
     case DOMESTIC = 0;
     case FOREIGN = 1;
 
-    public function inSlovak(): string
+    public function label(): string
     {
         return match ($this) {
-            self::DOMESTIC => 'Tuzemská',
-            self::FOREIGN => 'Zahraničná'
+            self::DOMESTIC => __('Tuzemská'),
+            self::FOREIGN => __('Zahraničná')
         };
     }
 }

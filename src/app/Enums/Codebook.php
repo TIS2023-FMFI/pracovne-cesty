@@ -29,12 +29,12 @@ enum Codebook: string
         return $this->model()::query();
     }
 
-    public function inSlovak(): string
+    public function label(): string
     {
         return match ($this) {
-            self::TRANSPORTS => 'Dopravné prostriedky',
-            self::PURPOSES => 'Účely cesty',
-            self::COUNTRIES => 'Štáty',
+            self::TRANSPORTS => __('Dopravné prostriedky'),
+            self::PURPOSES => __('Účely cesty'),
+            self::COUNTRIES => __('Štáty'),
         };
     }
 

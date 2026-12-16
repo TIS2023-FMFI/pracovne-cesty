@@ -14,7 +14,7 @@ final class KeepableFileName implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if ($value instanceof UploadedFile && mb_strlen($value->getClientOriginalName()) > self::MAX_LENGTH) {
-            $fail('Názov súboru je príliš dlhý, skráťte ho na najviac '.self::MAX_LENGTH.' znakov.');
+            $fail(__('Názov súboru je príliš dlhý, skráťte ho na najviac :max znakov.', ['max' => self::MAX_LENGTH]));
         }
     }
 }

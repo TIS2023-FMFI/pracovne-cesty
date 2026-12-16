@@ -15,7 +15,7 @@
      data-upload-url="{{ route('trip.receipts.store', $trip) }}"
      data-kind="{{ $kind->value }}"
      data-max-bytes="{{ $limitKilobytes * 1024 }}"
-     data-too-large="Doklad môže mať najviac {{ intdiv($limitKilobytes, 1024) }} MB."
+     data-too-large="{{ __('Doklad môže mať najviac :max MB.', ['max' => intdiv($limitKilobytes, 1024)]) }}"
      data-can-manage="{{ $canManage ? '1' : '0' }}">
     <ul class="list-unstyled small mb-1" data-receipt-list>
         @foreach($receipts as $receipt)
@@ -25,13 +25,13 @@
                 @if($canManage)
                     <button type="button" class="btn btn-link btn-sm text-danger p-0 ml-2"
                             data-delete-url="{{ $receipt['deleteUrl'] }}"
-                            aria-label="Odstrániť doklad {{ $receipt['name'] }}">Odstrániť</button>
+                            aria-label="{{ __('Odstrániť doklad :name', ['name' => $receipt['name']]) }}">{{ __('Odstrániť') }}</button>
                 @endif
             </li>
         @endforeach
     </ul>
     @if($canManage)
-        <label class="small text-muted mb-1" for="receipts-{{ $kind->value }}">Pridať doklad</label>
+        <label class="small text-muted mb-1" for="receipts-{{ $kind->value }}">{{ __('Pridať doklad') }}</label>
         <input type="file" class="form-control-file" id="receipts-{{ $kind->value }}" multiple
                accept="{{ $accept }}" data-receipt-input>
         <p class="small text-muted mb-0 d-none" data-receipt-status role="status"></p>

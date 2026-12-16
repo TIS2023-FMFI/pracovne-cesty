@@ -36,8 +36,8 @@ class StoreExpenseReceiptsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'kind.*' => 'Doklady možno priložiť len k cestovnému, ubytovaniu, vložnému, poisteniu, iným nákladom a k faktúre k vložnému.',
-            'files.required' => 'Vyberte súbor s dokladom.',
+            'kind.*' => __('Doklady možno priložiť len k cestovnému, ubytovaniu, vložnému, poisteniu, iným nákladom a k faktúre k vložnému.'),
+            'files.required' => __('Vyberte súbor s dokladom.'),
         ];
     }
 
@@ -61,7 +61,7 @@ class StoreExpenseReceiptsRequest extends FormRequest
             $kind = ReceiptKind::tryFrom((string) $this->input('kind'));
             $kept = $kind ? $trip->receipts()->where('kind', $kind)->count() : 0;
             if ($kept + count(array_filter((array) $files)) > ExpenseReceipt::MAX_PER_KIND) {
-                $fail('K jednému druhu nákladov možno mať najviac '.ExpenseReceipt::MAX_PER_KIND.' dokladov.');
+                $fail(__('K jednému druhu nákladov možno mať najviac :max dokladov.', ['max' => ExpenseReceipt::MAX_PER_KIND]));
             }
         };
     }

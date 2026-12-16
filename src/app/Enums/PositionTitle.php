@@ -13,10 +13,10 @@ enum PositionTitle: int
     public function role(): string
     {
         return match ($this) {
-            self::DEAN => 'Dekan',
-            self::SECRETARY => 'Tajomník fakulty',
-            self::DAI_CHAIR => 'Vedúci katedry',
-            self::FINANCIAL_DIRECTOR => 'Rozpočtár',
+            self::DEAN => __('Dekan'),
+            self::SECRETARY => __('Tajomník fakulty'),
+            self::DAI_CHAIR => __('Vedúci katedry'),
+            self::FINANCIAL_DIRECTOR => __('Rozpočtár'),
         };
     }
 
@@ -24,10 +24,10 @@ enum PositionTitle: int
     public function printedOn(): string
     {
         return match ($this) {
-            self::DEAN => 'Dohoda (externisti).',
-            self::SECRETARY => 'Dohoda (externisti); Kontrolný list a Platobný príkaz: vyjadrenie vedúceho zamestnanca.',
-            self::DAI_CHAIR => 'Kontrolný list a Platobný príkaz: vedúci zamestnanec.',
-            self::FINANCIAL_DIRECTOR => 'Kontrolný list a Platobný príkaz: rozpočtár.',
+            self::DEAN => __('Dohoda (externisti).'),
+            self::SECRETARY => __('Dohoda (externisti); Kontrolný list a Platobný príkaz: vyjadrenie vedúceho zamestnanca.'),
+            self::DAI_CHAIR => __('Kontrolný list a Platobný príkaz: vedúci zamestnanec.'),
+            self::FINANCIAL_DIRECTOR => __('Kontrolný list a Platobný príkaz: rozpočtár.'),
         };
     }
 }

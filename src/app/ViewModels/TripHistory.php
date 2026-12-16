@@ -93,11 +93,11 @@ final class TripHistory
         'reimburse' => 'Nárokuje si preplatenie',
     ];
 
-    /** Columns holding an id => the model and its column with the name. */
+    /** Columns holding an id => the model and its attribute with the name. */
     private const NAMED_BY = [
-        'country_id' => [Country::class, 'name'],
-        'transport_id' => [Transport::class, 'name'],
-        'trip_purpose_id' => [TripPurpose::class, 'name'],
+        'country_id' => [Country::class, 'local_name'],
+        'transport_id' => [Transport::class, 'local_name'],
+        'trip_purpose_id' => [TripPurpose::class, 'local_name'],
         'spp_symbol_id' => [SppSymbol::class, 'spp_symbol'],
     ];
 
@@ -142,7 +142,7 @@ final class TripHistory
             $links = $ofTrip->where('column_name', $column);
             $ids = $links->pluck('old_value')->concat($links->pluck('new_value'))->push($this->trip->{$column})->filter();
             foreach ($ids as $id) {
-                $this->partNames[(self::RELATED_MODELS[$column] ?? Expense::class).':'.$id] = $name;
+                $this->partNames[(self::RELATED_MODELS[$column] ?? Expense::class).':'.$id] = __($name);
             }
         }
     }
@@ -166,14 +166,14 @@ final class TripHistory
     private function row(AuditEntry $entry): array
     {
         $part = $this->partNames[$entry->auditable_type.':'.$entry->auditable_id] ?? null;
-        $label = $entry->action === AuditAction::CREATED ? null : (self::LABELS[$entry->column_name] ?? $entry->column_name);
+        $label = $entry->action === AuditAction::CREATED ? null : __(self::LABELS[$entry->column_name] ?? (string) $entry->column_name);
 
         return [
             'when' => SlovakDate::dateTime($entry->created_at),
-            'who' => $entry->user?->fullName() ?? self::NOBODY,
-            'what' => implode(' – ', array_filter([$part, $label])) ?: 'Cesta',
+            'who' => $entry->user?->fullName() ?? __(self::NOBODY),
+            'what' => implode(' – ', array_filter([$part, $label])) ?: __('Cesta'),
             'from' => $this->inWords($entry->column_name, $entry->old_value),
-            'to' => $entry->action === AuditAction::CREATED ? self::CREATED : $this->inWords($entry->column_name, $entry->new_value),
+            'to' => $entry->action === AuditAction::CREATED ? __(self::CREATED) : $this->inWords($entry->column_name, $entry->new_value),
         ];
     }
 
@@ -181,12 +181,12 @@ final class TripHistory
     {
         return match (true) {
             $value === null, $value === '' => '–',
-            $column === 'state' => TripState::tryFrom((int) $value)?->inSlovak() ?? $value,
-            $column === 'type' => TripType::tryFrom((int) $value)?->inSlovak() ?? $value,
+            $column === 'state' => TripState::tryFrom((int) $value)?->label() ?? $value,
+            $column === 'type' => TripType::tryFrom((int) $value)?->label() ?? $value,
             $column === 'user_id' => User::find($value)?->fullName() ?? $value,
             $column === 'not_reimbursed_meals' => (string) substr_count($value, MealDeductions::DEDUCTED),
             $column === 'reimbursement_date' => SlovakDate::date(Carbon::parse($value)),
-            in_array($column, self::YES_NO, true) => $value ? 'áno' : 'nie',
+            in_array($column, self::YES_NO, true) => $value ? __('áno') : __('nie'),
             in_array($column, self::MOMENTS, true) => SlovakDate::dateTime(Carbon::parse($value)),
             isset(self::NAMED_BY[$column]) => $this->nameOf($column, $value),
             default => Str::limit($value, self::LONGEST_VALUE),
@@ -197,6 +197,6 @@ final class TripHistory
     {
         [$model, $name] = self::NAMED_BY[$column];
 
-        return $this->names[$column][$id] ??= $model::whereKey($id)->value($name) ?? $id;
+        return $this->names[$column][$id] ??= $model::find($id)?->{$name} ?? $id;
     }
 }

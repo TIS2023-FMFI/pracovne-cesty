@@ -76,15 +76,15 @@ class BusinessTrip extends Model
      */
     public function offeredExpenses(): array
     {
-        $expenses = ['travelling' => 'Cestovné', 'accommodation' => 'Ubytovanie'];
+        $expenses = ['travelling' => __('Cestovné'), 'accommodation' => __('Ubytovanie')];
         if ($this->conferenceFee === null) {
-            $expenses['participation'] = 'Vložné';
+            $expenses['participation'] = __('Vložné');
         }
         if ($this->type === TripType::FOREIGN) {
-            $expenses += ['insurance' => 'Poistenie', 'advance' => 'Záloha za cestu'];
+            $expenses += ['insurance' => __('Poistenie'), 'advance' => __('Záloha za cestu')];
         }
 
-        return $expenses + ['other' => 'Iné'];
+        return $expenses + ['other' => __('Iné')];
     }
 
     /**
@@ -389,6 +389,6 @@ class BusinessTrip extends Model
     /** Attachments stored before 1.7.11 have no original name, their kind stands for it: "Príloha (PDF)". */
     public function attachmentLabel(): string
     {
-        return $this->upload_original_name ?? 'Príloha ('.mb_strtoupper(pathinfo((string) $this->upload_name, PATHINFO_EXTENSION)).')';
+        return $this->upload_original_name ?? __('Príloha').' ('.mb_strtoupper(pathinfo((string) $this->upload_name, PATHINFO_EXTENSION)).')';
     }
 }

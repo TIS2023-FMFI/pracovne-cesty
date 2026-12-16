@@ -24,17 +24,17 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 @endphp
 
 <x-layout>
-    <a href="{{ $listUrl }}" class="btn btn-sm btn-outline-secondary mb-2">Späť na zoznam</a>
-    <x-content-box title="{{ $trip->tripPurpose->name.' '.$trip->place }}">
+    <a href="{{ $listUrl }}" class="btn btn-sm btn-outline-secondary mb-2">{{ __('Späť na zoznam') }}</a>
+    <x-content-box title="{{ $trip->tripPurpose->local_name.' '.$trip->place }}">
         <div class="mb-3">
             <span class="badge badge-pill badge-danger">
-            {{ $tripType->inSlovak() }}
+            {{ $tripType->label() }}
             </span>
             <span class="badge badge-pill badge-danger">
-            Stav: {{ $trip->state->inSlovak()}}
+            {{ __('Stav') }}: {{ $trip->state->label()}}
             </span>
             <span class="badge badge-pill badge-danger">
-            Identifikátor: {{ $trip->sofia_id}}
+            {{ __('Identifikátor') }}: {{ $trip->sofia_id}}
             </span>
         </div>
 
@@ -61,31 +61,31 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             @if($tripState!=TripState::NEW)
             <x-content-section
-                title="Identifikátor"
+                :title="__('Identifikátor')"
                 :disabled="! $access->canChangeIdentifier">
 
                 <div class="form-row">
                     <div class="col-md col-12">
-                        <x-simple-input name="sofia_id" label="Identifikátor" :value="old('sofia_id', $trip->sofia_id)"/>
+                        <x-simple-input name="sofia_id" :label="__('Identifikátor')" :value="old('sofia_id', $trip->sofia_id)"/>
                     </div>
                 </div>
             </x-content-section>
             @endif
 
             <x-content-section
-                title="Osobné údaje"
+                :title="__('Osobné údaje')"
                 :disabled="! $access->canChangePlan">
 
                 <x-traveller-summary :traveller="$trip->user"/>
                 <div class="form-row">
                     <div class="col-md-4 col-12">
-                        <x-simple-input name="personal_number" label="Osobné číslo" :readonly="! $access->processesTrips"
+                        <x-simple-input name="personal_number" :label="__('Osobné číslo')" :readonly="! $access->processesTrips"
                                         :value="$personalNumber"/>
                     </div>
                 </div>
                 <div class="form-row" x-show="!withoutReimbursement">
                     <div class="col-md-6 col-12">
-                        <x-simple-input name="iban" label="Číslo účtu" :value="$trip->iban ?? ''"/>
+                        <x-simple-input name="iban" :label="__('Číslo účtu')" :value="$trip->iban ?? ''"/>
                     </div>
                 </div>
             </x-content-section>
@@ -95,16 +95,16 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 <div class="form-row">
                     <x-content-section
                         class="col-md col-12"
-                        title="Začiatok cesty">
+                        :title="__('Začiatok cesty')">
 
                         <div class="form-row">
                             <div class="col-md col-12">
-                                <x-simple-input name="place_start" label="Miesto" :value="$trip->place_start"/>
+                                <x-simple-input name="place_start" :label="__('Miesto')" :value="$trip->place_start"/>
                             </div>
                         </div>
                         <div class="form-row">
                             <div class="col-md col-12">
-                                <x-simple-input name="datetime_start" type="datetime-local" label="Dátum a čas"
+                                <x-simple-input name="datetime_start" type="datetime-local" :label="__('Dátum a čas')"
                                                 :value="$trip->datetime_start"/>
                             </div>
                         </div>
@@ -113,7 +113,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                         <div class="form-row">
                             <div class="col-md col-12">
                                 <x-simple-input name="datetime_border_crossing_start" type="datetime-local"
-                                                label="Dátum a čas prekročenia hraníc"
+                                                :label="__('Dátum a čas prekročenia hraníc')"
                                                 :value="$trip->datetime_border_crossing_start ?? ''"/>
                             </div>
                         </div>
@@ -122,16 +122,16 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                     <x-content-section
                         class="col-md col-12"
-                        title="Koniec cesty">
+                        :title="__('Koniec cesty')">
 
                         <div class="form-row">
                             <div class="col-md col-12">
-                                <x-simple-input name="place_end" label="Miesto" :value="$trip->place_end"/>
+                                <x-simple-input name="place_end" :label="__('Miesto')" :value="$trip->place_end"/>
                             </div>
                         </div>
                         <div class="form-row">
                             <div class="col-md col-12">
-                                <x-simple-input name="datetime_end" type="datetime-local" label="Dátum a čas"
+                                <x-simple-input name="datetime_end" type="datetime-local" :label="__('Dátum a čas')"
                                                 :value="$trip->datetime_end"/>
                             </div>
                         </div>
@@ -140,7 +140,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                         <div class="form-row">
                             <div class="col-md col-12">
                                 <x-simple-input name="datetime_border_crossing_end" type="datetime-local"
-                                                label="Dátum a čas prekročenia hraníc"
+                                                :label="__('Dátum a čas prekročenia hraníc')"
                                                 :value="$trip->datetime_border_crossing_end ?? ''"/>
                             </div>
                         </div>
@@ -150,35 +150,35 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                 <div class="form-row">
                     <div class="col-md-6 col-12">
-                        <x-dropdown-input name="transport_id" label="Dopravný prostriedok" :values="$options->transports"
+                        <x-dropdown-input name="transport_id" :label="__('Dopravný prostriedok')" :values="$options->transports"
                                           :selected="$old_transport_id"/>
                     </div>
                 </div>
             </x-content-section>
 
             <x-content-section
-                title="Cieľ cesty"
+                :title="__('Cieľ cesty')"
                 :disabled="! $access->canChangePlan">
 
                 <div class="form-row">
                     <div class="col-md col-12">
-                        <x-simple-input name="place" label="Miesto" :value="$trip->place"/>
+                        <x-simple-input name="place" :label="__('Miesto')" :value="$trip->place"/>
                     </div>
                     <div class="col-md col-12">
-                        <x-simple-input name="institution" label="Inštitúcia" :value="$trip->institution ?? ''"/>
+                        <x-simple-input name="institution" :label="__('Inštitúcia')" :value="$trip->institution ?? ''"/>
                     </div>
                     <div class="col-md col-12">
-                        <x-dropdown-input name="country_id" label="Štát" :values="$options->countries"
+                        <x-dropdown-input name="country_id" :label="__('Štát')" :values="$options->countries"
                                           :selected="$old_country_id"/>
                     </div>
                 </div>
                 <div class="form-row">
                     <div class="col-md col-12">
-                        <x-dropdown-input name="trip_purpose_id" label="Účel cesty" :values="$options->purposes"
+                        <x-dropdown-input name="trip_purpose_id" :label="__('Účel cesty')" :values="$options->purposes"
                                           :selected="$trip->trip_purpose_id"/>
                     </div>
                     <div class="col-md col-12">
-                        <x-textarea name="purpose_details" label="Špecifikácia účelu"
+                        <x-textarea name="purpose_details" :label="__('Špecifikácia účelu')"
                                     :value="$trip->purpose_details ?? ''"></x-textarea>
                     </div>
                 </div>
@@ -192,10 +192,10 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 </div>
             </x-content-section>
 
-            <x-content-section title="Prílohy">
+            <x-content-section :title="__('Prílohy')">
                 <div class="form-row">
                     <div class="col-md col-12">
-                        <p>Link na udalosť: <a href="{{$trip->event_url ?? ''}}">{{$trip->event_url ?? ''}}</a></p>
+                        <p>{{ __('Link na udalosť') }}: <a href="{{$trip->event_url ?? ''}}">{{$trip->event_url ?? ''}}</a></p>
                     </div>
                 </div>
                 <x-trip-attachment :trip="$trip"/>
@@ -203,7 +203,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             @if($tripUserType->statesContribution())
             <x-content-section
-                title="Prínos pre fakultu"
+                :title="__('Prínos pre fakultu')"
                 :disabled="! $access->canChangePlan">
 
                 @foreach($options->contributions as $id => $name)
@@ -249,31 +249,28 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             @endphp
 
             <x-content-section
-                title="Financovanie"
+                :title="__('Financovanie')"
                 x-data="{reimbursementShow: {{ old('reimbursement', $isReimbursed) ? 'true' : 'false' }} }"
                 :disabled="! $access->canChangePlan">
 
                 <x-slot:description>
-                    V prípade refundácie, prosím, vyberte ako <b>ŠPP prvok 2</b> ten prvok, z ktorého budú peniaze
-                    neskôr
-                    vrátené do <b>ŠPP prvku 1</b>. Ako <b>dátum vrátenia peňazí</b> uveďte iba orientačný, predpokladaný
-                    dátum.
+                    {{ __('V prípade refundácie, prosím, vyberte ako ŠPP prvok 2 ten prvok, z ktorého budú peniaze neskôr vrátené do ŠPP prvku 1. Ako dátum vrátenia peňazí uveďte iba orientačný, predpokladaný dátum.') }}
                 </x-slot:description>
 
                 <div class="form-row">
                     <div class="col-12 mb-2">
-                        <x-checkbox name="without_reimbursement" value="1" label="Cesta bez náhrady (nič sa nepreplatí, ŠPP prvok netreba)"
+                        <x-checkbox name="without_reimbursement" value="1" :label="__('Cesta bez náhrady (nič sa nepreplatí, ŠPP prvok netreba)')"
                                     control="withoutReimbursement" :checked="$trip->without_reimbursement"/>
                     </div>
                 </div>
                 <div class="form-row align-items-center">
                     <div class="col-md col-12" x-show="!withoutReimbursement">
-                        <x-dropdown-input name="spp_symbol_id" label="ŠPP prvok 1:" :values="$options->sppSymbols"
+                        <x-dropdown-input name="spp_symbol_id" :label="__('ŠPP prvok 1:')" :values="$options->sppSymbols"
                                           :selected="$old_spp_symbol_id"/>
-                        <small class="form-text text-muted">Chýba Vám ŠPP prvok? Napíšte sekretariátu.</small>
+                        <small class="form-text text-muted">{{ __('Chýba Vám ŠPP prvok? Napíšte sekretariátu.') }}</small>
                     </div>
                     <div class="col-md col-12" x-show="!withoutReimbursement">
-                        <x-checkbox name="reimbursement" label="Refundovať" control="reimbursementShow"
+                        <x-checkbox name="reimbursement" :label="__('Refundovať')" control="reimbursementShow"
                                     :checked="$isReimbursed"></x-checkbox>
                     </div>
                 </div>
@@ -282,12 +279,12 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 <x-hideable-section control="reimbursementShow">
                     <div class="form-row">
                         <div class="col-md col-12">
-                            <x-dropdown-input name="reimbursement_spp_symbol_id" label="ŠPP prvok 2"
+                            <x-dropdown-input name="reimbursement_spp_symbol_id" :label="__('ŠPP prvok 2')"
                                               :values="$options->sppSymbols"
                                               :selected="$spp2"/>
                         </div>
                         <div class="col-md col-12">
-                            <x-simple-input name="reimbursement_date" type="date" label="Dátum vrátenia peňazí"
+                            <x-simple-input name="reimbursement_date" type="date" :label="__('Dátum vrátenia peňazí')"
                                             :value="$reimbursementDate"/>
                         </div>
                     </div>
@@ -305,7 +302,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             @endphp
 
             <x-content-section
-                title="Úhrada konferenčného poplatku"
+                :title="__('Úhrada konferenčného poplatku')"
                 x-show="!withoutReimbursement"
                 x-data="{conferenceFeeShow: {{ $wantsConferenceFee ? 'true' : 'false' }} }"
                 :disabled="! $access->canChangePlan">
@@ -313,36 +310,36 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 <div class="form-row">
                     <div class="col-md col-12">
                         <x-checkbox name="conference_fee"
-                                    label="Mám záujem o úhradu konferenčného poplatku pred cestou priamo z pracoviska"
+                                    :label="__('Mám záujem o úhradu konferenčného poplatku pred cestou priamo z pracoviska')"
                                     control="conferenceFeeShow" :checked="$wantsConferenceFee"></x-checkbox>
                     </div>
                 </div>
                 <x-hideable-section control="conferenceFeeShow">
                     <div class="form-row">
                         <div class="col-md col-12">
-                            <x-simple-input name="organiser_name" type="text" label="Názov organizácie"
+                            <x-simple-input name="organiser_name" type="text" :label="__('Názov organizácie')"
                                             :value="$organiser"/>
                         </div>
                         <div class="col-md col-12">
-                            <x-simple-input name="ico" type="text" label="IČO"
+                            <x-simple-input name="ico" type="text" :label="__('IČO')"
                                             :value="$ico ?? ''"/>
                         </div>
                     </div>
 
                     <div class="form-row">
                         <div class="col-md col-12">
-                            <x-simple-input name="organiser_address" type="text" label="Adresa organizácie"
+                            <x-simple-input name="organiser_address" type="text" :label="__('Adresa organizácie')"
                                             :value="$address"/>
                         </div>
                     </div>
 
                     <div class="form-row">
                         <div class="col-md col-12">
-                            <x-simple-input name="organiser_iban" type="text" label="Číslo účtu organizácie"
+                            <x-simple-input name="organiser_iban" type="text" :label="__('Číslo účtu organizácie')"
                                             :value="$iban"/>
                         </div>
                         <div class="col-md col-12">
-                            <x-simple-input name="amount" type="text" label="Suma"
+                            <x-simple-input name="amount" type="text" :label="__('Suma')"
                                             :value="$amount"/>
                         </div>
                     </div>
@@ -352,7 +349,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             {{-- Outside the fee fieldset: the invoice can still be added after the fee details are locked (O49) --}}
             @if($wantsConferenceFee)
-            <x-content-section title="Faktúra k vložnému (nepovinné)">
+            <x-content-section :title="__('Faktúra k vložnému (nepovinné)')">
                 <x-receipt-files :trip="$trip" :kind="ReceiptKind::FEE_INVOICE"/>
             </x-content-section>
             @endif
@@ -371,25 +368,21 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             @unless($trip->without_reimbursement)
             <x-content-section
-                title="Náklady"
+                :title="__('Náklady')"
                 x-data="{mealsTableHide: {{ $doesNotWantMeals ? 'true' : 'false'}} }"
                 :disabled="! $access->canFillInReport">
 
                 @if($tripType == TripType::FOREIGN)
                 <x-tooltip
-                    text="Pre jeden druh nákladov (napr. Cestovné) prosím zadávajte sumu tak, aby súčet súm v
-                        EUR a v cudzej mene spolu hradil celý druh nákladov. Napríklad, ak si nárokujete o preplatenie len v EUR,
-                        tak danú sumu už neuvádzajte v cudzej mene."
+                    :text="__('Pre jeden druh nákladov (napr. Cestovné) prosím zadávajte sumu tak, aby súčet súm v EUR a v cudzej mene spolu hradil celý druh nákladov. Napríklad, ak si nárokujete o preplatenie len v EUR, tak danú sumu už neuvádzajte v cudzej mene.')"
                     icon="question-circle">
                 </x-tooltip>
                 @endif
 
                 <x-slot:description>
-                    Ak si preplatenie nejakého druhu nákladov nenárokujete, nezabudnite to, prosím, uviesť.
-                    Doklady (bločky, faktúry) sa nahrajú hneď po výbere súboru a pridávajú sa k už nahratým; kým
-                    nepodáte správu, nesprávny doklad môžete odstrániť.
+                    {{ __('Ak si preplatenie nejakého druhu nákladov nenárokujete, nezabudnite to, prosím, uviesť. Doklady (bločky, faktúry) sa nahrajú hneď po výbere súboru a pridávajú sa k už nahratým; kým nepodáte správu, nesprávny doklad môžete odstrániť.') }}
                     @if ($tripType == TripType::FOREIGN)
-                    Pri nákladoch v cudzej mene uveďte aj danú menu.
+                    {{ __('Pri nákladoch v cudzej mene uveďte aj danú menu.') }}
                     @endif
                 </x-slot:description>
 
@@ -397,10 +390,10 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                     <table class="table">
                         <thead>
                         <tr>
-                            <th>Druh nákladov</th>
-                            <th>Suma v EUR</th>
+                            <th>{{ __('Druh nákladov') }}</th>
+                            <th>{{ __('Suma v EUR') }}</th>
                             @if ($tripType == TripType::FOREIGN)
-                            <th>Suma v cudzej mene</th>
+                            <th>{{ __('Suma v cudzej mene') }}</th>
                             @endif
                             <th></th>
                         </tr>
@@ -429,7 +422,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                             <td>
                                 <x-checkbox name="{{ $expenseName }}_expense_not_reimburse"
-                                            :checked="$reimburse" label="Nenárokujem si"></x-checkbox>
+                                            :checked="$reimburse" :label="__('Nenárokujem si')"></x-checkbox>
                             </td>
                         </tr>
                         @if($receiptKind = ReceiptKind::tryFrom($expenseName))
@@ -439,10 +432,10 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                         <tr>
                             <td>
-                                Stravné
+                                {{ __('Stravné') }}
                             </td>
                             <td>
-                                <x-checkbox name="no_meals_reimbursed" label="Nenárokujem si vôbec"
+                                <x-checkbox name="no_meals_reimbursed" :label="__('Nenárokujem si vôbec')"
                                             :checked="$doesNotWantMeals" control="mealsTableHide"/>
                             </td>
                             <td colspan="2"></td>
@@ -453,18 +446,18 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 <div class="form-row">
                     <div class="col">
                         <x-simple-input name="expense_estimation"
-                                        label="V prípade pozvania druhou stranou odhadnite preplatené výdavky"
+                                        :label="__('V prípade pozvania druhou stranou odhadnite preplatené výdavky')"
                                         :value="$trip->expense_estimation ?? ''"/>
                     </div>
                 </div>
 
                 <x-content-section
-                    title="Zrážky zo stravného"
+                    :title="__('Zrážky zo stravného')"
                     x-show="!mealsTableHide"
                     class="border-bottom-0 pb-0">
 
                     <x-slot:description>
-                        Vyberte, prosím, ktoré jedlá si <b>nežiadate</b> preplatiť.
+                        {{ __('Vyberte, prosím, ktoré jedlá si NEŽIADATE preplatiť.') }}
                     </x-slot:description>
 
                     <div class="table-responsive">
@@ -472,15 +465,15 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                                x-data="{checkBreakfast: false, checkLunch: false, checkDinner: false}">
                             <thead>
                             <tr>
-                                <th>Dátum</th>
+                                <th>{{ __('Dátum') }}</th>
                                 <th>
-                                    <x-checkbox name="allBreakfast" data-form-draft-skip control="checkBreakfast" label="Raňajky"/>
+                                    <x-checkbox name="allBreakfast" data-form-draft-skip control="checkBreakfast" :label="__('Raňajky')"/>
                                 </th>
                                 <th>
-                                    <x-checkbox name="allLunches" data-form-draft-skip control="checkLunch" label="Obed"/>
+                                    <x-checkbox name="allLunches" data-form-draft-skip control="checkLunch" :label="__('Obed')"/>
                                 </th>
                                 <th>
-                                    <x-checkbox name="allDinners" data-form-draft-skip control="checkDinner" label="Večera"/>
+                                    <x-checkbox name="allDinners" data-form-draft-skip control="checkDinner" :label="__('Večera')"/>
                                 </th>
                             </tr>
                             </thead>
@@ -583,10 +576,10 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             @endunless
 
             <x-content-section
-                title="Správa"
+                :title="__('Správa')"
                 :disabled="! $access->canFillInReport">
 
-                <x-textarea name="conclusion" label="Výsledky cesty" :value="$trip->conclusion ?? ''"
+                <x-textarea name="conclusion" :label="__('Výsledky cesty')" :value="$trip->conclusion ?? ''"
                             rows="10"></x-textarea>
             </x-content-section>
             @endif
@@ -594,40 +587,39 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             @unless($access->readOnly)
             <div class="d-flex justify-content-end">
                 @if($access->processesTrips && $tripState == TripState::CONFIRMED)
-                    <x-button color="outline-dark" class="mr-2" name="file_report" value="1">Podať správu za cestujúceho</x-button>
+                    <x-button color="outline-dark" class="mr-2" name="file_report" value="1">{{ __('Podať správu za cestujúceho') }}</x-button>
                 @endif
-                <x-button>{{ $access->processesTrips ? 'Uložiť úpravy' : 'Potvrdiť údaje' }}</x-button>
+                <x-button>{{ $access->processesTrips ? __('Uložiť úpravy') : __('Potvrdiť údaje') }}</x-button>
             </div>
             @endunless
 
         </form>
     </x-content-box>
 
-    <x-content-box title="Ďalšie možnosti">
+    <x-content-box :title="__('Ďalšie možnosti')">
         @unless($access->readOnly)
-        <x-content-section title="Poznámka k ceste">
+        <x-content-section :title="__('Poznámka k ceste')">
             @if($access->processesTrips)
             <x-slot:description>
                 @if($trip->note)
-                Používateľ zadal poznámku k tejto pracovnej ceste: <b>{{$trip->note}}</b>
+                {{ __('Používateľ zadal poznámku k tejto pracovnej ceste') }}: <b>{{$trip->note}}</b>
                 @else
-                K tejto pracovnej ceste nebola pridaná žiadna poznámka.
+                {{ __('K tejto pracovnej ceste nebola pridaná žiadna poznámka.') }}
                 @endif
             </x-slot:description>
             @else
             <x-slot:description>
-                Tu môžete k pracovnej ceste pridať poznámku pre sekretariát, ktorý dostane e-mail,
-                poznámka zostane viditeľná aj pre Vás.
+                {{ __('Tu môžete k pracovnej ceste pridať poznámku pre sekretariát, ktorý dostane e-mail, poznámka zostane viditeľná aj pre Vás.') }}
             </x-slot:description>
             <form method="POST" action="{{ route('trip.add-comment', ['trip' => $trip->id]) }}">
                 @csrf
                 @method('PUT')
                 <div class="form-row align-items-end">
                     <div class="col-9">
-                        <x-textarea name="note" label="Poznámka" :value="$trip->note ?? ''"/>
+                        <x-textarea name="note" :label="__('Poznámka')" :value="$trip->note ?? ''"/>
                     </div>
                     <div class="col-3 my-3 ">
-                        <x-button>Pridať poznámku</x-button>
+                        <x-button>{{ __('Pridať poznámku') }}</x-button>
                     </div>
                 </div>
             </form>
@@ -636,9 +628,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         @endunless
 
         @if($access->processesTrips && $tripState == TripState::NEW)
-            <x-content-section title="Potvrdenie cesty">
+            <x-content-section :title="__('Potvrdenie cesty')">
                 <x-slot:description>
-                    Po zaevidovaní v systéme SOFIA sem vložte identifikátor cesty a potvrdťe ju. Zmeníte tak jej stav.
+                    {{ __('Po zaevidovaní v systéme SOFIA sem vložte identifikátor cesty a potvrdťe ju. Zmeníte tak jej stav.') }}
                 </x-slot:description>
                 <form method="POST" action="{{ route('trip.confirm', ['trip' => $trip->id]) }}">
                     @csrf
@@ -646,22 +638,22 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                     <div class="form-row align-items-end">
                         @if($trip->user->user_type != UserType::EMPLOYEE)
                             <div class="col-4">
-                                <x-simple-input name="sofia_id" label="Identifikátor"></x-simple-input>
+                                <x-simple-input name="sofia_id" :label="__('Identifikátor')"></x-simple-input>
                             </div>
                             <div class="col-4">
-                                <x-simple-input name="dochadzka_id" label="Osobné č. cestujúceho v systéme Dochádzky (prázdne, ak v Dochádzke nie je)" :value="$trip->user->personal_id_dochadzka ?? ''"></x-simple-input>
+                                <x-simple-input name="dochadzka_id" :label="__('Osobné č. cestujúceho v systéme Dochádzky (prázdne, ak v Dochádzke nie je)')" :value="$trip->user->personal_id_dochadzka ?? ''"></x-simple-input>
                             </div>
                             <x-tooltip
-                                text='Do poľa "Osobné č. cestujúceho v systéme Dochádzky" zadajte osobné číslo, ktoré patrí cestujúcemu v systéme Prítomnosť na Pracovisku. Dôkladne ho skontrolujte, keďže chybne zadané číslo znemožní správne zapísanie cesty do systému Prítomnosť.'
+                                :text="__('Do poľa „Osobné č. cestujúceho v systéme Dochádzky“ zadajte osobné číslo, ktoré patrí cestujúcemu v systéme Prítomnosť na Pracovisku. Dôkladne ho skontrolujte, keďže chybne zadané číslo znemožní správne zapísanie cesty do systému Prítomnosť.')"
                                 icon="question-circle">
                             </x-tooltip>
                         @else
                             <div class="col-9">
-                                <x-simple-input name="sofia_id" label="Identifikátor"></x-simple-input>
+                                <x-simple-input name="sofia_id" :label="__('Identifikátor')"></x-simple-input>
                             </div>
                         @endif
                         <div class="col-3 my-3 ">
-                            <x-button>Potvrdiť cestu</x-button>
+                            <x-button>{{ __('Potvrdiť cestu') }}</x-button>
                         </div>
                 </div>
             </form>
@@ -669,17 +661,16 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         @endif
 
         @if($access->processesTrips && $tripState == TripState::COMPLETED)
-        <x-content-section title="Vyúčtovanie cesty">
+        <x-content-section :title="__('Vyúčtovanie cesty')">
             <x-slot:description>
-                Tu si môžete označiť, že ste zaevidovali správu a náklady v systéme SOFIA. Zmeníte tak stav cesty na
-                uzavretú.
+                {{ __('Tu si môžete označiť, že ste zaevidovali správu a náklady v systéme SOFIA. Zmeníte tak stav cesty na uzavretú.') }}
             </x-slot:description>
             <form method="POST" action="{{ route('trip.close', ['trip' => $trip->id]) }}">
                 @csrf
                 @method('PUT')
                 <div class="form-row align-items-end">
                     <div class="col my-3 ">
-                        <x-button>Vyúčtovanie vytvorené</x-button>
+                        <x-button>{{ __('Vyúčtovanie vytvorené') }}</x-button>
                     </div>
                 </div>
             </form>
@@ -687,20 +678,19 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         @endif
 
         @if($access->canRequestCancellation)
-        <x-content-section title="Žiadosť o storno">
+        <x-content-section :title="__('Žiadosť o storno')">
             <x-slot:description>
-                Môžete požiadať o storno pracovnej cesty, musíte však uviesť dôvod storna. Cesta bude stornovaná až
-                po schválení sekretariátom.
+                {{ __('Môžete požiadať o storno pracovnej cesty, musíte však uviesť dôvod storna. Cesta bude stornovaná až po schválení sekretariátom.') }}
             </x-slot:description>
             <form method="POST" action="{{ route('trip.request-cancel', ['trip' => $trip->id]) }}">
                 @csrf
                 @method('PUT')
                 <div class="form-row align-items-end">
                     <div class="col-9">
-                        <x-textarea name="cancellation_reason" label="Dôvod storna"></x-textarea>
+                        <x-textarea name="cancellation_reason" :label="__('Dôvod storna')"></x-textarea>
                     </div>
                     <div class="col-3 my-3">
-                        <x-button color="danger">Odoslať žiadosť</x-button>
+                        <x-button color="danger">{{ __('Odoslať žiadosť') }}</x-button>
                     </div>
                 </div>
             </form>
@@ -708,11 +698,11 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         @endif
 
         @if($access->processesTrips && $tripState != TripState::CANCELLED && !$tripState->hasTravellerReturned())
-        <x-content-section title="Stornovanie">
+        <x-content-section :title="__('Stornovanie')">
             <x-slot:description>
-                <p>Cestu môžete stornovať.</p>
+                <p>{{ __('Cestu môžete stornovať.') }}</p>
                 @if($tripState == TripState::CANCELLATION_REQUEST)
-                <p>Zadaný dôvod storna od cestujúceho: <b>{{ $trip->cancellation_reason ?? 'prázdny' }}</b></p>
+                <p>{{ __('Zadaný dôvod storna od cestujúceho') }}: <b>{{ $trip->cancellation_reason ?? __('prázdny') }}</b></p>
                 @endif
             </x-slot:description>
             <form method="POST" action="{{ route('trip.cancel', ['trip' => $trip->id]) }}">
@@ -720,7 +710,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 @method('PUT')
                 <div class="form-row align-items-end">
                     <div class="col">
-                        <x-button color="danger">Stornovať</x-button>
+                        <x-button color="danger">{{ __('Stornovať') }}</x-button>
                     </div>
                 </div>
             </form>
@@ -728,19 +718,18 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         @endif
 
         {{-- The trip form is printable in every state; the official documents once the trip is confirmed --}}
-        <x-content-section title="Dokumenty" id="dokumenty">
+        <x-content-section :title="__('Dokumenty')" id="dokumenty">
             <x-slot:description>
-                Dokument sa vytvorí z uložených údajov cesty a ostane pri nej tak, ako bol vytvorený. Ak potom cestu
-                zmeníte, vytvorte ho znova. Formulár cesty sa neukladá, vždy obsahuje aktuálne údaje.
+                {{ __('Dokument sa vytvorí z uložených údajov cesty a ostane pri nej tak, ako bol vytvorený. Ak potom cestu zmeníte, vytvorte ho znova. Formulár cesty sa neukladá, vždy obsahuje aktuálne údaje.') }}
             </x-slot:description>
 
             <div class="mb-3">
                 <a class="btn btn-outline-dark rounded-0" href="{{ route('trip.form', $trip) }}">
-                    <i class="fa-solid {{ DocumentType::TRIP_FORM->icon() }} mr-2" aria-hidden="true"></i>{{ DocumentType::TRIP_FORM->inSlovak() }}
+                    <i class="fa-solid {{ DocumentType::TRIP_FORM->icon() }} mr-2" aria-hidden="true"></i>{{ DocumentType::TRIP_FORM->label() }}
                 </a>
                 @if($trip->receipts->isNotEmpty() && $tripState != TripState::NEW)
                 <a class="btn btn-outline-dark rounded-0" href="{{ route('trip.receipts', $trip) }}">
-                    <i class="fa fa-file-archive mr-2" aria-hidden="true"></i>Všetky doklady k nákladom (ZIP)
+                    <i class="fa fa-file-archive mr-2" aria-hidden="true"></i>{{ __('Všetky doklady k nákladom (ZIP)') }}
                 </a>
                 @endif
             </div>

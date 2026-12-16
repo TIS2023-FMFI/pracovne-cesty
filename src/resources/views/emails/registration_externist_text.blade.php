@@ -1,6 +1,6 @@
-Dobrý deň,
+{{ __('Dobrý deň,') }}
 
-pozývame Vás do systému Pracovné cesty Katedry aplikovanej informatiky FMFI.
+{{ __('pozývame Vás do systému Pracovné cesty Katedry aplikovanej informatiky FMFI.') }}
 {{ $messageText }}
-S pozdravom,
-Tím Pracovné Cesty
+{{ __('S pozdravom,') }}
+{{ __('Tím Pracovné Cesty') }}

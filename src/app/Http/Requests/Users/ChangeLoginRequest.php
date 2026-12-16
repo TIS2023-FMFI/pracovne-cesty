@@ -30,15 +30,15 @@ class ChangeLoginRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'current_password' => 'Súčasné heslo nie je správne.',
-            'password.confirmed' => 'Nové heslo a jeho zopakovanie sa nezhodujú.',
-            'password.min' => 'Heslo musí mať aspoň :min znakov.',
+            'current_password' => __('Súčasné heslo nie je správne.'),
+            'password.confirmed' => __('Nové heslo a jeho zopakovanie sa nezhodujú.'),
+            'password.min' => __('Heslo musí mať aspoň :min znakov.'),
         ];
     }
 
     public function attributes(): array
     {
-        return ['current_password' => 'súčasné heslo', 'email' => 'e-mail', 'password' => 'nové heslo'];
+        return ['current_password' => __('súčasné heslo'), 'email' => __('e-mail'), 'password' => __('nové heslo')];
     }
 
     /** Null when the password stays. */
