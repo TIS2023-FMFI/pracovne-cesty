@@ -366,7 +366,9 @@ class TripWorkflow
                     $this->removeConferenceFee($trip);
                 }
 
-                $this->saveContributions($trip, $submission->contributions ?? []);
+                if ($submission->contributions !== null) {
+                    $this->saveContributions($trip, $submission->contributions);
+                }
                 UserProfile::fillIn($trip->user, $submission->travellerData);
 
                 $this->saveTripData($trip, $submission->tripData + $stateChange);

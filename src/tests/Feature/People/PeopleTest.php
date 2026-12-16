@@ -51,6 +51,41 @@ class PeopleTest extends DatabaseTestCase
         $this->assertNull($person->fresh()->personal_id_dochadzka);
     }
 
+    public function test_a_person_with_a_handed_out_number_does_not_become_an_employee(): void
+    {
+        $stranger = PritomnostUser::factory()->create(['personal_id' => '10790002']);
+        $student = User::factory()->student()->create(['personal_id' => $stranger->personal_id]);
+
+        $this->changeCard($student, ['user_type' => UserType::EMPLOYEE->value])->assertSessionHasErrors('user_type');
+
+        $this->assertNull($student->fresh()->pritomnostUser);
+    }
+
+    public function test_an_employee_known_to_pritomnost_stays_linked_when_the_type_changes(): void
+    {
+        $inPritomnost = PritomnostUser::factory()->create();
+        $employee = User::factory()->employee()->create(['personal_id' => $inPritomnost->personal_id]);
+        $doctoral = ['user_type' => UserType::PHD_STUDENT->value];
+
+        $this->changeCard($employee, $doctoral)->assertSessionHasErrors('personal_id_dochadzka');
+        $this->get(route('people.edit', $employee))->assertSee('name="personal_id_dochadzka"', false)->assertSee('value="'.$inPritomnost->personal_id.'"', false);
+        $this->changeCard($employee, $doctoral + ['personal_id_dochadzka' => $inPritomnost->personal_id])->assertSessionHasNoErrors();
+
+        $this->assertTrue($employee->fresh()->pritomnostUser->is($inPritomnost));
+    }
+
+    public function test_an_email_of_somebody_in_pritomnost_is_refused(): void
+    {
+        $colleague = PritomnostUser::factory()->create();
+        $extern = User::factory()->extern()->create(['personal_id' => null]);
+
+        $this->changeCard($extern, ['email' => $colleague->email])->assertSessionHasErrors('email');
+
+        $extern->update(['personal_id_dochadzka' => $colleague->personal_id]);
+        $this->changeCard($extern->fresh(), ['email' => $colleague->email, 'personal_id_dochadzka' => $colleague->personal_id])
+            ->assertSessionHasNoErrors();
+    }
+
     public function test_an_email_of_another_account_is_refused(): void
     {
         $other = User::factory()->extern()->create();

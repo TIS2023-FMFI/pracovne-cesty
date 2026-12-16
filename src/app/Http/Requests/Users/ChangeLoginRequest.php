@@ -2,11 +2,10 @@
 
 namespace App\Http\Requests\Users;
 
-use App\Models\User;
 use App\Rules\EmailAddress;
+use App\Rules\UnusedEmail;
 use App\Services\PritomnostGateway;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
  * A person changes their e-mail or password, proving themself by the current password: the e-mail is where a
@@ -23,7 +22,7 @@ class ChangeLoginRequest extends FormRequest
     {
         return [
             'current_password' => 'required|string|current_password',
-            'email' => [...EmailAddress::rules(), Rule::unique(User::class, 'email')->ignore($this->user())],
+            'email' => [...EmailAddress::rules(), new UnusedEmail($this->user())],
             'password' => 'nullable|string|min:8|max:255|confirmed',
         ];
     }
@@ -32,7 +31,6 @@ class ChangeLoginRequest extends FormRequest
     {
         return [
             'current_password' => 'Súčasné heslo nie je správne.',
-            'email.unique' => 'Tento e-mail už má iný účet.',
             'password.confirmed' => 'Nové heslo a jeho zopakovanie sa nezhodujú.',
             'password.min' => 'Heslo musí mať aspoň :min znakov.',
         ];

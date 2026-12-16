@@ -90,7 +90,8 @@ class UpdateTripRequest extends TripFormRequest
             companionIds: $this->companionIds(),
             reimbursement: $this->reimbursement(),
             conferenceFee: $this->conferenceFee(),
-            contributions: $this->contributions(),
+            // Null leaves alone what the page does not show for the type of the traveller
+            contributions: $this->trip()->user->user_type->statesContribution() ? $this->contributions() : null,
             expenses: $this->claimedExpenses(),
         );
     }

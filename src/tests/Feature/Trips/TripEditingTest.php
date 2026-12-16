@@ -4,6 +4,7 @@ namespace Tests\Feature\Trips;
 
 use App\Enums\PritomnostUserStatus;
 use App\Enums\TripState;
+use App\Enums\UserType;
 use App\Models\AuditEntry;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
@@ -161,6 +162,18 @@ class TripEditingTest extends DatabaseTestCase
 
         $response->assertSessionHasNoErrors();
         $this->assertSame('Žilina', $trip->fresh()->place);
+    }
+
+    public function test_a_correction_keeps_the_contributions_the_changed_type_no_longer_shows(): void
+    {
+        $student = User::factory()->student()->create();
+        $trip = BusinessTrip::factory()->for($student)->confirmed()->create();
+        $trip->contributions()->attach(1, ['detail' => 'prednáška']);
+        $student->update(['user_type' => UserType::PHD_STUDENT]);
+
+        $this->asSecretariatEdit($trip->fresh(), [])->assertSessionHasNoErrors();
+
+        $this->assertSame('prednáška', $trip->fresh()->contributions->sole()->pivot->detail);
     }
 
     public function test_secretariat_corrects_the_expenses_of_a_completed_trip(): void

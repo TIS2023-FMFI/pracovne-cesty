@@ -6,6 +6,8 @@ use App\Enums\UserType;
 use App\Models\PritomnostUser;
 use App\Models\User;
 use App\Rules\EmailAddress;
+use App\Rules\UnusedEmail;
+use App\Services\PritomnostGateway;
 use Illuminate\Validation\Rule;
 
 /** The secretariat changes the card of a person: their data, e-mail, type and link to Pritomnost. */
@@ -23,10 +25,11 @@ class UpdatePersonRequest extends PersonalDataRequest
         return $this->personalDataRules() + [
             'email' => $this->isKeptByPritomnost()
                 ? 'exclude'
-                : [...EmailAddress::rules(), Rule::unique(User::class, 'email')->ignore($this->person())],
-            'user_type' => ['required', Rule::enum(UserType::class)],
+                : [...EmailAddress::rules(), new UnusedEmail($this->person())],
+            'user_type' => ['required', Rule::enum(UserType::class), ...$this->typesRefused()],
             // The staff is found in Pritomnost by their own personal number
-            self::ATTENDANCE_NUMBER => ['exclude_if:user_type,'.UserType::EMPLOYEE->value, 'nullable', 'integer',
+            self::ATTENDANCE_NUMBER => ['exclude_if:user_type,'.UserType::EMPLOYEE->value,
+                $this->leavesTheStaffOfPritomnost() ? 'required' : 'nullable', 'integer',
                 Rule::exists(PritomnostUser::class, 'personal_id')],
         ];
     }
@@ -35,8 +38,23 @@ class UpdatePersonRequest extends PersonalDataRequest
     {
         return [
             self::ATTENDANCE_NUMBER.'.exists' => 'Osobné číslo :input v Dochádzke neexistuje. Ak človek v Dochádzke nie je, nechajte pole prázdne.',
-            'email.unique' => 'Tento e-mail už má iný účet.',
+            self::ATTENDANCE_NUMBER.'.required' => 'Vyplňte osobné číslo v Dochádzke, inak by sa neprítomnosti tohto človeka prestali zapisovať.',
+            'user_type.not_in' => 'Tento účet má len pridelené číslo, nie osobné číslo zamestnanca. Zamestnanec sa do Pracovných ciest prihlási účtom z Prítomnosti.',
         ];
+    }
+
+    /** A number handed out by the application may be the number of somebody else in Pritomnost, where the staff is looked up by it. */
+    private function typesRefused(): array
+    {
+        return $this->person()->user_type !== UserType::EMPLOYEE && PritomnostGateway::isHandedOut($this->person()->personal_id)
+            ? [Rule::notIn([UserType::EMPLOYEE->value])]
+            : [];
+    }
+
+    /** Without the number the absences already written for the trips of the person could not be moved or removed. */
+    private function leavesTheStaffOfPritomnost(): bool
+    {
+        return $this->person()->user_type === UserType::EMPLOYEE && $this->person()->pritomnostUser !== null;
     }
 
     /** @return array<string, mixed> columns of the person */

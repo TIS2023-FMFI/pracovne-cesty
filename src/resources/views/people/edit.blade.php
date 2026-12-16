@@ -38,7 +38,7 @@
                         @error('user_type')<p class="invalid-feedback">{{ $message }}</p>@enderror
                     </div>
                     <div class="col-md-8 col-12" x-show="type !== '{{ UserType::EMPLOYEE->value }}'">
-                        <x-simple-input name="personal_id_dochadzka" label="Osobné číslo v Dochádzke (prázdne, ak v Dochádzke nie je)" :value="$person->personal_id_dochadzka ?? ''"/>
+                        <x-simple-input name="personal_id_dochadzka" label="Osobné číslo v Dochádzke (prázdne, ak v Dochádzke nie je)" :value="$person->personal_id_dochadzka ?? ($person->user_type === UserType::EMPLOYEE ? $person->pritomnostUser?->personal_id : null) ?? ''"/>
                     </div>
                 </div>
                 <p class="small text-muted mb-0">Podľa typu sa vyberajú údaje a dokumenty cesty; zmena sa týka aj už založených ciest. Študent a externista uvádzajú bydlisko a prínos cesty a majú Dohodu o náhrade.</p>

@@ -75,6 +75,12 @@ class PritomnostGateway
                 ->where('personal_id', '<', self::FIRST_PLACEHOLDER_PERSONAL_ID)->exists();
     }
 
+    /** Whether the personal number is a placeholder of the application, not a number of the staff. */
+    public static function isHandedOut(?string $personalNumber): bool
+    {
+        return (int) $personalNumber >= self::FIRST_PLACEHOLDER_PERSONAL_ID;
+    }
+
     /** Whether the traveller has an account in Pritomnost, so that their absences can be written there. */
     public function knows(User $traveller): bool
     {
