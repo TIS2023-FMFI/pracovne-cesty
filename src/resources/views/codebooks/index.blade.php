@@ -19,6 +19,7 @@
                     </div>
                 @endforeach
             </div>
+            <p class="small text-muted">Pripomienka sa posiela raz, presne v zadaný deň po návrate. Ak počet dní znížite, ľudia, ktorým tento deň už prešiel, ju nedostanú.</p>
             <div class="d-flex justify-content-end"><x-button color="danger">Uložiť lehoty</x-button></div>
         </form>
     </x-content-box>
