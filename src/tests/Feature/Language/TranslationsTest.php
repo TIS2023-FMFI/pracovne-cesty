@@ -65,6 +65,20 @@ class TranslationsTest extends DatabaseTestCase
         $this->assertSame([], $missing);
     }
 
+    public function test_the_messages_and_field_names_of_the_forms_are_translated(): void
+    {
+        $untranslated = [];
+        foreach ($this->sources('app/Http/Requests') as $path => $source) {
+            preg_match_all('/function (?:messages|attributes)\(\).*?\n    \}/su', $source, $methods);
+            foreach ($methods[0] as $method) {
+                preg_match_all('/=> '.self::TEXT.'/u', $method, $found);
+                $untranslated = [...$untranslated, ...array_map(static fn (string $text) => $path.': '.$text, $found[1])];
+            }
+        }
+
+        $this->assertSame([], $untranslated);
+    }
+
     public function test_no_slovak_text_in_the_templates_is_left_outside_the_translation(): void
     {
         $untranslated = [];

@@ -30,8 +30,8 @@ abstract class PersonalDataRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'first_name' => 'meno', 'last_name' => 'priezvisko', 'department' => 'pracovisko', 'address' => 'bydlisko',
-            'academic_degrees' => 'tituly pred menom', 'academic_degrees_after' => 'tituly za menom', 'email' => 'e-mail',
+            'first_name' => __('meno'), 'last_name' => __('priezvisko'), 'department' => __('pracovisko'), 'address' => __('bydlisko'),
+            'academic_degrees' => __('tituly pred menom'), 'academic_degrees_after' => __('tituly za menom'), 'email' => __('e-mail'),
         ];
     }
 

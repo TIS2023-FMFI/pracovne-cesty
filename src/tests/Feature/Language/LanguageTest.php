@@ -39,6 +39,14 @@ class LanguageTest extends DatabaseTestCase
         $this->post('/language/de')->assertNotFound();
     }
 
+    public function test_the_switch_on_the_page_of_a_refused_request_leads_home(): void
+    {
+        $trip = BusinessTrip::factory()->create();
+
+        $this->from(route('trip.confirm', $trip))->post(route('language', Language::ENGLISH))->assertRedirect(route('homepage'));
+        $this->from(route('instructions'))->post(route('language', Language::ENGLISH))->assertRedirect(route('instructions'));
+    }
+
     public function test_the_choice_of_somebody_signed_in_is_kept_in_the_account(): void
     {
         $person = User::factory()->employee()->create();

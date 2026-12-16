@@ -774,5 +774,16 @@
     "Meno a priezvisko": "Name",
     "Vyplňte osobné číslo v Dochádzke, inak by sa neprítomnosti tohto človeka prestali zapisovať.": "Fill in the personal number in the attendance system, otherwise the absences of this person would no longer be recorded.",
     "Tento účet má len pridelené číslo, nie osobné číslo zamestnanca. Zamestnanec sa do Pracovných ciest prihlási účtom z Prítomnosti.": "This account has only an assigned number, not the personal number of an employee. An employee logs in to Business trips with their account from the attendance system.",
-    "Pripomienka sa posiela raz, presne v zadaný deň po návrate. Ak počet dní znížite, ľudia, ktorým tento deň už prešiel, ju nedostanú.": "The reminder is sent once, exactly on the given day after the return. If you lower the number, people for whom that day has passed will not get it."
+    "Pripomienka sa posiela raz, presne v zadaný deň po návrate. Ak počet dní znížite, ľudia, ktorým tento deň už prešiel, ju nedostanú.": "The reminder is sent once, exactly on the given day after the return. If you lower the number, people for whom that day has passed will not get it.",
+    "meno": "first name",
+    "priezvisko": "surname",
+    "heslo": "password",
+    "prihlasovacie meno": "username",
+    "pracovisko": "department",
+    "bydlisko": "home address",
+    "tituly pred menom": "degrees before the name",
+    "tituly za menom": "degrees after the name",
+    "Akronym projektu": "Project acronym",
+    "Potvrdenie :attribute sa nezhoduje.": "The confirmation of the :attribute does not match.",
+    "zdroj financovania": "source of funding"
 }

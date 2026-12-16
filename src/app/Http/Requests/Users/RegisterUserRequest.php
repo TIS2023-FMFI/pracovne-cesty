@@ -67,7 +67,7 @@ class RegisterUserRequest extends FormRequest
             'max' => __('Pole :attribute môže mať maximálne :max znakov.'),
             'email' => __('Pole :attribute musí byť platná e-mailová adresa.'),
             'unique' => __('Pole :attribute už bolo zaregistrované.'),
-            'confirmed' => 'Potvrdenie :attribute sa nezhoduje.',
+            'confirmed' => __('Potvrdenie :attribute sa nezhoduje.'),
             'min' => __('Pole :attribute musí obsahovať aspoň :min znakov.'),
         ];
     }
@@ -75,11 +75,11 @@ class RegisterUserRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'first_name' => 'meno',
-            'last_name' => 'priezvisko',
+            'first_name' => __('meno'),
+            'last_name' => __('priezvisko'),
             'email' => __('e-mail'),
-            'password' => 'heslo',
-            'username' => 'prihlasovacie meno',
+            'password' => __('heslo'),
+            'username' => __('prihlasovacie meno'),
         ];
     }
 }

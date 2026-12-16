@@ -52,8 +52,8 @@ class SppSymbolRequest extends FormRequest
             'financial_centre' => __('finančné centrum'),
             'grantee' => __('príjemca'),
             'agency' => __('Agentúra'),
-            'acronym' => 'Akronym projektu',
-            'source' => 'zdroj financovania',
+            'acronym' => __('Akronym projektu'),
+            'source' => __('zdroj financovania'),
         ];
     }
 
