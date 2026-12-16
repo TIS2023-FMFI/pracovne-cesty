@@ -76,6 +76,16 @@ class PeopleTest extends DatabaseTestCase
             ->assertSessionHasNoErrors();
     }
 
+    public function test_a_person_is_linked_and_gets_the_email_kept_in_pritomnost_at_once(): void
+    {
+        $inPritomnost = PritomnostUser::factory()->create();
+        $person = User::factory()->extern()->create(['personal_id' => null]);
+
+        $this->changeCard($person, ['personal_id' => $inPritomnost->personal_id, 'email' => $inPritomnost->email])->assertSessionHasNoErrors();
+
+        $this->assertSame($inPritomnost->email, $person->fresh()->email);
+    }
+
     public function test_an_email_of_another_account_is_refused(): void
     {
         $other = User::factory()->extern()->create();

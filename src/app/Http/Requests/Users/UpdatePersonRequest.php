@@ -24,7 +24,7 @@ class UpdatePersonRequest extends PersonalDataRequest
         return $this->personalDataRules() + [
             'email' => $this->isKeptByPritomnost()
                 ? 'exclude'
-                : [...EmailAddress::rules(), new UnusedEmail($this->person())],
+                : [...EmailAddress::rules(), new UnusedEmail($this->person(), $this->input(self::PERSONAL_NUMBER))],
             'user_type' => ['required', Rule::enum(UserType::class)],
             // Without the number the person could not log in with Pritomnost any more nor would their absences be written
             self::PERSONAL_NUMBER => [$this->isKeptByPritomnost() ? 'required' : 'nullable', 'bail', 'integer', new FreePersonalNumber($this->person())],

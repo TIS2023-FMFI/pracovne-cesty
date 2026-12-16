@@ -10,6 +10,7 @@ use App\Enums\UserType;
 use App\Models\PritomnostUser;
 use App\Models\User;
 use App\Services\PritomnostGateway;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -47,13 +48,13 @@ final readonly class Login
         $account = match ($match->reason) {
             AccountMatchReason::LINKED => $match->account,
             AccountMatchReason::SAME_PERSON => $this->linked($match->account, $person),
-            AccountMatchReason::NOBODY => self::newAccountOf($person),
+            AccountMatchReason::NOBODY => $this->newAccountOf($person),
             default => null,
         };
 
         if ($account === null) {
             Log::warning('Pritomnost user was not logged in, the account needs linking', [
-                'pritomnost_user_id' => $person->id, 'account_id' => $match->account->id, 'reason' => $match->reason->value,
+                'pritomnost_user_id' => $person->id, 'account_id' => $match->account?->id, 'reason' => $match->reason->value,
             ]);
 
             return LoginOutcome::NEEDS_LINKING;
@@ -88,9 +89,21 @@ final readonly class Login
         return $account;
     }
 
-    private static function newAccountOf(PritomnostUser $person): User
+    /** @return User|null null when another account got the same username or e-mail in the meantime */
+    private function newAccountOf(PritomnostUser $person): ?User
     {
-        return User::create([
+        try {
+            return User::create(self::dataOfNewAccount($person));
+        } catch (UniqueConstraintViolationException) {
+            // The same person logging in twice at once has created it already
+            return User::where('personal_id', $person->personal_id)->first();
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private static function dataOfNewAccount(PritomnostUser $person): array
+    {
+        return [
             'personal_id' => $person->personal_id,
             'user_type' => UserType::ofPersonalNumber($person->personal_id),
             'username' => $person->username,
@@ -100,7 +113,7 @@ final readonly class Login
             'last_name' => $person->surname,
             'email' => $person->email,
             'status' => UserStatus::ACTIVE,
-        ]);
+        ];
     }
 
     /** The name, the username and the e-mail are changed only in Pritomnost. One that another account has is left as it was. */
