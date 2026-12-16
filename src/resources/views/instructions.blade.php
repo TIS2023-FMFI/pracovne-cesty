@@ -17,7 +17,7 @@
             <p></p>
             <strong>{{ __('Stav cesty') }}: {{ TripState::CONFIRMED->label() }}</strong><x-state-icon :state=TripState::CONFIRMED/>
             <p></p>
-            <li>{{ __('Vedenie katedry v systéme Prítomnosť na pracovisku schváli neprítomnosť cestujúceho v dňoch/hodinách cesty. V prípade, že cestu neschváli, v systéme Cesty ju bude treba stornovať ručne (tým sa aj zmaže zo systému Prítomnosť).') }}</li>
+            <li>{{ __('Vedenie katedry na stránke „Neprítomnosti na schválenie“ (alebo v systéme Prítomnosť na pracovisku) schváli neprítomnosť cestujúceho v dňoch/hodinách cesty. V prípade, že cestu neschváli, v systéme Cesty ju bude treba stornovať ručne (tým sa aj zmaže zo systému Prítomnosť).') }}</li>
             <p></p>
             <strong>{{ __('Stav cesty') }}: {{ TripState::CONFIRMED->label() }}</strong><x-state-icon :state=TripState::CONFIRMED/>
             <p></p>
@@ -34,6 +34,9 @@
           <p></p>
           <p>{{ __('V stavoch Nová alebo Potvrdená môže cestujúci požiadať o stornovanie cesty (cesta prejde do stavu Žiadosť o stornovanie). Sekretariát vie cestu stornovať v stave Nová alebo na žiadosť cestujúceho, ktorú urobil v stave Nová alebo Potvrdená. Stornovaná cesta sa zmaže z Prítomnosti na pracovisku a v systéme Pracovné cesty zostane evidovaná v stave Stornovaná.') }}</p>
           <p></p>
+          <x-content-section :title="__('Prihlásenie')">
+          <p>{{ __('Zamestnanci a doktorandi sa prihlasujú menom a heslom zo systému Prítomnosť na pracovisku; tam si menia aj heslo, meno a e-mail. Kto v Prítomnosti nie je, dostane od sekretariátu pozvánku na registráciu. Na vlastnom zariadení môžete zaškrtnúť „Zapamätať na tomto zariadení“, prihlásenie potom platí 30 dní.') }}</p>
+          </x-content-section>
           <x-content-section :title="__('Môj profil')">
           <p>{{ __('Osobné údaje, číslo účtu a predvoľby novej cesty (miesta, časy, dopravný prostriedok, ŠPP prvok) si nastavíte v profile; otvoríte ho kliknutím na svoje meno vpravo hore. Formulár cesty údaje z profilu preberá a pýta sa len na to, čo v profile chýba.') }}</p>
           </x-content-section>

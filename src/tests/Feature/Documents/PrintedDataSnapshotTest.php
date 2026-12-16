@@ -151,7 +151,9 @@ class PrintedDataSnapshotTest extends DatabaseTestCase
         $trip = $this->filled(BusinessTrip::factory()->foreign()->completed(), TripTypeKind::FOREIGN);
         $trip->update([
             'meals_reimbursement' => true,
-            'conference_fee_id' => ConferenceFee::factory()->create(['amount' => '120.00'])->id,
+            'conference_fee_id' => ConferenceFee::factory()->create([
+                'amount' => '120.00', 'organiser_name' => 'Hahn PLC', 'iban' => 'ES8903211188473737407421',
+            ])->id,
             'expense_estimation' => '350',
         ]);
 
