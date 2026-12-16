@@ -10,6 +10,7 @@ use App\Models\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
 use Tests\Support\PdfText;
+use Tests\Support\PrintsDocuments;
 
 /**
  * A trip "bez náhrady" pays nothing out: it has no control sheet and no payment order, its reports say
@@ -18,6 +19,8 @@ use Tests\Support\PdfText;
  */
 class DocumentsWithoutReimbursementTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     private const WITHOUT_REIMBURSEMENT_TEXT = 'Bez náhrady';
 
     private const NOT_CLAIMED_TEXT = 'Nenárokujem si';
@@ -59,8 +62,7 @@ class DocumentsWithoutReimbursementTest extends DatabaseTestCase
     {
         $trip = $this->tripWithoutReimbursement(['conference_fee_id' => ConferenceFee::factory()->create()->id]);
 
-        $this->actingAs($trip->user)
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]))
+        $this->printed($trip, $document)
             ->assertForbidden();
     }
 
@@ -71,7 +73,7 @@ class DocumentsWithoutReimbursementTest extends DatabaseTestCase
 
         $this->actingAs($trip->user)->get(route('trip.edit', $trip))
             ->assertOk()
-            ->assertDontSee(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]), false);
+            ->assertDontSee('Vytvoriť: '.$document->inSlovak());
     }
 
     #[DataProvider('documentsOfAPaidTripOnly')]
@@ -80,7 +82,7 @@ class DocumentsWithoutReimbursementTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->confirmed()->create(['conference_fee_id' => ConferenceFee::factory()->create()->id]);
 
         $this->actingAs($trip->user)->get(route('trip.edit', $trip))
-            ->assertSee(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]), false);
+            ->assertSee('Vytvoriť: '.$document->inSlovak());
     }
 
     #[DataProvider('reports')]
@@ -150,8 +152,7 @@ class DocumentsWithoutReimbursementTest extends DatabaseTestCase
     private function textOf(BusinessTrip $trip, DocumentType $document): string
     {
         return PdfText::of(
-            $this->actingAs($trip->user)
-                ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]))
+            $this->printed($trip, $document)
                 ->assertOk()
         );
     }

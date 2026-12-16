@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Access;
 
+use App\Enums\DocumentType;
 use App\Enums\ReceiptKind;
 use App\Models\BusinessTrip;
+use App\Models\IssuedDocument;
 use App\Models\User;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
@@ -30,7 +32,9 @@ class RouteAccessTest extends DatabaseTestCase
         'trip.edit' => ['get', ['owner', 'secretariat', 'admin', 'management']],
         'trip.update' => ['put', ['owner', 'secretariat', 'admin']],
         'trip.add-comment' => ['put', ['owner', 'secretariat', 'admin']],
-        'trip.export' => ['get', ['owner', 'secretariat', 'admin', 'management']],
+        'trip.form' => ['get', ['owner', 'secretariat', 'admin', 'management']],
+        'trip.documents.issue' => ['post', ['owner', 'secretariat', 'admin']],
+        'trip.documents.download' => ['get', ['owner', 'secretariat', 'admin', 'management']],
         'trip.attachment' => ['get', ['owner', 'secretariat', 'admin', 'management']],
         'trip.attachment.replace' => ['put', ['owner', 'secretariat', 'admin']],
         'trip.receipts.store' => ['post', ['owner', 'secretariat', 'admin']],
@@ -150,6 +154,7 @@ class RouteAccessTest extends DatabaseTestCase
     private function address(string $route, BusinessTrip $trip): string
     {
         $parameters = match (true) {
+            $route === 'trip.documents.download' => [$trip, $this->documentOf($trip)],
             in_array($route, ['trip.receipt', 'trip.receipt.delete'], true) => [$trip, $trip->receipts()->sole()],
             in_array($route, ['trip.index', 'trip.create', 'trip.store'], true) => [],
             str_starts_with($route, 'trip.') => [$trip, 'fileType' => self::UNKNOWN_DOCUMENT],
@@ -159,6 +164,15 @@ class RouteAccessTest extends DatabaseTestCase
         };
 
         return route($route, $parameters);
+    }
+
+    /** Its file is lost, which the door does not mind. */
+    private function documentOf(BusinessTrip $trip): IssuedDocument
+    {
+        return IssuedDocument::create([
+            'business_trip_id' => $trip->id, 'document_type' => DocumentType::CONTROL_SHEET, 'file_name' => 'x.docx',
+            'content_type' => 'x', 'stored_path' => 'documents/lost.docx', 'issued_by' => $trip->user_id,
+        ]);
     }
 
     /** What an action needs before it decides who may do it. */

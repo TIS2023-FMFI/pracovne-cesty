@@ -385,7 +385,8 @@ class TripLifecycleTest extends DatabaseTestCase
             'edit' => ['put', 'trip.update'],
             'note' => ['put', 'trip.add-comment'],
             'request cancellation' => ['put', 'trip.request-cancel'],
-            'export' => ['get', 'trip.export'],
+            'trip form' => ['get', 'trip.form'],
+            'document' => ['post', 'trip.documents.issue'],
             'attachment' => ['get', 'trip.attachment'],
         ];
     }

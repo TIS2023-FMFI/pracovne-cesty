@@ -50,6 +50,7 @@
                     <div class="col-md-6 col-12"><x-simple-input name="password" type="password" label="Nové heslo (prázdne = nemení sa)" autocomplete="new-password"/></div>
                     <div class="col-md-6 col-12"><x-simple-input name="password_confirmation" type="password" label="Nové heslo ešte raz" autocomplete="new-password"/></div>
                 </div>
+                <p class="small text-muted">Heslo platí len pre Pracovné cesty, v Prítomnosti sa nezmení.</p>
                 <div class="d-flex justify-content-end"><x-button color="danger">Zmeniť</x-button></div>
             </form>
         </x-content-box>

@@ -7,11 +7,11 @@ use App\Models\BusinessTrip;
 use App\Models\ConferenceFee;
 use App\Models\User;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
 use Tests\Support\PdfText;
+use Tests\Support\PrintsDocuments;
 use Tests\Support\XlsxText;
 
 /**
@@ -20,9 +20,9 @@ use Tests\Support\XlsxText;
  */
 class DocumentExportEdgeCasesTest extends DatabaseTestCase
 {
-    private const PDF_CONTENT_TYPE = 'application/pdf';
+    use PrintsDocuments;
 
-    private const PRINTING_FAILED_MESSAGE = 'Dokument sa nepodarilo vytvoriť.';
+    private const PDF_CONTENT_TYPE = 'application/pdf';
 
     protected function setUp(): void
     {
@@ -86,7 +86,7 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->confirmed()->create();
 
-        $this->actingAs($trip->user)->get(route('trip.export', ['trip' => $trip, 'fileType' => 99]))->assertNotFound();
+        $this->actingAs($trip->user)->post(route('trip.documents.issue', $trip), ['fileType' => 99])->assertNotFound();
     }
 
     public static function unusableDocumentTypes(): array
@@ -99,15 +99,14 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->confirmed()->create();
 
-        $this->actingAs($trip->user)->get(route('trip.export', ['trip' => $trip] + $query))->assertNotFound();
+        $this->actingAs($trip->user)->post(route('trip.documents.issue', $trip), $query)->assertNotFound();
     }
 
     public function test_the_secretariat_prints_documents_of_any_trip(): void
     {
         $trip = BusinessTrip::factory()->foreign()->confirmed()->create();
 
-        $response = $this->actingAs(User::factory()->secretariat()->create())
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => DocumentType::FOREIGN_TRIP_AFFIDAVIT->value]));
+        $response = $this->printed($trip, DocumentType::FOREIGN_TRIP_AFFIDAVIT, User::factory()->secretariat()->create());
 
         $this->assertPdf($response);
     }
@@ -230,18 +229,7 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
 
     private function export(BusinessTrip $trip, DocumentType $document): TestResponse
     {
-        return $this->actingAs($trip->user)
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]));
-    }
-
-    private function assertExportFailedBecause(TestResponse $response, string $cause): void
-    {
-        $response->assertStatus(500);
-        $response->assertExactJson(['error' => self::PRINTING_FAILED_MESSAGE]);
-        Log::shouldHaveReceived('error')->withArgs(
-            fn ($message, $context = []) => isset($context['exception'])
-                && str_contains($context['exception']->getMessage(), $cause)
-        );
+        return $this->printed($trip, $document);
     }
 
     private function assertPdf(TestResponse $response): void

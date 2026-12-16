@@ -108,6 +108,12 @@ class BusinessTrip extends Model
 
     // Foreign relationships
 
+    /** Every official document made for the trip, the latest first. */
+    public function issuedDocuments(): HasMany
+    {
+        return $this->hasMany(IssuedDocument::class)->orderByDesc('id');
+    }
+
     /** Receipts for the expenses (release 1.8), oldest first within each kind. */
     public function receipts(): HasMany
     {

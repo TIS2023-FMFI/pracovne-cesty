@@ -35,7 +35,7 @@ class ManagementViewTest extends DatabaseTestCase
             ->assertSee(self::ADDRESS)
             ->assertSee(self::IBAN)
             ->assertSee(self::RECEIPT)
-            ->assertSee('Dokumenty na stiahnutie')
+            ->assertSee('Formulár cesty')
             ->assertDontSee('Pridať doklad')
             ->assertDontSee('Poznámka k ceste')
             ->assertDontSee('Potvrdiť údaje')

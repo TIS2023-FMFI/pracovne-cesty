@@ -88,10 +88,19 @@ Route::controller(BusinessTripController::class)
                     ->can('update', 'trip')
                     ->name('add-comment');
 
-                // Export the trip details as the selected document
-                Route::get('/{trip}/export', [TripDocumentController::class, 'show'])
+                // All data of the trip as a PDF, from the current data
+                Route::get('/{trip}/form', [TripDocumentController::class, 'tripForm'])
                     ->can('view', 'trip')
-                    ->name('export');
+                    ->name('form');
+
+                // Make an official document and keep it with the trip; download one made earlier
+                Route::post('/{trip}/documents', [TripDocumentController::class, 'issue'])
+                    ->can('update', 'trip')
+                    ->name('documents.issue');
+                Route::get('/{trip}/documents/{issuedDocument}', [TripDocumentController::class, 'download'])
+                    ->scopeBindings()
+                    ->can('view', 'trip')
+                    ->name('documents.download');
 
                 // Download attachment in the trip
                 Route::get('/{trip}/attachment', [TripAttachmentController::class, 'show'])

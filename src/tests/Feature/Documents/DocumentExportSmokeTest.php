@@ -10,6 +10,7 @@ use Database\Factories\BusinessTripFactory;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
+use Tests\Support\PrintsDocuments;
 
 /**
  * Every document the application prints really comes out of pdflatex as a PDF.
@@ -17,6 +18,8 @@ use Tests\DatabaseTestCase;
  */
 class DocumentExportSmokeTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     private const PDF_SIGNATURE = '%PDF-';
 
     protected function setUp(): void
@@ -56,8 +59,7 @@ class DocumentExportSmokeTest extends DatabaseTestCase
     {
         $trip = $tripFactory()->create();
 
-        $response = $this->actingAs($trip->user)
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]));
+        $response = $this->printed($trip, $document);
 
         $response->assertOk();
         $response->assertHeader('content-type', 'application/pdf');

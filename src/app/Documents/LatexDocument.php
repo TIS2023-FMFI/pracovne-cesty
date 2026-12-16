@@ -6,9 +6,7 @@ use App\Enums\DocumentType;
 use App\Models\BusinessTrip;
 use App\Support\DocumentSettings;
 use App\Support\PrintableText;
-use Illuminate\Support\Facades\Log;
 use Ismaelw\LaraTeX\LaraTeX;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * A PDF document typeset by LaTeX from resources/views/latex (Template Method: each document gives its
@@ -31,18 +29,13 @@ abstract class LatexDocument implements TripDocument
         return null;
     }
 
-    public function extension(): string
+    public function produce(): ProducedFile
     {
-        return 'pdf';
-    }
-
-    public function download(string $fileName): BinaryFileResponse
-    {
-        $templatePath = 'latex.'.$this->type()->fileName();
-        Log::info('Creating PDF object with template view path: '.$templatePath);
-
-        return (new LaraTeX($templatePath))
+        $path = tempnam(sys_get_temp_dir(), 'document');
+        (new LaraTeX('latex.'.$this->type()->fileName()))
             ->with(PrintableText::cleanAll($this->values() + $this->settings->forTemplates()))
-            ->download($fileName);
+            ->savePdf($path);
+
+        return ProducedFile::pdf($path);
     }
 }

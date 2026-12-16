@@ -728,45 +728,24 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         @endif
 
         {{-- The trip form is printable in every state; the official documents once the trip is confirmed --}}
-        <x-content-section title="Dokumenty na stiahnutie">
+        <x-content-section title="Dokumenty" id="dokumenty">
             <x-slot:description>
-                Tu sa nachádzajú všetky relevantné dokumenty k ceste podľa jej stavu a typu používateľa. Ak v ceste
-                urobíte nejaké zmeny, nezabudnite ich vo formulári uložiť, aby ste v dokumentoch vždy mali aktuálne údaje.
+                Dokument sa vytvorí z uložených údajov cesty a ostane pri nej tak, ako bol vytvorený. Ak potom cestu
+                zmeníte, vytvorte ho znova. Formulár cesty sa neukladá, vždy obsahuje aktuálne údaje.
             </x-slot:description>
 
-            <div>
-                <x-document-export-icon :id="$trip->id" :docType="DocumentType::TRIP_FORM"/>
-
-                @if($tripState != TripState::NEW)
-                @if($tripUserType->hasCompensationAgreement())
-                <x-document-export-icon :id="$trip->id" :docType="DocumentType::COMPENSATION_AGREEMENT"/>
-                @endif
-
-                @if($wantsConferenceFee && !$trip->without_reimbursement)
-                <x-document-export-icon :id="$trip->id" :docType="DocumentType::PAYMENT_ORDER"/>
-                <x-document-export-icon :id="$trip->id" :docType="DocumentType::CONTROL_SHEET"/>
-                @endif
-
-                @if($tripType == TripType::FOREIGN)
-                <x-document-export-icon :id="$trip->id" :docType="DocumentType::FOREIGN_TRIP_AFFIDAVIT"/>
-                @endif
-
-                @if($trip->receipts->isNotEmpty())
-                <a class="btn" href="{{ route('trip.receipts', $trip) }}">
+            <div class="mb-3">
+                <a class="btn btn-outline-dark rounded-0" href="{{ route('trip.form', $trip) }}">
+                    <i class="fa-solid {{ DocumentType::TRIP_FORM->icon() }} mr-2" aria-hidden="true"></i>{{ DocumentType::TRIP_FORM->inSlovak() }}
+                </a>
+                @if($trip->receipts->isNotEmpty() && $tripState != TripState::NEW)
+                <a class="btn btn-outline-dark rounded-0" href="{{ route('trip.receipts', $trip) }}">
                     <i class="fa fa-file-archive mr-2" aria-hidden="true"></i>Všetky doklady k nákladom (ZIP)
                 </a>
                 @endif
-
-                @if(in_array($tripState, [TripState::COMPLETED, TripState::CLOSED]))
-                @if($tripType == TripType::FOREIGN)
-                <x-document-export-icon :id="$trip->id" :docType="DocumentType::FOREIGN_REPORT"/>
-                @else
-                <x-document-export-icon :id="$trip->id" :docType="DocumentType::DOMESTIC_REPORT"/>
-                @endif
-                @endif
-
-                @endif
             </div>
+
+            <x-trip-documents :trip="$trip" :types="$documentTypes"/>
         </x-content-section>
 
 

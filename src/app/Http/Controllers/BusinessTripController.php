@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Documents\PersonalNumber;
+use App\Enums\DocumentType;
 use App\Enums\Permission;
 use App\Models\BusinessTrip;
 use App\Models\TripPreferences;
@@ -199,6 +200,7 @@ class BusinessTripController extends Controller
             'options' => TripFormOptions::forTripSeenBy($trip, Auth::user()),
             'days' => $days,
             'personalNumber' => PersonalNumber::on($trip, DocumentSettings::current()),
+            'documentTypes' => DocumentType::offeredFor($trip, DocumentSettings::current()),
             'listUrl' => $this->rememberedListUrl(),
         ]);
     }

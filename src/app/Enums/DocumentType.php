@@ -38,6 +38,33 @@ enum DocumentType: int
         };
     }
 
+    /**
+     * The official documents the trip has now: none until it is confirmed, then those that do not refuse it.
+     *
+     * @return list<self>
+     */
+    public static function offeredFor(BusinessTrip $trip, DocumentSettings $settings): array
+    {
+        if ($trip->state === TripState::NEW) {
+            return [];
+        }
+
+        return array_values(array_filter(self::cases(),
+            static fn (self $type) => $type->isKept() && $type->documentFor($trip, $settings)->refusal() === null));
+    }
+
+    /** The official documents are kept with the trip; the trip form is only a view of its current data. */
+    public function isKept(): bool
+    {
+        return $this !== self::TRIP_FORM;
+    }
+
+    /** Identifiers look like 2026/0457: characters not allowed in a file name become dashes. */
+    public function downloadNameFor(BusinessTrip $trip, string $extension): string
+    {
+        return str_replace(['/', '\\'], '-', "{$trip->sofia_id}_{$trip->user->last_name}_{$this->fileName()}.{$extension}");
+    }
+
     public function fileName(): string
     {
         return match ($this) {

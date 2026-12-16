@@ -9,6 +9,7 @@ use App\Models\SppSymbol;
 use App\Models\User;
 use Tests\DatabaseTestCase;
 use Tests\Support\PdfText;
+use Tests\Support\PrintsDocuments;
 use Tests\Support\TripForm;
 
 /**
@@ -17,6 +18,8 @@ use Tests\Support\TripForm;
  */
 class DeactivatedSppSymbolTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     private SppSymbol $symbol;
 
     private BusinessTrip $trip;
@@ -65,8 +68,7 @@ class DeactivatedSppSymbolTest extends DatabaseTestCase
             $this->markTestSkipped('Needs pdflatex and pdftotext.');
         }
 
-        $text = PdfText::of($this->actingAs($this->trip->user)
-            ->get(route('trip.export', ['trip' => $this->trip, 'fileType' => DocumentType::DOMESTIC_REPORT->value]))
+        $text = PdfText::of($this->printed($this->trip, DocumentType::DOMESTIC_REPORT)
             ->assertOk());
 
         $this->assertStringContainsString('X-PLACEHOLDER', $text);
