@@ -127,6 +127,9 @@
     </header>
 
     <main class="container my-3 mb-5">
+        @guest
+            <x-flash-message/>
+        @endguest
         {{$slot}}
     </main>
 
@@ -136,7 +139,9 @@
         </div>
     </footer>
 
-    <x-flash-message/>
+    @auth
+        <x-flash-message/>
+    @endauth
 </body>
 
 </html>

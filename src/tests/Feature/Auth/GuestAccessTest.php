@@ -46,4 +46,11 @@ class GuestAccessTest extends DatabaseTestCase
             ->assertSee('Na túto stránku nemáte prístup.')
             ->assertDontSee('This action is unauthorized');
     }
+
+    public function test_the_request_to_log_in_does_not_cover_the_login_form(): void
+    {
+        $this->withSession(['warning' => 'Najprv sa prihláste.'])->get(route('homepage'))
+            ->assertSee('Najprv sa prihláste.')
+            ->assertDontSee('fixed-top');
+    }
 }
