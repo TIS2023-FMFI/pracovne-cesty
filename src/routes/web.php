@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Permission;
+use App\Http\Controllers\AbsenceApprovalController;
 use App\Http\Controllers\BusinessTripController;
 use App\Http\Controllers\CodebookController;
 use App\Http\Controllers\DocumentSettingsController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Trips\TripDocumentController;
 use App\Http\Controllers\Trips\TripNoteController;
 use App\Http\Controllers\Trips\TripStateController;
 use App\Http\Controllers\UserController;
+use App\Services\AbsenceApproval;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -220,6 +222,16 @@ Route::controller(ProfileController::class)
         Route::put('/login', 'changeLogin')
             ->middleware('throttle:change-login')
             ->name('login');
+    });
+
+// The head of the department approves the absences of trips
+Route::controller(AbsenceApprovalController::class)
+    ->prefix('absences')
+    ->name('absences.')
+    ->middleware(['auth', Authorize::using(AbsenceApproval::GATE)])
+    ->group(static function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/', 'approve')->name('approve');
     });
 
 // The people with an account

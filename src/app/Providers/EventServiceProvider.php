@@ -9,7 +9,6 @@ use App\Events\TripClosed;
 use App\Events\TripConfirmed;
 use App\Events\TripCreated;
 use App\Events\TripUpdated;
-use App\Listeners\AskToApproveAbsences;
 use App\Listeners\NotifySecretariatOfCancellationRequest;
 use App\Listeners\NotifySecretariatOfNewTrip;
 use App\Listeners\NotifySecretariatOfNote;
@@ -35,7 +34,7 @@ class EventServiceProvider extends ServiceProvider
         ],
         TripCreated::class => [NotifySecretariatOfNewTrip::class],
         TripUpdated::class => [NotifySecretariatOfTripUpdate::class],
-        TripConfirmed::class => [NotifyTravellerOfConfirmation::class, AskToApproveAbsences::class],
+        TripConfirmed::class => [NotifyTravellerOfConfirmation::class],
         TripCancelled::class => [NotifyTravellerOfCancellation::class],
         CancellationRequested::class => [NotifySecretariatOfCancellationRequest::class],
         TripClosed::class => [NotifyTravellerOfClosing::class],

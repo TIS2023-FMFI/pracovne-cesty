@@ -2,15 +2,15 @@
 
 namespace Tests\Feature\Trips;
 
-use App\Enums\PositionTitle;
+use App\Enums\PritomnostAbsenceConfirmedStatus;
 use App\Enums\PritomnostAbsenceType;
+use App\Enums\PritomnostUserStatus;
 use App\Enums\TripState;
-use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
-use App\Models\Staff;
 use App\Models\User;
+use App\Services\PritomnostGateway;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
@@ -23,11 +23,6 @@ use Tests\Support\TripForm;
 class TripPritomnostSyncTest extends DatabaseTestCase
 {
     private const IDENTIFIER = '2026-0042';
-
-    /** Personal number of the person who approves absences in Pritomnost, as set on the production server. */
-    private const ABSENCE_APPROVER_PERSONAL_ID = '10700490';
-
-    private const APPROVAL_REQUEST_TEMPLATE = 'emails.synced_trip_request_admin';
 
     private const DAYS_TAKEN = 'Cestujúci už má v Dochádzke na niektoré dni inú neprítomnosť, cesta sa na ne nezapísala: ';
 
@@ -100,27 +95,16 @@ class TripPritomnostSyncTest extends DatabaseTestCase
 
     public function test_the_note_on_the_linked_account_and_the_taken_days_are_both_told(): void
     {
-        $trip = BusinessTrip::factory()->for(User::factory()->extern())
+        $trip = BusinessTrip::factory()->for(User::factory()->extern()->create(['personal_id' => '4712']))
             ->between(Carbon::parse('2026-03-10 08:00'), Carbon::parse('2026-03-11 18:00'))->create();
-        $pritomnostUser = PritomnostUser::factory()->create(['personal_id' => '4712']);
+        $pritomnostUser = PritomnostUser::factory()->create(['personal_id' => '4712', 'status' => PritomnostUserStatus::DISABLED]);
         $this->absenceOf($pritomnostUser, '2026-03-11', PritomnostAbsenceType::SICK);
 
         $response = $this->actingAs($this->secretariat)
-            ->put(route('trip.confirm', $trip), ['sofia_id' => self::IDENTIFIER, 'dochadzka_id' => '4712']);
+            ->put(route('trip.confirm', $trip), ['sofia_id' => self::IDENTIFIER]);
 
-        $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'Osobné číslo 4712 patrí')
+        $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'je v Prítomnosti vypnutý')
             && str_contains($warning, "\n".self::DAYS_TAKEN.'11. 3. 2026.'));
-    }
-
-    public function test_nobody_is_asked_to_approve_absences_when_every_day_was_taken(): void
-    {
-        [$trip, $pritomnostUser] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-10 18:00');
-        $this->absenceOf($pritomnostUser, '2026-03-10', PritomnostAbsenceType::SICK);
-        PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
-
-        $this->confirm($trip);
-
-        Mail::assertNotSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->viewTemplate === self::APPROVAL_REQUEST_TEMPLATE);
     }
 
     public function test_changing_the_dates_names_the_days_another_absence_already_takes(): void
@@ -140,7 +124,6 @@ class TripPritomnostSyncTest extends DatabaseTestCase
     public function test_absences_written_when_the_planned_trip_was_re_dated_are_the_trips_own(): void
     {
         [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
-        $approver = PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
         $this->actingAs($trip->user)->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, [
             'country_id' => $trip->country_id,
             'datetime_start' => '2026-03-11T09:00',
@@ -152,34 +135,6 @@ class TripPritomnostSyncTest extends DatabaseTestCase
 
         $response->assertSessionMissing('warning');
         $this->assertSame(2, PritomnostAbsence::where('cesty_id', $trip->id)->count());
-        Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($approver->email));
-    }
-
-    public function test_confirming_asks_the_absence_approver_in_pritomnost_for_approval(): void
-    {
-        [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
-        $approver = PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
-
-        $this->confirm($trip);
-
-        Mail::assertSent(
-            SimpleMail::class,
-            fn (SimpleMail $mail) => $mail->hasTo($approver->email)
-                && $mail->viewTemplate === self::APPROVAL_REQUEST_TEMPLATE
-        );
-    }
-
-    public function test_the_absence_approver_is_the_department_chair_in_the_document_settings(): void
-    {
-        Staff::where('position', PositionTitle::DAI_CHAIR)->update(['personal_id' => '4711']);
-        [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
-        $newChair = PritomnostUser::factory()->create(['personal_id' => '4711']);
-        $formerChair = PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
-
-        $this->confirm($trip);
-
-        Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($newChair->email));
-        Mail::assertNotSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($formerChair->email));
     }
 
     public function test_trip_of_somebody_unknown_to_pritomnost_writes_nothing_there(): void
@@ -190,7 +145,6 @@ class TripPritomnostSyncTest extends DatabaseTestCase
 
         $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
         $this->assertSame(0, PritomnostAbsence::count());
-        Mail::assertNotSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->viewTemplate === self::APPROVAL_REQUEST_TEMPLATE);
     }
 
     public function test_cancelling_removes_the_absences_of_that_trip_only(): void
@@ -208,6 +162,48 @@ class TripPritomnostSyncTest extends DatabaseTestCase
         $this->assertSame(0, PritomnostAbsence::where('cesty_id', $trip->id)->count());
         $this->assertSame(2, PritomnostAbsence::where('cesty_id', $otherTrip->id)->count());
         $this->assertNotNull($unrelated->fresh());
+    }
+
+    /** A doctoral student who became an employee has a new record in Pritomnost; the absences of older trips stay in the former one. */
+    public function test_absences_written_under_the_former_record_of_the_traveller_are_found_by_the_trip(): void
+    {
+        [$cancelled, $former] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
+        $moved = BusinessTrip::factory()->for($cancelled->user)
+            ->between(Carbon::parse('2026-05-04 08:00'), Carbon::parse('2026-05-05 18:00'))->create();
+        $this->confirm($cancelled);
+        $this->confirm($moved, '2026-0043');
+        PritomnostAbsence::where('cesty_id', $moved->id)->update(['confirmation' => 1]);
+        $current = PritomnostUser::factory()->create();
+        $cancelled->user->update(['personal_id' => $current->personal_id]);
+
+        $this->actingAs($this->secretariat)->put(route('trip.cancel', $cancelled));
+        $moved->fresh()->update(['datetime_end' => Carbon::parse('2026-05-04 18:00')]);
+        app(PritomnostGateway::class)->moveTripAbsences($moved->fresh());
+
+        $this->assertSame(0, PritomnostAbsence::where('user_id', $former->id)->count());
+        $absence = PritomnostAbsence::sole();
+        $this->assertSame([$current->id, $moved->id, true], [$absence->user_id, $absence->cesty_id, $absence->confirmation]);
+    }
+
+    public function test_absences_are_not_written_for_a_traveller_outside_pritomnost(): void
+    {
+        $trip = BusinessTrip::factory()->create();
+
+        $this->assertTrue(app(PritomnostGateway::class)->recordTripAbsences($trip, PritomnostAbsenceConfirmedStatus::UNCONFIRMED)->failed());
+        $this->assertFalse(app(PritomnostGateway::class)->moveTripAbsences($trip)->failed());
+        $this->assertSame(0, PritomnostAbsence::count());
+    }
+
+    public function test_the_absences_move_with_the_trip_of_somebody_not_linked_any_more(): void
+    {
+        [$trip, $pritomnostUser] = $this->tripOfSomebodyKnownToPritomnost('2026-03-10 08:00', '2026-03-11 18:00');
+        $this->confirm($trip);
+        $trip->user->update(['personal_id' => null]);
+
+        $trip->fresh()->update(['datetime_end' => Carbon::parse('2026-03-10 18:00')]);
+        app(PritomnostGateway::class)->moveTripAbsences($trip->fresh());
+
+        $this->assertSame([$pritomnostUser->id, '2026-03-10'], [PritomnostAbsence::sole()->user_id, PritomnostAbsence::sole()->date_time->format('Y-m-d')]);
     }
 
     public function test_changing_the_dates_moves_the_absences(): void
@@ -264,18 +260,6 @@ class TripPritomnostSyncTest extends DatabaseTestCase
         $response->assertRedirect(route('trip.edit', $trip));
         $this->assertSame(TripState::COMPLETED, $trip->fresh()->state);
         $this->assertSame($absenceIdsBefore, PritomnostAbsence::orderBy('id')->pluck('id')->all());
-    }
-
-    public function test_the_approval_request_gives_the_date_the_slovak_way(): void
-    {
-        [$trip] = $this->tripOfSomebodyKnownToPritomnost('2026-03-05 08:00', '2026-03-06 18:00');
-        $approver = PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
-
-        $this->confirm($trip);
-
-        Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($approver->email)
-            && str_contains($mail->messageText, 'Dátum: 5. 3. 2026')
-            && str_contains($mail->subjectLine, '(5. 3. 2026)'));
     }
 
     /** @return array{BusinessTrip, PritomnostUser} */

@@ -5,84 +5,29 @@ namespace App\Services;
 use App\Enums\Language;
 use App\Enums\PritomnostAbsenceConfirmedStatus;
 use App\Enums\PritomnostAbsenceType;
-use App\Enums\PritomnostUserStatus;
-use App\Enums\UserStatus;
-use App\Enums\UserType;
-use App\Exceptions\PritomnostAccountNeedsLinking;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
 use App\Models\User;
 use Carbon\CarbonPeriod;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Gateway to Pritomnost, the attendance system of the faculty: the only place that writes to its database (connection
- * `dochadzka`) or takes accounts over from it. Writes are synchronous, so the caller learns at once whether they failed.
+ * `dochadzka`). Writes are synchronous, so the caller learns at once whether they failed.
  */
 class PritomnostGateway
 {
     private const CONNECTION = 'dochadzka';
 
-    /** Personal numbers from here up are placeholders the application hands out; such accounts are not taken over. */
-    private const FIRST_PLACEHOLDER_PERSONAL_ID = 10790002;
-
     private const START_OF_DAY = '00:00:00';
 
     private const END_OF_DAY = '23:59:59';
 
-    /**
-     * Brings the account with the given username in line with Pritomnost, or creates it from there.
-     *
-     * @return bool whether Pritomnost knows the username
-     *
-     * @throws PritomnostAccountNeedsLinking when the account would be new but its e-mail belongs to another account
-     */
-    public function syncUser(string $username): bool
-    {
-        $cestyDatabase = config('database.connections.cesty.database');
-        $dochadzkaDatabase = config('database.connections.dochadzka.database');
-
-        // Use LEFT JOIN to check if the user exists in the Cesty database
-        $userToSync = PritomnostUser::leftJoin(
-            "{$cestyDatabase}.users",
-            "{$cestyDatabase}.users.personal_id", '=', "{$dochadzkaDatabase}.users.personal_id"
-        )
-            ->where("{$dochadzkaDatabase}.users.username", $username)
-            ->where("{$dochadzkaDatabase}.users.personal_id", '<', self::FIRST_PLACEHOLDER_PERSONAL_ID)
-            ->select("{$dochadzkaDatabase}.users.*", "{$cestyDatabase}.users.id as cesty_user_id")
-            ->first();
-
-        if (! $userToSync) {
-            return false;
-        }
-
-        if ($userToSync->cesty_user_id) {
-            $this->updateAccountFrom($userToSync);
-        } else {
-            $this->createAccountFrom($userToSync);
-        }
-
-        return true;
-    }
-
-    /** Whether the login takes the name, e-mail and password over from Pritomnost, so that they are changed only there. */
-    public function keepsAccountOf(User $person): bool
-    {
-        return $person->personal_id !== null
-            && PritomnostUser::where('personal_id', $person->personal_id)
-                ->where('personal_id', '<', self::FIRST_PLACEHOLDER_PERSONAL_ID)->exists();
-    }
-
-    /** Whether the personal number is a placeholder of the application, not a number of the staff. */
-    public static function isHandedOut(?string $personalNumber): bool
-    {
-        return (int) $personalNumber >= self::FIRST_PLACEHOLDER_PERSONAL_ID;
-    }
-
-    /** Whether the traveller has an account in Pritomnost, so that their absences can be written there. */
+    /** Whether the person is in Pritomnost: their absences are written there and their login, name and e-mail are kept there. */
     public function knows(User $traveller): bool
     {
         return $traveller->pritomnostUser()->exists();
@@ -103,20 +48,29 @@ class PritomnostGateway
             fn () => $this->writeAbsences($trip, $pritomnostUser, $confirmation));
     }
 
-    /** Removes the absences written for the trip, e.g. after it was cancelled. */
+    /** Removes the absences written for the trip, e.g. after it was cancelled, under whichever record of the traveller. */
     public function removeTripAbsences(BusinessTrip $trip): AbsenceSync
     {
-        $pritomnostUser = $trip->user->pritomnostUser()->first();
-        if (! $pritomnostUser) {
-            return AbsenceSync::failure();
-        }
-
         return $this->writeOrLog($trip, 'Removing the absence of a business trip from Pritomnost failed',
-            function () use ($trip, $pritomnostUser) {
-                $this->deleteAbsences($trip, $pritomnostUser);
+            static function () use ($trip) {
+                self::absencesOf($trip)->delete();
 
                 return AbsenceSync::removed();
             });
+    }
+
+    /** @return list<int> ids of trips */
+    public function tripsWithUnapprovedAbsences(): array
+    {
+        return PritomnostAbsence::whereNotNull('cesty_id')
+            ->where('confirmation', PritomnostAbsenceConfirmedStatus::UNCONFIRMED)->distinct()->pluck('cesty_id')->all();
+    }
+
+    /** @return bool whether anything was still waiting */
+    public function approveTripAbsences(BusinessTrip $trip): bool
+    {
+        return self::absencesOf($trip)->where('confirmation', PritomnostAbsenceConfirmedStatus::UNCONFIRMED)
+            ->update(['confirmation' => PritomnostAbsenceConfirmedStatus::CONFIRMED]) > 0;
     }
 
     /**
@@ -125,85 +79,26 @@ class PritomnostGateway
      */
     public function moveTripAbsences(BusinessTrip $trip): AbsenceSync
     {
-        $pritomnostUser = $trip->user->pritomnostUser()->first();
-        if (! $pritomnostUser) {
-            return AbsenceSync::failure();
-        }
-
-        $existingAbsence = PritomnostAbsence::where([
-            'user_id' => $pritomnostUser->id,
-            'cesty_id' => $trip->id,
-        ])->first();
-
-        $confirmation = $existingAbsence?->confirmation
-            ? PritomnostAbsenceConfirmedStatus::CONFIRMED
-            : PritomnostAbsenceConfirmedStatus::UNCONFIRMED;
-
         return $this->writeOrLog($trip, 'Moving the absence of a business trip in Pritomnost failed',
-            function () use ($trip, $pritomnostUser, $confirmation) {
-                $this->deleteAbsences($trip, $pritomnostUser);
+            function () use ($trip) {
+                $written = self::absencesOf($trip)->first();
+                // Somebody not linked (any more) may still have absences written by the trip
+                $pritomnostUser = $trip->user->pritomnostUser()->first() ?? PritomnostUser::find($written?->user_id);
+                if ($pritomnostUser === null) {
+                    return AbsenceSync::notNeeded();
+                }
+
+                $confirmation = $written?->confirmation ? PritomnostAbsenceConfirmedStatus::CONFIRMED : PritomnostAbsenceConfirmedStatus::UNCONFIRMED;
+                self::absencesOf($trip)->delete();
 
                 return $this->writeAbsences($trip, $pritomnostUser, $confirmation);
             });
     }
 
-    private function updateAccountFrom(PritomnostUser $userToSync): void
+    /** By the trip, not by the person: somebody who got a new record in Pritomnost has older absences under the former one. */
+    private static function absencesOf(BusinessTrip $trip): Builder
     {
-        // Through the model, so that a changed name or e-mail is recorded in the history
-        User::findOrFail($userToSync->cesty_user_id)->forceFill([
-            'personal_id' => $userToSync->personal_id,
-            'username' => $userToSync->username,
-            'password' => $userToSync->password,
-            'first_name' => $userToSync->name,
-            'last_name' => $userToSync->surname,
-            'email' => $userToSync->email,
-            'last_login' => $userToSync->last_login,
-            // Other values are not defined
-        ])->save();
-    }
-
-    /** @throws PritomnostAccountNeedsLinking */
-    private function createAccountFrom(PritomnostUser $userToSync): void
-    {
-        $this->refuseSecondAccountForEmail($userToSync->email, $userToSync->personal_id);
-
-        $newUser = User::create([
-            'personal_id' => $userToSync->personal_id,
-            'username' => $userToSync->username,
-            'password' => $userToSync->password,
-            'first_name' => $userToSync->name,
-            'last_name' => $userToSync->surname,
-            'email' => $userToSync->email,
-            'status' => $userToSync->status->value > PritomnostUserStatus::DISABLED->value ? UserStatus::ACTIVE : UserStatus::INACTIVE,
-            'last_login' => $userToSync->last_login,
-            // Other values are not defined
-        ]);
-
-        $newUser->user_type = UserType::EMPLOYEE;
-        $newUser->save();
-    }
-
-    /**
-     * The unique key on users.email ignores case, so the lookup does too: "Radovan.Gregor@" from Pritomnost
-     * finds the invited account "radovan.gregor@", which would otherwise end in a duplicate-key error.
-     *
-     * @throws PritomnostAccountNeedsLinking
-     */
-    private function refuseSecondAccountForEmail(string $email, string $pritomnostPersonalId): void
-    {
-        $existingAccountId = User::where('email', $email)->value('id');
-
-        if ($existingAccountId !== null) {
-            throw new PritomnostAccountNeedsLinking($pritomnostPersonalId, (int) $existingAccountId);
-        }
-    }
-
-    private function deleteAbsences(BusinessTrip $trip, PritomnostUser $pritomnostUser): void
-    {
-        PritomnostAbsence::where('user_id', $pritomnostUser->id)
-            ->whereNotNull('cesty_id')
-            ->where('cesty_id', $trip->id)
-            ->delete();
+        return PritomnostAbsence::where('cesty_id', $trip->id);
     }
 
     private function writeAbsences(BusinessTrip $trip, PritomnostUser $pritomnostUser, PritomnostAbsenceConfirmedStatus $confirmation): AbsenceSync
@@ -212,7 +107,6 @@ class PritomnostGateway
         $endDate = $trip->datetime_end;
         $dateRange = CarbonPeriod::create($startDate->copy()->startOfDay(), '1 day', $endDate->copy()->startOfDay());
 
-        $recordedDays = [];
         $takenDays = [];
 
         foreach ($dateRange as $date) {
@@ -228,8 +122,6 @@ class PritomnostGateway
 
             // Changing the dates of a trip not yet confirmed has already written its absences
             if ($existingAbsence?->cesty_id === $trip->id) {
-                $recordedDays[] = $date;
-
                 continue;
             }
 
@@ -250,10 +142,9 @@ class PritomnostGateway
                 'cesty_id' => $trip->id,
                 // Other values are not defined
             ]);
-            $recordedDays[] = $date;
         }
 
-        return AbsenceSync::written($recordedDays, $takenDays);
+        return AbsenceSync::written($takenDays);
     }
 
     /**
@@ -263,19 +154,12 @@ class PritomnostGateway
      */
     private function writeOrLog(BusinessTrip $trip, string $failureMessage, callable $write): AbsenceSync
     {
-        $connection = DB::connection(self::CONNECTION);
-        $connection->beginTransaction();
-
         try {
-            $absences = $write();
-            $connection->commit();
+            return DB::connection(self::CONNECTION)->transaction($write);
         } catch (Exception $e) {
-            $connection->rollBack();
             Log::error($failureMessage, ['exception' => $e, 'trip_id' => $trip->id]);
 
             return AbsenceSync::failure();
         }
-
-        return $absences;
     }
 }

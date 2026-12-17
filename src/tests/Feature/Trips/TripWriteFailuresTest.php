@@ -26,11 +26,6 @@ class TripWriteFailuresTest extends DatabaseTestCase
 {
     private const IDENTIFIER = '2026-0042';
 
-    /** Personal number of the person who approves absences in Pritomnost, as set on the production server. */
-    private const ABSENCE_APPROVER_PERSONAL_ID = '10700490';
-
-    private const APPROVAL_REQUEST_TEMPLATE = 'emails.synced_trip_request_admin';
-
     private const CONFIRMATION_TEMPLATE = 'emails.sign_request_user';
 
     private User $secretariat;
@@ -45,7 +40,6 @@ class TripWriteFailuresTest extends DatabaseTestCase
     public function test_a_failed_write_to_pritomnost_still_confirms_the_trip_and_says_so(): void
     {
         $trip = $this->tripOfSomebodyKnownToPritomnost();
-        PritomnostUser::factory()->create(['personal_id' => self::ABSENCE_APPROVER_PERSONAL_ID]);
         $this->failWritesTo('dochadzka', 'absence');
 
         $response = $this->confirm($trip);
@@ -56,19 +50,6 @@ class TripWriteFailuresTest extends DatabaseTestCase
         $this->assertSame(self::IDENTIFIER, $trip->fresh()->sofia_id);
         $this->assertSame(0, PritomnostAbsence::count());
         Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->viewTemplate === self::CONFIRMATION_TEMPLATE);
-        Mail::assertNotSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->viewTemplate === self::APPROVAL_REQUEST_TEMPLATE);
-    }
-
-    public function test_without_an_absence_approver_in_pritomnost_the_trip_is_confirmed_and_nobody_is_asked(): void
-    {
-        $trip = $this->tripOfSomebodyKnownToPritomnost();
-
-        $response = $this->confirm($trip);
-
-        $response->assertSessionHas('message', 'Cesta bola potvrdená, identifikátor zo systému SOFIA bol priradený.');
-        $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
-        $this->assertSame(2, PritomnostAbsence::where('cesty_id', $trip->id)->count());
-        Mail::assertNotSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->viewTemplate === self::APPROVAL_REQUEST_TEMPLATE);
     }
 
     public function test_a_failed_move_of_the_absences_keeps_the_new_dates_and_says_so(): void

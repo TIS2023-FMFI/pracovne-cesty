@@ -20,6 +20,8 @@ final class InvitationOutcome
 
     private array $withDeactivatedAccount = [];
 
+    private array $inPritomnost = [];
+
     private array $malformed = [];
 
     public function invited(string $email): void
@@ -40,6 +42,11 @@ final class InvitationOutcome
     public function hasDeactivatedAccount(string $email): void
     {
         $this->withDeactivatedAccount[] = $email;
+    }
+
+    public function logsInWithPritomnost(string $email): void
+    {
+        $this->inPritomnost[] = $email;
     }
 
     public function malformed(string $email): void
@@ -76,6 +83,9 @@ final class InvitationOutcome
         }
         if ($this->withDeactivatedAccount !== []) {
             $warnings[] = __('Pozvánka sa neposlala, tieto adresy majú deaktivovaný účet. Aktivujte ho v menu „Nastavenia – Ľudia“, v zozname „Deaktivované účty“: :addresses', ['addresses' => $this->listed($this->withDeactivatedAccount)]);
+        }
+        if ($this->inPritomnost !== []) {
+            $warnings[] = __('Pozvánka sa neposlala, títo ľudia sú v Prítomnosti a prihlásia sa menom a heslom z nej: :addresses', ['addresses' => $this->listed($this->inPritomnost)]);
         }
         if ($this->malformed !== []) {
             $warnings[] = __('Pozvánka sa neposlala, adresa nemá správny formát: :addresses', ['addresses' => $this->listed($this->malformed)]);

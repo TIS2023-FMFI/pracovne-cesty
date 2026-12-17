@@ -31,8 +31,6 @@ class TripStateRacesTest extends DatabaseTestCase
         return [
             'confirmed after it was cancelled' => [TripState::NEW, TripState::CANCELLED,
                 static fn (TripWorkflow $workflow, BusinessTrip $trip) => $workflow->confirm($trip, '2026-0042')],
-            'confirmed with linking after it was cancelled' => [TripState::NEW, TripState::CANCELLED,
-                static fn (TripWorkflow $workflow, BusinessTrip $trip) => $workflow->confirmLinkingAttendance($trip, '2026-0042', null)],
             'cancelled after it was confirmed' => [TripState::NEW, TripState::CONFIRMED,
                 static fn (TripWorkflow $workflow, BusinessTrip $trip) => $workflow->cancel($trip, 'Zrušené.')],
             'cancellation asked after the report' => [TripState::CONFIRMED, TripState::COMPLETED,

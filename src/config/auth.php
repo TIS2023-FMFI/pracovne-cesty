@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+
 return [
 
     /*
@@ -37,6 +39,8 @@ return [
 
     'guards' => [
         'web' => [
+            // Minutes a device stays logged in when the person asks for it at login
+            'remember' => 30 * 24 * 60,
             'driver' => 'session',
             'provider' => 'users',
         ],
@@ -62,7 +66,7 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => App\Models\User::class,
+            'model' => User::class,
         ],
 
         // 'users' => [

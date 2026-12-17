@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\PritomnostUserStatus;
 use App\Mail\SimpleMail;
 use App\Models\InvitationLink;
+use App\Models\PritomnostUser;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 use Tests\DatabaseTestCase;
@@ -61,6 +63,17 @@ class InvitationTest extends DatabaseTestCase
         Mail::assertSent(SimpleMail::class, 1);
         $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'už majú účet')
             && str_contains($warning, 'registered@example.com'));
+    }
+
+    public function test_somebody_who_logs_in_with_pritomnost_is_not_invited(): void
+    {
+        $inPritomnost = PritomnostUser::factory()->create(['email' => 'Eva@example.com']);
+        PritomnostUser::factory()->create(['email' => 'left@example.com', 'status' => PritomnostUserStatus::DISABLED]);
+
+        $response = $this->asSecretariat()->post(route('user.invite'), ['email' => 'eva@example.com;left@example.com']);
+
+        $this->assertSame(['left@example.com'], InvitationLink::pluck('email')->all());
+        $response->assertSessionHas('warning', 'Pozvánka sa neposlala, títo ľudia sú v Prítomnosti a prihlásia sa menom a heslom z nej: eva@example.com');
     }
 
     // Production 16. 11. 2026: the address typed with capitals slipped past the check and the insert crashed (500).

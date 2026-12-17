@@ -26,8 +26,7 @@ class TranslationsTest extends DatabaseTestCase
 
     /** What is Slovak in every language: the documents, Pritomnost, its mail, the built-in printed values. */
     private const ALWAYS_SLOVAK = [
-        'app/Documents/', 'app/Support/AmountInWords.php', 'app/Services/PritomnostGateway.php', 'app/Listeners/AskToApproveAbsences.php',
-        'resources/views/latex/', 'resources/views/vendor/', 'resources/views/welcome.blade.php',
+        'app/Documents/', 'app/Support/AmountInWords.php', 'app/Services/PritomnostGateway.php', 'resources/views/latex/', 'resources/views/vendor/', 'resources/views/welcome.blade.php',
     ];
 
     private const SLOVAK_TEXTS = ['Slovenčina', 'Pracovné cesty - registrácia / Business trips - registration',

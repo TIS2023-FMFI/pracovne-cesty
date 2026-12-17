@@ -9,6 +9,16 @@ enum UserType: int
     case STUDENT = 2;
     case EXTERN = 3;
 
+    /** Pritomnost numbers doctoral students from here up to the second number, everybody else there is an employee. */
+    private const DOCTORAL_NUMBERS = [10790000, 10799999];
+
+    public static function ofPersonalNumber(string $personalNumber): self
+    {
+        [$first, $last] = self::DOCTORAL_NUMBERS;
+
+        return (int) $personalNumber >= $first && (int) $personalNumber <= $last ? self::PHD_STUDENT : self::EMPLOYEE;
+    }
+
     public function label(): string
     {
         return match ($this) {
@@ -37,18 +47,12 @@ enum UserType: int
         return $this->isFromOutside();
     }
 
-    /** The password is kept here; everybody else changes it in Pritomnost. */
-    public function resetsPasswordHere(): bool
-    {
-        return $this->isFromOutside();
-    }
-
     /** People from outside the staff. The questions above share the answer for now, not the reason. */
     private function isFromOutside(): bool
     {
         return match ($this) {
-            self::EMPLOYEE, self::PHD_STUDENT => false,
-            self::STUDENT, self::EXTERN => true,
+            self::EMPLOYEE => false,
+            self::PHD_STUDENT, self::STUDENT, self::EXTERN => true,
         };
     }
 }

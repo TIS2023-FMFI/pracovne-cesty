@@ -62,17 +62,16 @@ class User extends Authenticatable implements HasLocalePreference
         return $this->hasOne(TripPreferences::class);
     }
 
-    /**
-     * Get the user with the same personal ID in the DB for Pritomnost
-     * (may be none in case the user is not registered in Pritomnost)
-     */
+    /** The person in Pritomnost with the same personal number: the only link between the two systems; none for people who are not there. */
     public function pritomnostUser(): HasOne
     {
-        if ($this->user_type !== UserType::EMPLOYEE) {
-            return $this->hasOne(PritomnostUser::class, 'personal_id', 'personal_id_dochadzka');
-        }
-
         return $this->hasOne(PritomnostUser::class, 'personal_id', 'personal_id');
+    }
+
+    /** The hash that decides about the login: a new password in Pritomnost ends sessions and remembered logins like one changed here. */
+    public function getAuthPassword(): string
+    {
+        return $this->pritomnostUser->password ?? $this->password;
     }
 
     /** Whether any role of the account grants the permission; asked through the Gate of the permission. */
