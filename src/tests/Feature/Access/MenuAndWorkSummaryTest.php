@@ -4,6 +4,7 @@ namespace Tests\Feature\Access;
 
 use App\Models\BusinessTrip;
 use App\Models\User;
+use App\Support\TripListPeriod;
 use App\ViewModels\MainMenu;
 use App\ViewModels\WorkSummary;
 use Illuminate\Support\Collection;
@@ -23,8 +24,20 @@ class MenuAndWorkSummaryTest extends DatabaseTestCase
             array_keys(MainMenu::for($factory->management()->create()))
         );
         $menu = MainMenu::for($factory->secretariat()->create());
-        $this->assertSame(['Všetky cesty', 'Moje cesty', 'Nová cesta', 'Nastavenia', 'Návod'], array_keys($menu));
-        $this->assertSame(['Ľudia', 'ŠPP prvky', 'Zoznamy a lehoty', 'Nastavenia dokumentov'], array_keys($menu[MainMenu::SETTINGS]));
+        $this->assertSame(['Všetky cesty', 'Ľudia', 'Moje cesty', 'Nová cesta', 'Nastavenia', 'Návod'], array_keys($menu));
+        $this->assertSame(['ŠPP prvky', 'Zoznamy a lehoty', 'Nastavenia dokumentov'], array_keys($menu[MainMenu::SETTINGS]));
+    }
+
+    public function test_the_name_of_the_traveller_leads_to_all_their_trips_for_who_sees_everybody(): void
+    {
+        $trip = BusinessTrip::factory()->create();
+        $theirTrips = e(route('homepage', ['user' => $trip->user_id, 'year' => TripListPeriod::ALL]));
+
+        foreach ([User::factory()->secretariat()->create(), User::factory()->management()->create()] as $viewer) {
+            $this->actingAs($viewer)->get(route('homepage', ['filter' => 'all', 'year' => TripListPeriod::ALL]))
+                ->assertSee('href="'.$theirTrips.'"', false)
+                ->assertSee(route('trip.edit', $trip), false);
+        }
     }
 
     public function test_the_home_page_repeats_nothing_from_the_menu_but_adds_a_trip_for_the_chosen_person(): void
