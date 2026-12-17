@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Enums\AccountOperationType;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 /** One change of the link between an account and Pritomnost with the values from before it (Memento). Never a password. */
 class AccountOperation extends Model
