@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AccountOperationType;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** One change of the link between an account and Pritomnost with the values from before it (Memento). Never a password. */
@@ -18,6 +19,13 @@ class AccountOperation extends Model
         'details' => 'array',
         'undone_at' => 'datetime',
     ];
+
+    /** @return Collection<int, int> ids of the accounts whose trips a merge still in force gave to another account */
+    public static function mergedAwayAccountIds(): Collection
+    {
+        return self::where('type', AccountOperationType::MERGE)->whereNull('undone_at')->get()
+            ->map(static fn (self $merge) => $merge->details['old_account']);
+    }
 
     public function account(): BelongsTo
     {

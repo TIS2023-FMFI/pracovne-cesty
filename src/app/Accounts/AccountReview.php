@@ -3,6 +3,7 @@
 namespace App\Accounts;
 
 use App\Enums\AccountMatchReason;
+use App\Models\AccountOperation;
 use App\Models\PritomnostUser;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -16,7 +17,8 @@ final readonly class AccountReview
     public function matches(): Collection
     {
         $people = PritomnostUser::whereNotNull('personal_id')->where('personal_id', '!=', '')->get();
-        $accounts = User::orderBy('id')->get();
+        // A merged account stays deactivated beside the one it went to; only taking the merge back returns it
+        $accounts = User::whereNotIn('id', AccountOperation::mergedAwayAccountIds())->orderBy('id')->get();
         $peopleByNumber = $people->keyBy('personal_id');
         // How many accounts already claim the person, by the link or by the number typed by the secretariat
         $claims = $accounts->map(static fn (User $account) => $peopleByNumber->has($account->personal_id) ? $account->personal_id : $account->personal_id_dochadzka)

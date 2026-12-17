@@ -54,6 +54,20 @@ class AccountCommandsTest extends DatabaseTestCase
             $reasons->filter(static fn (AccountMatchReason $reason) => $reason->isCertain())->values()->all());
     }
 
+    public function test_an_account_merged_into_another_leaves_the_review_until_the_merge_is_taken_back(): void
+    {
+        $new = $this->account('Malý', ['first_name' => 'Ján', 'personal_id' => $this->person('Malý', ['name' => 'Ján'])->personal_id]);
+        $old = $this->account('Malý', ['first_name' => 'Ján']);
+        $reviewed = static fn (): array => app(AccountReview::class)->matches()->map(static fn ($match) => $match->account->id)->all();
+        $this->assertSame([$old->id], $reviewed());
+
+        $this->artisan('cesty:accounts-merge', ['old' => $old->id, 'new' => $new->id, '--write' => true])->assertSuccessful();
+        $this->assertSame([], $reviewed());
+
+        $this->artisan('cesty:accounts-undo', ['--all' => true, '--write' => true])->assertSuccessful();
+        $this->assertSame([$old->id], $reviewed());
+    }
+
     public function test_the_report_names_nobody_unless_asked(): void
     {
         $this->account('Adamová', ['personal_id_dochadzka' => $this->person('Adamová')->personal_id]);
