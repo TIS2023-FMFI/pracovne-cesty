@@ -28,7 +28,7 @@ class DeactivatedSppSymbolTest extends DatabaseTestCase
         $this->symbol = SppSymbol::factory()->active()->create(['spp_symbol' => 'X-PLACEHOLDER']);
         $this->trip = BusinessTrip::factory()->completed()->create(['spp_symbol_id' => $this->symbol->id]);
 
-        $this->actingAs(User::factory()->admin()->create())->put(route('spp.deactivate'), ['spp' => $this->symbol->id]);
+        $this->actingAs(User::factory()->secretariat()->create())->put(route('spp.deactivate'), ['spp' => $this->symbol->id]);
         $this->assertSame(SppStatus::DEACTIVATED, $this->symbol->fresh()->status);
     }
 
@@ -46,7 +46,7 @@ class DeactivatedSppSymbolTest extends DatabaseTestCase
 
     public function test_the_trip_can_still_be_saved_with_it(): void
     {
-        $this->actingAs(User::factory()->admin()->create())->put(route('trip.update', $this->trip), TripForm::filledInFor($this->trip->user, [
+        $this->actingAs(User::factory()->secretariat()->create())->put(route('trip.update', $this->trip), TripForm::filledInFor($this->trip->user, [
             'country_id' => $this->trip->country_id,
             'spp_symbol_id' => $this->symbol->id,
             'sofia_id' => $this->trip->sofia_id,

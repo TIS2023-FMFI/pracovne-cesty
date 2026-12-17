@@ -46,13 +46,15 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         </div>
 
         <form method="POST" action="{{ route('trip.update', ['trip' => $trip->id]) }}" enctype="multipart/form-data"
-              data-form-draft="{{ FormDraft::tripKey($trip, Auth::user()) }}"
+              @unless($access->readOnly) data-form-draft="{{ FormDraft::tripKey($trip, Auth::user()) }}" @endunless
               x-data="{ withoutReimbursement: {{ old('without_reimbursement', $trip->without_reimbursement) ? 'true' : 'false' }} }">
             @csrf
             @method('PUT')
             <input type="hidden" name="trip_form" value="1">
             {{-- Enter in a field submits with the first button of the form: make that a plain save --}}
+            @unless($access->readOnly)
             <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
+            @endunless
             @error('state')
                 <div class="alert alert-danger">{{ $message }}</div>
             @enderror
@@ -60,7 +62,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             @if($tripState!=TripState::NEW)
             <x-content-section
                 title="Identifikátor"
-                :disabled="!$isAdmin || $tripState == TripState::CANCELLED">
+                :disabled="! $access->canChangeIdentifier">
 
                 <div class="form-row">
                     <div class="col-md col-12">
@@ -72,7 +74,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             <x-content-section
                 title="Osobné údaje"
-                :disabled="(!$isAdmin && $tripState != TripState::NEW) || $tripState == TripState::CANCELLED">
+                :disabled="! $access->canChangePlan">
 
                 <div class="form-row">
                     <div class="col-md col-12">
@@ -99,7 +101,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
                 <div class="form-row">
                     <div class="col-md col-12">
-                        <x-simple-input name="personal_number" label="Osobné číslo" :readonly="!$isAdmin"
+                        <x-simple-input name="personal_number" label="Osobné číslo" :readonly="! $access->processesTrips"
                                         :value="$personalNumber"/>
                     </div>
                     <div class="col-md col-12">
@@ -114,7 +116,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             </x-content-section>
 
             <x-content-section
-                :disabled="$tripState == TripState::CANCELLED || (!$isAdmin && $tripState != TripState::CONFIRMED && $tripState != TripState::NEW)">
+                :disabled="! $access->canChangeItinerary">
                 <div class="form-row">
                     <x-content-section
                         class="col-md col-12"
@@ -181,7 +183,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             <x-content-section
                 title="Cieľ cesty"
-                :disabled="(!$isAdmin && $tripState != TripState::NEW) || $tripState == TripState::CANCELLED">
+                :disabled="! $access->canChangePlan">
 
                 <div class="form-row">
                     <div class="col-md col-12">
@@ -224,10 +226,10 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 <x-trip-attachment :trip="$trip"/>
             </x-content-section>
 
-            @if($tripUserType->isExternal())
+            @if($tripUserType->statesContribution())
             <x-content-section
                 title="Prínos pre fakultu"
-                :disabled="(!$isAdmin && $tripState != TripState::NEW) || $tripState == TripState::CANCELLED">
+                :disabled="! $access->canChangePlan">
 
                 @foreach($options->contributions as $id => $name)
                 @php
@@ -274,7 +276,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             <x-content-section
                 title="Financovanie"
                 x-data="{reimbursementShow: {{ old('reimbursement', $isReimbursed) ? 'true' : 'false' }} }"
-                :disabled="(!$isAdmin && $tripState != TripState::NEW) || $tripState == TripState::CANCELLED">
+                :disabled="! $access->canChangePlan">
 
                 <x-slot:description>
                     V prípade refundácie, prosím, vyberte ako <b>ŠPP prvok 2</b> ten prvok, z ktorého budú peniaze
@@ -331,7 +333,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 title="Úhrada konferenčného poplatku"
                 x-show="!withoutReimbursement"
                 x-data="{conferenceFeeShow: {{ $wantsConferenceFee ? 'true' : 'false' }} }"
-                :disabled="(!$isAdmin && $tripState != TripState::NEW) || $tripState == TripState::CANCELLED">
+                :disabled="! $access->canChangePlan">
 
                 <div class="form-row">
                     <div class="col-md col-12">
@@ -396,7 +398,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             <x-content-section
                 title="Náklady"
                 x-data="{mealsTableHide: {{ $doesNotWantMeals ? 'true' : 'false'}} }"
-                :disabled="$tripState == TripState::CANCELLED || (!$isAdmin && $tripState != TripState::CONFIRMED)">
+                :disabled="! $access->canFillInReport">
 
                 @if($tripType == TripType::FOREIGN)
                 <x-tooltip
@@ -607,26 +609,29 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
 
             <x-content-section
                 title="Správa"
-                :disabled="$tripState == TripState::CANCELLED || (!$isAdmin && $tripState != TripState::CONFIRMED)">
+                :disabled="! $access->canFillInReport">
 
                 <x-textarea name="conclusion" label="Výsledky cesty" :value="$trip->conclusion ?? ''"
                             rows="10"></x-textarea>
             </x-content-section>
             @endif
 
+            @unless($access->readOnly)
             <div class="d-flex justify-content-end">
-                @if($isAdmin && $tripState == TripState::CONFIRMED)
+                @if($access->processesTrips && $tripState == TripState::CONFIRMED)
                     <x-button color="outline-dark" class="mr-2" name="file_report" value="1">Podať správu za cestujúceho</x-button>
                 @endif
-                <x-button>{{ $isAdmin ? 'Uložiť úpravy' : 'Potvrdiť údaje' }}</x-button>
+                <x-button>{{ $access->processesTrips ? 'Uložiť úpravy' : 'Potvrdiť údaje' }}</x-button>
             </div>
+            @endunless
 
         </form>
     </x-content-box>
 
     <x-content-box title="Ďalšie možnosti">
+        @unless($access->readOnly)
         <x-content-section title="Poznámka k ceste">
-            @if($isAdmin)
+            @if($access->processesTrips)
             <x-slot:description>
                 @if($trip->note)
                 Používateľ zadal poznámku k tejto pracovnej ceste: <b>{{$trip->note}}</b>
@@ -653,8 +658,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
             </form>
             @endif
         </x-content-section>
+        @endunless
 
-        @if($isAdmin && $tripState == TripState::NEW)
+        @if($access->processesTrips && $tripState == TripState::NEW)
             <x-content-section title="Potvrdenie cesty">
                 <x-slot:description>
                     Po zaevidovaní v systéme SOFIA sem vložte identifikátor cesty a potvrdťe ju. Zmeníte tak jej stav.
@@ -687,7 +693,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         </x-content-section>
         @endif
 
-        @if($isAdmin && $tripState == TripState::COMPLETED)
+        @if($access->processesTrips && $tripState == TripState::COMPLETED)
         <x-content-section title="Vyúčtovanie cesty">
             <x-slot:description>
                 Tu si môžete označiť, že ste zaevidovali správu a náklady v systéme SOFIA. Zmeníte tak stav cesty na
@@ -705,7 +711,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         </x-content-section>
         @endif
 
-        @if(!$isAdmin && in_array($tripState, [TripState::NEW, TripState::CONFIRMED]))
+        @if($access->canRequestCancellation)
         <x-content-section title="Žiadosť o storno">
             <x-slot:description>
                 Môžete požiadať o storno pracovnej cesty, musíte však uviesť dôvod storna. Cesta bude stornovaná až
@@ -726,7 +732,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
         </x-content-section>
         @endif
 
-        @if($isAdmin && $tripState != TripState::CANCELLED && !$tripState->hasTravellerReturned())
+        @if($access->processesTrips && $tripState != TripState::CANCELLED && !$tripState->hasTravellerReturned())
         <x-content-section title="Stornovanie">
             <x-slot:description>
                 <p>Cestu môžete stornovať.</p>
@@ -757,7 +763,7 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                 <x-document-export-icon :id="$trip->id" :docType="DocumentType::TRIP_FORM"/>
 
                 @if($tripState != TripState::NEW)
-                @if($tripUserType->isExternal())
+                @if($tripUserType->hasCompensationAgreement())
                 <x-document-export-icon :id="$trip->id" :docType="DocumentType::COMPENSATION_AGREEMENT"/>
                 @endif
 

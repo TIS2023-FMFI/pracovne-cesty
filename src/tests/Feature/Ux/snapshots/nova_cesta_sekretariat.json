@@ -1,4 +1,11 @@
 {
+    "select user": [
+        "pre mňa",
+        "Externá Zora",
+        "Grantová Eva",
+        "Kolega Adam",
+        "* Novák Ján"
+    ],
     "select transport_id": [
         "vlastné auto",
         "autobus",

@@ -79,7 +79,7 @@ class TripWithoutReimbursementTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->create(['without_reimbursement' => true, 'spp_symbol_id' => null]);
 
-        $this->actingAs(User::factory()->admin()->create())->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, [
+        $this->actingAs(User::factory()->secretariat()->create())->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, [
             'country_id' => $trip->country_id, 'sofia_id' => $trip->sofia_id,
         ]))->assertSessionHasNoErrors();
 
@@ -203,7 +203,7 @@ class TripWithoutReimbursementTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->confirmed()->create(['without_reimbursement' => true, 'spp_symbol_id' => null]);
 
-        $this->actingAs(User::factory()->admin()->create())->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, [
+        $this->actingAs(User::factory()->secretariat()->create())->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, [
             'country_id' => $trip->country_id, 'sofia_id' => $trip->sofia_id, self::WITHOUT_REIMBURSEMENT => '1',
             'conclusion' => 'Hotovo.', 'file_report' => '1',
         ]))->assertSessionHasNoErrors();
@@ -275,7 +275,7 @@ class TripWithoutReimbursementTest extends DatabaseTestCase
 
     private function asSecretariatEditing(BusinessTrip $trip, array $overrides): TestResponse
     {
-        return $this->actingAs(User::factory()->admin()->create())->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, $overrides + [
+        return $this->actingAs(User::factory()->secretariat()->create())->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, $overrides + [
             'country_id' => $trip->country_id,
             'sofia_id' => $trip->sofia_id,
             'conclusion' => $trip->conclusion ?? 'Správa.',

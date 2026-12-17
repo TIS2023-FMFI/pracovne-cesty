@@ -48,7 +48,7 @@ class MealDeductionsOfTripsTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->completed()
             ->between(Carbon::parse('2026-03-10 08:00'), Carbon::parse('2026-03-12 18:00'))->create();
 
-        $response = $this->actingAs(User::factory()->admin()->create())->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, [
+        $response = $this->actingAs(User::factory()->secretariat()->create())->put(route('trip.update', $trip), TripForm::filledInFor($trip->user, [
             'country_id' => $trip->country_id,
             'datetime_start' => '2026-03-10T08:00',
             'datetime_end' => '2026-03-13T18:00',

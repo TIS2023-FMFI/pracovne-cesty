@@ -65,7 +65,7 @@ class TripIdentifierProtectionTest extends DatabaseTestCase
 
     public function test_secretariat_changes_the_identifier(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $trip = BusinessTrip::factory()->create();
 
         $this->actingAs($secretariat)->put(
@@ -78,7 +78,7 @@ class TripIdentifierProtectionTest extends DatabaseTestCase
 
     public function test_identifier_stays_when_the_secretariat_edits_a_trip_without_posting_one(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $trip = BusinessTrip::factory()->confirmed()->create();
         $assignedIdentifier = $trip->sofia_id;
 
@@ -94,7 +94,7 @@ class TripIdentifierProtectionTest extends DatabaseTestCase
 
     public function test_secretariat_cannot_reuse_the_identifier_of_another_trip(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $otherTrip = BusinessTrip::factory()->confirmed()->create();
         $trip = BusinessTrip::factory()->create();
 
@@ -109,7 +109,7 @@ class TripIdentifierProtectionTest extends DatabaseTestCase
 
     public function test_secretariat_gets_an_error_for_an_identifier_that_is_too_long(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $trip = BusinessTrip::factory()->create();
 
         $response = $this->actingAs($secretariat)->put(

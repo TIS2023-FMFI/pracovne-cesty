@@ -3,9 +3,11 @@
 namespace App\Http\Requests\Trips;
 
 use App\Documents\PersonalNumber;
+use App\Enums\Permission;
 use App\Enums\TripState;
 use App\Exceptions\TripStateNotAllowed;
 use App\Models\BusinessTrip;
+use App\Models\User;
 use App\Rules\UnusedTripIdentifier;
 use App\Services\TripSubmission;
 use App\Support\DocumentSettings;
@@ -29,9 +31,14 @@ class UpdateTripRequest extends TripFormRequest
         return $this->route('trip');
     }
 
+    public function traveller(): User
+    {
+        return $this->trip()->user;
+    }
+
     public function sentBySecretariat(): bool
     {
-        return $this->user()->hasRole('admin');
+        return $this->user()->can(Permission::PROCESS_TRIPS);
     }
 
     /** The secretariat filed the traveller's report with this save. */

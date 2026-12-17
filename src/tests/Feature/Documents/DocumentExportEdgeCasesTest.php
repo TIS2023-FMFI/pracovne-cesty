@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
-use Tests\Support\XlsxText;
 use Tests\Support\PdfText;
+use Tests\Support\XlsxText;
 
 /**
  * Which document can be printed for which trip, and how printing copes with unusual data.
@@ -106,7 +106,7 @@ class DocumentExportEdgeCasesTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->foreign()->confirmed()->create();
 
-        $response = $this->actingAs(User::factory()->admin()->create())
+        $response = $this->actingAs(User::factory()->secretariat()->create())
             ->get(route('trip.export', ['trip' => $trip, 'fileType' => DocumentType::FOREIGN_TRIP_AFFIDAVIT->value]));
 
         $this->assertPdf($response);

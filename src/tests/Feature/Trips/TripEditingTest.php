@@ -137,7 +137,7 @@ class TripEditingTest extends DatabaseTestCase
 
     public function test_secretariat_edits_a_new_trip_and_the_travellers_profile_not_its_own(): void
     {
-        $secretariat = User::factory()->admin()->create(['department' => 'KAI']);
+        $secretariat = User::factory()->secretariat()->create(['department' => 'KAI']);
         $trip = BusinessTrip::factory()->create();
 
         $response = $this->actingAs($secretariat)->put(route('trip.update', $trip), $this->fullFormFor($trip, [
@@ -167,7 +167,7 @@ class TripEditingTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->completed()->create();
 
-        $response = $this->actingAs(User::factory()->admin()->create())->put(
+        $response = $this->actingAs(User::factory()->secretariat()->create())->put(
             route('trip.update', $trip),
             $this->fullFormFor($trip, ['conclusion' => 'Upravené.', 'travelling_expense_eur' => '99.90'])
         );
@@ -185,7 +185,7 @@ class TripEditingTest extends DatabaseTestCase
         $abroad = BusinessTrip::factory()->foreign()->make()->country;
         $abroad->forceFill(['trips_count' => 0])->save();
 
-        $this->actingAs(User::factory()->admin()->create())
+        $this->actingAs(User::factory()->secretariat()->create())
             ->put(route('trip.update', $trip), $this->fullFormFor($trip, ['country_id' => $abroad->id]));
 
         $this->assertSame(2, $home->fresh()->trips_count);
@@ -288,7 +288,7 @@ class TripEditingTest extends DatabaseTestCase
 
     public function test_the_secretariat_files_its_own_trip_report_and_closes_the_trip(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $trip = BusinessTrip::factory()->for($secretariat)->confirmed()->create();
 
         $this->actingAs($secretariat)
@@ -333,7 +333,7 @@ class TripEditingTest extends DatabaseTestCase
 
     public function test_pressing_enter_in_the_form_saves_without_filing_the_report(): void
     {
-        $html = $this->actingAs(User::factory()->admin()->create())
+        $html = $this->actingAs(User::factory()->secretariat()->create())
             ->get(route('trip.edit', BusinessTrip::factory()->confirmed()->create()))
             ->getContent();
 
@@ -345,7 +345,7 @@ class TripEditingTest extends DatabaseTestCase
 
     public function test_the_edit_form_offers_the_secretariat_to_file_the_report_of_a_confirmed_trip_only(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
 
         $this->actingAs($secretariat)->get(route('trip.edit', BusinessTrip::factory()->confirmed()->create()))
             ->assertSee('name="'.self::FILE_REPORT.'"', false);
@@ -356,7 +356,7 @@ class TripEditingTest extends DatabaseTestCase
     public function test_secretariat_corrects_a_closed_trip_and_the_correction_is_logged(): void
     {
         $trip = BusinessTrip::factory()->closed()->create();
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         Log::spy();
 
         $this->actingAs($secretariat)
@@ -416,7 +416,7 @@ class TripEditingTest extends DatabaseTestCase
         $extern = User::factory()->extern()->create(['personal_id_dochadzka' => 4711]);
         $trip = BusinessTrip::factory()->for($extern)->create();
 
-        $response = $this->actingAs(User::factory()->admin()->create())
+        $response = $this->actingAs(User::factory()->secretariat()->create())
             ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042']);
 
         $response->assertRedirect(route('trip.edit', $trip));
@@ -429,7 +429,7 @@ class TripEditingTest extends DatabaseTestCase
         $extern = User::factory()->extern()->create(['personal_id_dochadzka' => 4711]);
         $trip = BusinessTrip::factory()->for($extern)->create();
 
-        $response = $this->actingAs(User::factory()->admin()->create())
+        $response = $this->actingAs(User::factory()->secretariat()->create())
             ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '']);
 
         $response->assertSessionHasNoErrors();
@@ -446,7 +446,7 @@ class TripEditingTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->for($student)->create();
         PritomnostUser::factory()->create(['personal_id' => '90012345']);
 
-        $response = $this->actingAs(User::factory()->admin()->create())
+        $response = $this->actingAs(User::factory()->secretariat()->create())
             ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '90012345']);
 
         $response->assertSessionHasNoErrors();
@@ -460,7 +460,7 @@ class TripEditingTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->for($student)->create();
         PritomnostUser::factory()->create(['personal_id' => '90012345', 'name' => 'Ján', 'surname' => 'Novák']);
 
-        $response = $this->actingAs(User::factory()->admin()->create())
+        $response = $this->actingAs(User::factory()->secretariat()->create())
             ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '90012345']);
 
         $response->assertSessionHas('warning', 'Osobné číslo 90012345 patrí v Dochádzke osobe Ján Novák.');
@@ -474,7 +474,7 @@ class TripEditingTest extends DatabaseTestCase
             'personal_id' => '90012345', 'name' => 'Ján', 'surname' => 'Novák', 'status' => PritomnostUserStatus::DISABLED,
         ]);
 
-        $response = $this->actingAs(User::factory()->admin()->create())
+        $response = $this->actingAs(User::factory()->secretariat()->create())
             ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '90012345']);
 
         $this->assertSame(TripState::CONFIRMED, $trip->fresh()->state);
@@ -486,7 +486,7 @@ class TripEditingTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->for(User::factory()->employee()->create())->create();
 
-        $response = $this->actingAs(User::factory()->admin()->create())
+        $response = $this->actingAs(User::factory()->secretariat()->create())
             ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042']);
 
         $response->assertSessionMissing('warning');
@@ -498,7 +498,7 @@ class TripEditingTest extends DatabaseTestCase
         $student = User::factory()->phdStudent()->create();
         $trip = BusinessTrip::factory()->for($student)->create();
 
-        $response = $this->actingAs(User::factory()->admin()->create())
+        $response = $this->actingAs(User::factory()->secretariat()->create())
             ->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042', 'dochadzka_id' => '90012345']);
 
         $response->assertSessionHasErrors(['dochadzka_id' => 'Osobné číslo 90012345 v Dochádzke neexistuje. Ak cestujúci v Dochádzke nie je, nechajte pole prázdne.']);
@@ -532,7 +532,7 @@ class TripEditingTest extends DatabaseTestCase
 
     private function asSecretariatEdit(BusinessTrip $trip, array $overrides): TestResponse
     {
-        return $this->actingAs(User::factory()->admin()->create())
+        return $this->actingAs(User::factory()->secretariat()->create())
             ->put(route('trip.update', $trip), $this->fullFormFor($trip, $overrides));
     }
 }

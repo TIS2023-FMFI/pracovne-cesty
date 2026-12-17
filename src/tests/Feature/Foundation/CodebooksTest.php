@@ -22,6 +22,6 @@ class CodebooksTest extends DatabaseTestCase
 
     public function test_access_roles_are_seeded_for_every_test(): void
     {
-        $this->assertEqualsCanonicalizing(['admin', 'traveller'], Role::pluck('name')->all());
+        $this->assertEqualsCanonicalizing(['admin', 'management', 'secretariat'], Role::pluck('name')->all());
     }
 }

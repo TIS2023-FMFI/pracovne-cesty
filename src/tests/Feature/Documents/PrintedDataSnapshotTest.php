@@ -63,7 +63,7 @@ class PrintedDataSnapshotTest extends DatabaseTestCase
     {
         $trip = $this->{$trip}();
 
-        $this->actingAs(User::factory()->admin()->create())
+        $this->actingAs(User::factory()->secretariat()->create())
             ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]))
             ->assertOk();
 

@@ -21,7 +21,7 @@ class TripNotificationsTest extends DatabaseTestCase
         parent::setUp();
 
         Mail::fake();
-        $this->secretariat = User::factory()->admin()->create();
+        $this->secretariat = User::factory()->secretariat()->create();
     }
 
     public function test_secretariat_is_told_about_a_new_trip(): void
@@ -35,13 +35,32 @@ class TripNotificationsTest extends DatabaseTestCase
 
     public function test_every_secretariat_account_is_told(): void
     {
-        $secondSecretariat = User::factory()->admin()->create();
+        $secondSecretariat = User::factory()->secretariat()->create();
         $traveller = User::factory()->employee()->create();
 
         $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller));
 
         Mail::assertSent(SimpleMail::class, 2);
         Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($secondSecretariat->email));
+    }
+
+    public function test_a_member_of_the_secretariat_is_not_told_about_their_own_trip(): void
+    {
+        $colleague = User::factory()->secretariat()->create();
+
+        $this->actingAs($this->secretariat)->post(route('trip.store'), TripForm::filledInFor($this->secretariat));
+
+        $this->assertOnlyMailWentTo($colleague, 'emails.new_trip_admin');
+    }
+
+    public function test_a_deactivated_member_of_the_secretariat_gets_no_mail(): void
+    {
+        User::factory()->secretariat()->inactive()->create();
+        $traveller = User::factory()->employee()->create();
+
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller));
+
+        $this->assertOnlyMailWentTo($this->secretariat, 'emails.new_trip_admin');
     }
 
     public function test_secretariat_is_told_when_a_trip_is_edited_or_reported(): void

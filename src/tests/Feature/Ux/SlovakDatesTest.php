@@ -17,7 +17,7 @@ class SlovakDatesTest extends DatabaseTestCase
 {
     public function test_the_list_shows_the_dates_of_a_trip_the_slovak_way(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         BusinessTrip::factory()->between(Carbon::create(2026, 12, 3, 8, 0), Carbon::create(2026, 12, 5, 16, 0))->create();
 
         $html = $this->actingAs($secretariat)->get(route('homepage', ['filter' => 'all', 'year' => 'all']))->getContent();

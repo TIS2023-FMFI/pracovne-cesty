@@ -20,7 +20,7 @@ final class CompensationAgreement extends LatexDocument
 
     public function refusal(): ?string
     {
-        return $this->trip->user->user_type->isExternal() ? null : 'Unauthorized document type for user.';
+        return $this->trip->user->user_type->hasCompensationAgreement() ? null : 'Unauthorized document type for user.';
     }
 
     protected function values(): array

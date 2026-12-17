@@ -91,6 +91,6 @@ class TripEventsTest extends DatabaseTestCase
 
     private function asSecretariat(): static
     {
-        return $this->actingAs(User::factory()->admin()->create());
+        return $this->actingAs(User::factory()->secretariat()->create());
     }
 }

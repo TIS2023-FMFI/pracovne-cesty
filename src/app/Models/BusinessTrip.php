@@ -284,6 +284,12 @@ class BusinessTrip extends Model
         return self::getByState(TripState::NEW);
     }
 
+    /** The trips whose traveller asked to cancel them */
+    public static function withCancellationRequested(): Builder
+    {
+        return self::getByState(TripState::CANCELLATION_REQUEST);
+    }
+
     /**
      * Get all the unaccounted (i.e. completed but not closed) business trips
      * from the database

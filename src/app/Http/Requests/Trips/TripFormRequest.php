@@ -49,9 +49,12 @@ abstract class TripFormRequest extends FormRequest
 
     public function authorize(): bool
     {
-        // Who may send the form is decided by the route (role middleware and the trip policy)
+        // Who may send the form is decided by the route (login and the trip policy)
         return true;
     }
+
+    /** Who travels, which need not be the sender; null when the form names nobody who exists. */
+    abstract public function traveller(): ?User;
 
     /** The traveller's own data, which the form saves to their profile. */
     public function travellerData(): array
@@ -121,7 +124,7 @@ abstract class TripFormRequest extends FormRequest
     /** The traveller's data: names, degrees, department, and the address, which a traveller from outside must give. */
     protected function travellerRules(): array
     {
-        $address = $this->user()->user_type->isExternal() ? 'required' : 'nullable';
+        $address = $this->traveller()?->user_type->givesAddress() ? 'required' : 'nullable';
 
         return [
             'first_name' => 'required|string|max:50',

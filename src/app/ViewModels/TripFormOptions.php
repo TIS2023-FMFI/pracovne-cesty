@@ -2,6 +2,7 @@
 
 namespace App\ViewModels;
 
+use App\Enums\Permission;
 use App\Enums\SppStatus;
 use App\Enums\UserStatus;
 use App\Models\BusinessTrip;
@@ -54,7 +55,7 @@ final class TripFormOptions
     /** The secretariat may choose any transport; the traveller the visible ones and the trip's own. */
     public static function forTripSeenBy(BusinessTrip $trip, User $viewer): self
     {
-        $transports = $viewer->hasRole('admin')
+        $transports = $viewer->can(Permission::PROCESS_TRIPS)
             ? Transport::all()
             : Transport::where('user_visible', 1)->orWhere('id', $trip->transport_id);
 
@@ -74,6 +75,18 @@ final class TripFormOptions
             self::sppSymbolLabels($sppSymbols),
             self::colleaguesOf($trip->user),
         );
+    }
+
+    /**
+     * Whom a trip may be planned for: the active people, and the chosen one even when deactivated.
+     *
+     * @return Collection<int, string> id => "surname first name"
+     */
+    public static function travellers(User $chosen): Collection
+    {
+        return User::where('status', UserStatus::ACTIVE)->orWhere('id', $chosen->id)
+            ->orderBy('last_name')->orderBy('first_name')->get()
+            ->mapWithKeys(static fn (User $person) => [$person->id => $person->last_name.' '.$person->first_name]);
     }
 
     /** @return Collection<int, string> */

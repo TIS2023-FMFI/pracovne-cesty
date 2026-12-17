@@ -416,7 +416,7 @@ class TripListTest extends DatabaseTestCase
 
     private function asSecretariat(): static
     {
-        return $this->actingAs(User::factory()->admin()->create());
+        return $this->actingAs(User::factory()->secretariat()->create());
     }
 
     /** @return list<int> trip ids in the order the view receives them */

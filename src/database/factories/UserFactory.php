@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
 use App\Models\User;
@@ -93,12 +94,25 @@ class UserFactory extends Factory
         return $this->activeOfType(UserType::EXTERN);
     }
 
-    /**
-     * The secretariat's account (the application calls it "admin").
-     */
+    public function secretariat(): static
+    {
+        return $this->employee()->withRole(Role::SECRETARIAT);
+    }
+
+    public function management(): static
+    {
+        return $this->employee()->withRole(Role::MANAGEMENT);
+    }
+
+    /** The technical administrator. */
     public function admin(): static
     {
-        return $this->activeOfType(UserType::ADMIN);
+        return $this->employee()->withRole(Role::ADMIN);
+    }
+
+    public function withRole(Role $role): static
+    {
+        return $this->afterCreating(static fn (User $user) => $user->assignRole($role));
     }
 
     public function inactive(): static
@@ -106,14 +120,8 @@ class UserFactory extends Factory
         return $this->state(['status' => UserStatus::INACTIVE]);
     }
 
-    /**
-     * An active user of the given type, holding the access role that belongs to it.
-     * The role must exist (RoleAndPermissionSeeder).
-     */
     private function activeOfType(UserType $type): static
     {
-        return $this
-            ->state(['user_type' => $type, 'status' => UserStatus::ACTIVE])
-            ->afterCreating(static fn (User $user) => $user->assignRole($type->role()));
+        return $this->state(['user_type' => $type, 'status' => UserStatus::ACTIVE]);
     }
 }

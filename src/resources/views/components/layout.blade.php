@@ -1,3 +1,4 @@
+@use('App\ViewModels\MainMenu')
 @php use Illuminate\Support\Facades\Auth; @endphp
 
 <!DOCTYPE html>
@@ -29,15 +30,9 @@
                 @auth
                     {{-- Main links stay in reach while scrolling (UX 7.1: no more scrolling to the top to move on) --}}
                     <nav class="d-flex flex-wrap align-items-center" aria-label="Hlavné menu">
-                        <a class="text-white mr-3" href="{{ route('homepage') }}">Cesty</a>
-                        <a class="text-white mr-3" href="{{ route('trip.create') }}">Nová cesta</a>
-                        @role('admin')
-                            <a class="text-white mr-3" href="{{ route('homepage', ['filter' => 'unconfirmed']) }}">Nepotvrdené</a>
-                            <a class="text-white mr-3" href="{{ route('homepage', ['filter' => 'unaccounted']) }}">Nevyúčtované</a>
-                            <a class="text-white mr-3" href="{{ route('spp.manage') }}">ŠPP prvky</a>
-                            <a class="text-white mr-3" href="{{ route('document-settings.edit') }}">Nastavenia dokumentov</a>
-                        @endrole
-                        <a class="text-white mr-3" href="{{ route('instructions') }}">Návod</a>
+                        @foreach(MainMenu::for(Auth::user()) as $label => $address)
+                            <a class="text-white mr-3" href="{{ $address }}">{{ $label }}</a>
+                        @endforeach
                     </nav>
                     <div class="d-flex align-items-center ml-auto">
                     <span class="text-white mx-2"><b>{{Auth::user()->first_name.' '.Auth::user()->last_name}}</b></span>
@@ -93,9 +88,9 @@
         <div class="container py-3">
             <a href="{{ route('homepage') }}" class="text-decoration-none">
                 <h1 class="text-white text-uppercase header-h1 d-inline-flex">Pracovné cesty</h1>
-                @if(Auth::check() && Auth::user()->hasRole('admin'))
-                    <span class="badge badge-pill badge-danger">Sekretariát</span>
-                @endif
+                @foreach(Auth::user()?->accessRoles() ?? [] as $role)
+                    <span class="badge badge-pill badge-danger">{{ $role->inSlovak() }}</span>
+                @endforeach
                 <h2 class="text-white text-uppercase">Katedra aplikovanej informatiky</h2>
             </a>
         </div>

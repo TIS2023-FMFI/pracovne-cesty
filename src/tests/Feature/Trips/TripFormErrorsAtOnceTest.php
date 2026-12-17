@@ -50,7 +50,7 @@ class TripFormErrorsAtOnceTest extends DatabaseTestCase
         BusinessTrip::factory()->confirmed()->create(['sofia_id' => self::TAKEN_IDENTIFIER]);
         $trip = BusinessTrip::factory()->for(User::factory()->extern())->create();
 
-        $response = $this->actingAs(User::factory()->admin()->create())->put(route('trip.confirm', $trip), [
+        $response = $this->actingAs(User::factory()->secretariat()->create())->put(route('trip.confirm', $trip), [
             'sofia_id' => self::TAKEN_IDENTIFIER,
             'dochadzka_id' => self::UNKNOWN_ATTENDANCE_NUMBER,
         ]);
@@ -76,7 +76,7 @@ class TripFormErrorsAtOnceTest extends DatabaseTestCase
         BusinessTrip::factory()->confirmed()->create(['sofia_id' => self::TAKEN_IDENTIFIER]);
         $trip = BusinessTrip::factory()->confirmed()->create(['sofia_id' => '2026-0001']);
 
-        $response = $this->actingAs(User::factory()->admin()->create())->put(route('trip.update', $trip),
+        $response = $this->actingAs(User::factory()->secretariat()->create())->put(route('trip.update', $trip),
             TripForm::filledInFor($trip->user, [
                 'country_id' => $trip->country_id,
                 'place' => '',

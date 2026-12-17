@@ -28,7 +28,7 @@ class NeutralTextsTest extends DatabaseTestCase
 
     public function test_the_header_shows_the_name_and_the_secretariat_badge(): void
     {
-        $secretariat = User::factory()->admin()->create(['first_name' => 'Lucia', 'last_name' => 'Bartošová']);
+        $secretariat = User::factory()->secretariat()->create(['first_name' => 'Lucia', 'last_name' => 'Bartošová']);
 
         $this->actingAs($secretariat)->get(route('homepage'))
             ->assertSee('Lucia Bartošová')
@@ -58,7 +58,7 @@ class NeutralTextsTest extends DatabaseTestCase
         Mail::fake();
         $trip = BusinessTrip::factory()->create(['place' => 'Viedeň']);
 
-        $this->actingAs(User::factory()->admin()->create())->put(route('trip.confirm', $trip), ['sofia_id' => '2026/0500']);
+        $this->actingAs(User::factory()->secretariat()->create())->put(route('trip.confirm', $trip), ['sofia_id' => '2026/0500']);
 
         Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($trip->user->email)
             && str_starts_with($mail->messageText, 'chceme Vás informovať, že Vaša pracovná cesta s ID 2026/0500')
@@ -71,7 +71,7 @@ class NeutralTextsTest extends DatabaseTestCase
         Mail::fake();
         $trip = BusinessTrip::factory()->completed()->create(['place' => 'Žilina']);
 
-        $this->actingAs(User::factory()->admin()->create())->put(route('trip.close', $trip));
+        $this->actingAs(User::factory()->secretariat()->create())->put(route('trip.close', $trip));
 
         Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($trip->user->email)
             && str_ends_with($mail->messageText, "s miestom konania Žilina bola vyúčtovaná.\n"

@@ -423,7 +423,7 @@ class TripLifecycleTest extends DatabaseTestCase
         $this->assertGuest();
     }
 
-    // The secretariat account has only the 'admin' role, and the route requires 'traveller'.
+    // Who processes trips cancels the trip of somebody else directly.
     public function test_cancellation_is_requested_by_the_traveller_not_by_the_secretariat(): void
     {
         $trip = BusinessTrip::factory()->create();
@@ -438,7 +438,7 @@ class TripLifecycleTest extends DatabaseTestCase
 
     private function asSecretariat(): static
     {
-        return $this->actingAs(User::factory()->admin()->create());
+        return $this->actingAs(User::factory()->secretariat()->create());
     }
 
     private function assertTripStillInState(BusinessTrip $trip, TripState $expectedState): void

@@ -13,7 +13,7 @@ class RequestTripCancellationRequest extends FormRequest
 
     public function authorize(): bool
     {
-        // The role middleware and the trip policy of the route decide
+        // The trip policy of the route decides
         return true;
     }
 

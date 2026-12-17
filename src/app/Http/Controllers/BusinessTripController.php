@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Documents\PersonalNumber;
+use App\Enums\Permission;
 use App\Enums\UserStatus;
 use App\Models\BusinessTrip;
 use App\Models\User;
 use App\Support\DocumentSettings;
 use App\Support\TripListPeriod;
 use App\ViewModels\TripFormOptions;
+use App\ViewModels\TripPageAccess;
+use App\ViewModels\WorkSummary;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -24,7 +27,10 @@ class BusinessTripController extends Controller
     public const YEAR_PARAMETER = 'year';
 
     /** Filters of the secretariat's lists of trips that still need work. */
-    private const WORK_QUEUES = ['unconfirmed', 'unaccounted'];
+    private const WORK_QUEUES = ['unconfirmed', 'cancellations', 'unaccounted'];
+
+    /** Filter of a person who sees everybody's trips: only the ones they travel on themselves. */
+    public const OWN_TRIPS = 'mine';
 
     /**
      * Returning view with details from all trips
@@ -44,8 +50,8 @@ class BusinessTripController extends Controller
         // Get sort parameter, default to 'date_created'
         $sort = $request->query('sort', 'date_created');
 
-        // Check if the user is an admin
-        if ($user->hasRole('admin')) {
+        $seesAllTrips = $user->can(Permission::VIEW_ALL_TRIPS);
+        if ($seesAllTrips) {
             // Get filter parameters
             $filter = $request->query('filter');
             $selectedUser = $request->query('user');
@@ -68,7 +74,9 @@ class BusinessTripController extends Controller
                 if ($filter) {
                     $trips = match ($filter) {
                         'all' => BusinessTrip::getAll(),
+                        self::OWN_TRIPS => $user->businessTrips(),
                         'unconfirmed' => BusinessTrip::unconfirmed(),
+                        'cancellations' => BusinessTrip::withCancellationRequested(),
                         'unaccounted' => BusinessTrip::unaccounted(),
                         default => BusinessTrip::query(),
                     };
@@ -77,7 +85,7 @@ class BusinessTripController extends Controller
                 }
             }
 
-            // Retrieve filtered trips and all users for admin
+            // Retrieve filtered trips and all people for who sees all trips
             $users = User::getSortedByLastName();
         } else {
             // Retrieve only user's trips for regular users
@@ -91,7 +99,7 @@ class BusinessTripController extends Controller
             $request->query(self::YEAR_PARAMETER),
             in_array($request->query('filter'), self::WORK_QUEUES, true)
         );
-        $years = $this->yearsToChoose($user->hasRole('admin') ? BusinessTrip::query() : $user->businessTrips(), $period->year());
+        $years = $this->yearsToChoose($seesAllTrips ? BusinessTrip::query() : $user->businessTrips(), $period->year());
         $trips = $period->applyTo($trips);
 
         // Apply sorting based on the 'sort' parameter
@@ -105,14 +113,15 @@ class BusinessTripController extends Controller
         // Paginate the results
         $trips = $trips->paginate(10)->withQueryString();
 
-        $selectedUserId = $request->query('user');
+        $selectedUserId = $this->personIn($request);
 
         return view('dashboard', [
             'trips' => $trips,
             'users' => $users,
             'years' => $years,
             'period' => $period,
-            'isAdmin' => $user->hasRole('admin'),
+            'seesAllTrips' => $seesAllTrips,
+            'work' => WorkSummary::for($user),
             'selectedUserId' => $selectedUserId,
             'selectedUser' => $selectedUserId ? User::find($selectedUserId) : null,
             // The secretariat's list of people shows either the active or the deactivated accounts
@@ -137,9 +146,10 @@ class BusinessTripController extends Controller
      */
     public function create(Request $request)
     {
+        $plansForOthers = Auth::user()->can(Permission::PROCESS_TRIPS);
         $selectedUser = null;
-        if ($request->has('user') && Auth::user()->hasRole('admin')) {
-            $selectedUser = User::find($request->query('user'));
+        if ($request->has('user') && $plansForOthers) {
+            $selectedUser = User::find($this->personIn($request));
             if (! $selectedUser) {
                 return redirect()->route('homepage')->withErrors('Účet sa nenašiel.');
             }
@@ -149,10 +159,18 @@ class BusinessTripController extends Controller
 
         return view('business-trips.create', [
             'user' => $traveller,
-            'selectedUser' => $selectedUser,
+            'travellers' => $plansForOthers ? TripFormOptions::travellers($traveller) : null,
             'options' => TripFormOptions::forNewTrip($traveller),
             'personalNumber' => PersonalNumber::usualFor($traveller, DocumentSettings::current()),
         ]);
+    }
+
+    /** The person named in the address (?user=ID); null when the value is no number. */
+    private function personIn(Request $request): ?int
+    {
+        $value = $request->query('user');
+
+        return is_string($value) && ctype_digit($value) ? (int) $value : null;
     }
 
     /**
@@ -164,11 +182,9 @@ class BusinessTripController extends Controller
     {
         $days = $trip->durationInDays();
 
-        $isAdmin = Auth::user()->hasRole('admin');
-
         return view('business-trips.edit', [
             'trip' => $trip,
-            'isAdmin' => $isAdmin,
+            'access' => TripPageAccess::of($trip, Auth::user()),
             'options' => TripFormOptions::forTripSeenBy($trip, Auth::user()),
             'days' => $days,
             'personalNumber' => PersonalNumber::on($trip, DocumentSettings::current()),

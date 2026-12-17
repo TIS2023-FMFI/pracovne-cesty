@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
-// use Illuminate\Support\Facades\Gate;
+use App\Enums\Permission;
+use App\Models\User;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
+use Illuminate\Support\Facades\Gate;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -16,11 +18,11 @@ class AuthServiceProvider extends ServiceProvider
         //
     ];
 
-    /**
-     * Register any authentication / authorization services.
-     */
+    /** One gate per permission; a person has it when any of their roles grants it. */
     public function boot(): void
     {
-        //
+        foreach (Permission::cases() as $permission) {
+            Gate::define($permission, static fn (User $user) => $user->hasRoleGranting($permission));
+        }
     }
 }
