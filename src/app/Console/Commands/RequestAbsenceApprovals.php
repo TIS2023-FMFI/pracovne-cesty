@@ -25,22 +25,27 @@ class RequestAbsenceApprovals extends Command
     {
         $trips = $approval->waiting();
         if ($trips->isNotEmpty()) {
-            // In Slovak, like Pritomnost, from where the approver is taken
-            Language::SLOVAK->during(fn () => $this->mailAbout($trips));
+            foreach (PritomnostUser::absenceApprovers() as $approver) {
+                self::languageOf($approver)->during(fn () => $this->mailTo($approver, $trips));
+            }
         }
 
         return self::SUCCESS;
     }
 
+    /** The language the approver chose here; Slovak, like Pritomnost, for who never chose or has no account here. */
+    private static function languageOf(PritomnostUser $approver): Language
+    {
+        return $approver->cestyUser?->mailLanguage() ?? Language::SLOVAK;
+    }
+
     /** @param  Collection<int, BusinessTrip>  $trips */
-    private function mailAbout(Collection $trips): void
+    private function mailTo(PritomnostUser $approver, Collection $trips): void
     {
         $list = $trips->map(static fn (BusinessTrip $trip) => sprintf('%s: %s, %s – %s', $trip->user->fullName(), $trip->place,
             SlovakDate::date($trip->datetime_start), SlovakDate::date($trip->datetime_end)))->implode(PHP_EOL);
         $subject = __('Neprítomnosti na schválenie').' ('.$trips->count().')';
 
-        foreach (PritomnostUser::absenceApprovers() as $approver) {
-            Mail::to($approver->email)->send(SimpleMail::inCurrentLanguage($list, $approver->email, self::TEMPLATE, $subject, route('absences.index')));
-        }
+        Mail::to($approver->email)->send(SimpleMail::inCurrentLanguage($list, $approver->email, self::TEMPLATE, $subject, route('absences.index')));
     }
 }

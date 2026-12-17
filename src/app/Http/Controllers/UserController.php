@@ -108,7 +108,8 @@ class UserController extends Controller
         if ($outcome === LoginOutcome::LOGGED_IN) {
             $request->session()->regenerate();
 
-            return redirect()->intended(route('homepage'))->with('message', $outcome->message());
+            // Already in the language of the account, which may differ from the one of the login form
+            return redirect()->intended(route('homepage'))->with('message', Language::of($request)->during($outcome->message(...)));
         }
 
         return back()->with($outcome === LoginOutcome::REFUSED ? 'message' : 'warning', $outcome->message());

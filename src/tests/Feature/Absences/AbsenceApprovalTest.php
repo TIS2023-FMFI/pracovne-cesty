@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Absences;
 
+use App\Enums\Language;
 use App\Enums\PositionTitle;
 use App\Enums\PritomnostAbsenceConfirmedStatus;
 use App\Enums\PritomnostUserStatus;
@@ -68,6 +69,16 @@ class AbsenceApprovalTest extends DatabaseTestCase
         $this->actingAs(User::factory()->secretariat()->create())->get(route('trip.edit', $trips[0]))->assertSee('Neprítomnosť schválená');
     }
 
+    public function test_the_approver_is_told_which_trips_changed_since_the_page_was_loaded(): void
+    {
+        $trips = [$this->tripWithAbsences('2027-02-10'), $this->tripWithAbsences('2027-03-01')];
+        $seen = $this->seen(...$trips);
+        $seen['trips'][$trips[1]->id] = '2027-03-01 08:00:00/2027-03-02 20:00:00';
+
+        $this->actingAs($this->approver)->put(route('absences.approve'), $seen)
+            ->assertSessionHas('message', 'Schválené cesty: 1 z 2. Ostatné sa medzitým zmenili alebo už nečakajú, pozrite si ich znova.');
+    }
+
     public function test_only_what_waits_is_approved(): void
     {
         $cancelled = $this->tripWithAbsences('2027-02-12', TripState::CANCELLED);
@@ -132,6 +143,21 @@ class AbsenceApprovalTest extends DatabaseTestCase
             $mail->assertSeeInHtml(route('absences.index'));
 
             return $mail->hasTo($this->approverInPritomnost->email);
+        });
+    }
+
+    public function test_the_mail_is_in_the_language_the_approver_chose_here(): void
+    {
+        $this->approver->update(['language' => Language::ENGLISH]);
+        $this->tripWithAbsences('2027-02-10');
+
+        $this->artisan('absences:request-approval')->assertSuccessful();
+
+        Mail::assertSent(SimpleMail::class, static function (SimpleMail $mail) {
+            $mail->assertHasSubject('Absences to approve (1)');
+            $mail->assertSeeInText('the absences of these business trips wait for approval:');
+
+            return true;
         });
     }
 

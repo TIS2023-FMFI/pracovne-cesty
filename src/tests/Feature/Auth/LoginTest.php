@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\Language;
 use App\Enums\UserType;
 use App\Models\PritomnostUser;
 use App\Models\User;
@@ -17,6 +18,15 @@ class LoginTest extends DatabaseTestCase
         $this->post(route('user.login'), ['username' => $user->username, 'password' => 'local-secret']);
 
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_the_welcome_is_in_the_language_of_the_account_not_of_the_login_form(): void
+    {
+        $user = User::factory()->extern()->create(['password' => Hash::make('local-secret'), 'language' => Language::ENGLISH]);
+
+        $this->withCookie(Language::COOKIE, Language::SLOVAK->value)
+            ->post(route('user.login'), ['username' => $user->username, 'password' => 'local-secret'])
+            ->assertSessionHas('message', 'You have logged in.');
     }
 
     public function test_wrong_password_is_rejected(): void
