@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Storno cesty</title>
+    <title>{{ __('Storno cesty') }}</title>
     @include('emails.partials.email_styles')
 </head>
 <body>
 <div class="email-container">
     <div class="content">
-        Dobrý deň, <br>
+        {{ __('Dobrý deň,') }} <br>
         {{ $messageText }}
     </div>
     @include('emails.partials.action_button')
     <div class="footer">
-        S pozdravom,<br>
-        Tím Pracovné Cesty
+        {{ __('S pozdravom,') }}<br>
+        {{ __('Tím Pracovné Cesty') }}
     </div>
 </div>
 </body>

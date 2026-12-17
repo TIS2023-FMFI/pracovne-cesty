@@ -12,7 +12,7 @@ final readonly class TripSubmission
 {
     /**
      * @param  array<string, mixed>  $tripData  columns of the trip
-     * @param  array<string, mixed>  $travellerData  columns of the traveller's profile
+     * @param  array<string, mixed>  $travellerData  what completes the traveller's profile
      * @param  list<int>|null  $companionIds  colleagues travelling along, null when the form did not offer the list
      * @param  array<int, array<string, mixed>>|null  $contributions  by contribution id
      * @param  array<string, mixed>|null  $expenses  the expenses of the report, null when nothing is claimed
@@ -28,6 +28,5 @@ final readonly class TripSubmission
         public ?array $expenses = null,
         public array $feeInvoices = [],
         public ?UploadedFile $attachment = null,
-        public ?string $ibanForProfile = null,
     ) {}
 }

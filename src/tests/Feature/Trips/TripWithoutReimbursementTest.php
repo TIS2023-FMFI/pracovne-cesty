@@ -114,14 +114,14 @@ class TripWithoutReimbursementTest extends DatabaseTestCase
 
     public function test_an_iban_sent_with_a_trip_without_reimbursement_is_ignored(): void
     {
-        $traveller = User::factory()->employee()->create();
+        $traveller = User::factory()->employee()->create(['iban' => null]);
 
         $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
-            self::WITHOUT_REIMBURSEMENT => '1', 'storeIban' => 'on',
+            self::WITHOUT_REIMBURSEMENT => '1',
         ]));
 
         $this->assertSame('', BusinessTrip::sole()->iban);
-        $this->assertNotSame(TripForm::filledInFor($traveller)['iban'], $traveller->fresh()->iban);
+        $this->assertNull($traveller->fresh()->iban);
     }
 
     public function test_an_ordinary_trip_still_needs_an_iban(): void

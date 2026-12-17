@@ -6,6 +6,7 @@ use App\Support\PublicAddress;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\App;
 
 /**
  * SimpleMail class to send emails with different templates.
@@ -71,6 +72,12 @@ class SimpleMail extends Mailable
 
     }
 
+    /** A mail whose template is later rendered in the language its texts were written in, whoever sends it. */
+    public static function inCurrentLanguage(string $messageText, string $recipient, string $viewTemplate, string $subjectLine, ?string $actionUrl = null): self
+    {
+        return (new self($messageText, $recipient, $viewTemplate, $subjectLine, $actionUrl))->locale(App::getLocale());
+    }
+
     /**
      * Creates an email with the appropriate template, text version and subject line.
      *
@@ -86,7 +93,7 @@ class SimpleMail extends Mailable
             ->with([
                 'messageText' => $this->messageText,
                 'actionUrl' => $this->actionUrl,
-                'actionLabel' => self::ACTION_LABEL,
+                'actionLabel' => __(self::ACTION_LABEL),
             ])
             ->to($this->recipient);
     }

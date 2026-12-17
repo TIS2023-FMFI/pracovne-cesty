@@ -72,7 +72,7 @@ class TripPersonalNumberTest extends DatabaseTestCase
 
         $this->assertNull($trip->fresh()->personal_number);
         $this->assertSame(self::LINK, $this->traveller->fresh()->personal_id);
-        $this->assertSame('Renamed', $this->traveller->fresh()->first_name);
+        $this->assertNotSame('Renamed', $this->traveller->fresh()->first_name);
     }
 
     public function test_the_secretariat_overrides_the_number_for_this_trip_only(): void

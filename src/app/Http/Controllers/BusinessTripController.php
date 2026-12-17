@@ -3,13 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Documents\PersonalNumber;
+use App\Enums\DocumentType;
 use App\Enums\Permission;
-use App\Enums\UserStatus;
 use App\Models\BusinessTrip;
+use App\Models\TripPreferences;
 use App\Models\User;
 use App\Support\DocumentSettings;
 use App\Support\TripListPeriod;
 use App\ViewModels\TripFormOptions;
+use App\ViewModels\TripHistory;
 use App\ViewModels\TripPageAccess;
 use App\ViewModels\WorkSummary;
 use Exception;
@@ -31,6 +33,15 @@ class BusinessTripController extends Controller
 
     /** Filter of a person who sees everybody's trips: only the ones they travel on themselves. */
     public const OWN_TRIPS = 'mine';
+
+    /** What the list offers to who sees everybody's trips: filter => label. */
+    private const FILTERS = [
+        'all' => 'Cesty v každom stave',
+        self::OWN_TRIPS => 'Moje cesty',
+        'unconfirmed' => 'Čaká na potvrdenie',
+        'cancellations' => 'Žiadosti o storno',
+        'unaccounted' => 'Čaká na vyúčtovanie',
+    ];
 
     /**
      * Returning view with details from all trips
@@ -70,7 +81,6 @@ class BusinessTripController extends Controller
             if (! $validator->fails()) {
                 $selectedUser = User::find($selectedUser);
 
-                // Only a single parameter can be used
                 if ($filter) {
                     $trips = match ($filter) {
                         'all' => BusinessTrip::getAll(),
@@ -80,8 +90,9 @@ class BusinessTripController extends Controller
                         'unaccounted' => BusinessTrip::unaccounted(),
                         default => BusinessTrip::query(),
                     };
-                } elseif ($selectedUser) {
-                    $trips = $selectedUser->businessTrips();
+                }
+                if ($selectedUser) {
+                    $trips = $trips->where('user_id', $selectedUser->id);
                 }
             }
 
@@ -124,8 +135,7 @@ class BusinessTripController extends Controller
             'work' => WorkSummary::for($user),
             'selectedUserId' => $selectedUserId,
             'selectedUser' => $selectedUserId ? User::find($selectedUserId) : null,
-            // The secretariat's list of people shows either the active or the deactivated accounts
-            'visibleUsersStatus' => $request->query('inactive') == 'true' ? UserStatus::INACTIVE : UserStatus::ACTIVE,
+            'filters' => array_map(__(...), self::FILTERS),
         ]);
     }
 
@@ -151,7 +161,7 @@ class BusinessTripController extends Controller
         if ($request->has('user') && $plansForOthers) {
             $selectedUser = User::find($this->personIn($request));
             if (! $selectedUser) {
-                return redirect()->route('homepage')->withErrors('Účet sa nenašiel.');
+                return redirect()->route('homepage')->withErrors(__('Účet sa nenašiel.'));
             }
         }
 
@@ -161,6 +171,7 @@ class BusinessTripController extends Controller
             'user' => $traveller,
             'travellers' => $plansForOthers ? TripFormOptions::travellers($traveller) : null,
             'options' => TripFormOptions::forNewTrip($traveller),
+            'preferences' => $traveller->tripPreferences ?? new TripPreferences,
             'personalNumber' => PersonalNumber::usualFor($traveller, DocumentSettings::current()),
         ]);
     }
@@ -185,9 +196,11 @@ class BusinessTripController extends Controller
         return view('business-trips.edit', [
             'trip' => $trip,
             'access' => TripPageAccess::of($trip, Auth::user()),
+            'changes' => Auth::user()->can(Permission::PROCESS_TRIPS) ? TripHistory::of($trip) : null,
             'options' => TripFormOptions::forTripSeenBy($trip, Auth::user()),
             'days' => $days,
             'personalNumber' => PersonalNumber::on($trip, DocumentSettings::current()),
+            'documentTypes' => DocumentType::offeredFor($trip, DocumentSettings::current()),
             'listUrl' => $this->rememberedListUrl(),
         ]);
     }

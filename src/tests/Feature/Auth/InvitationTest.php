@@ -86,7 +86,7 @@ class InvitationTest extends DatabaseTestCase
         $this->assertSame(0, InvitationLink::count());
         Mail::assertNothingSent();
         $response->assertSessionHas('warning', fn (string $warning) => str_contains($warning, 'deaktivovaný')
-            && str_contains($warning, 'Neaktívni používatelia')
+            && str_contains($warning, 'Deaktivované účty')
             && str_contains($warning, 'former@example.com'));
     }
 

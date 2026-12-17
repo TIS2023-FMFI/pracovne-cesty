@@ -21,7 +21,7 @@ class UpdateDocumentSettingsRequest extends FormRequest
     /** The refused number is named, the generic "označený … je neplatný" said nothing (QA 13. 12.). */
     public function messages(): array
     {
-        return ['staff.'.Staff::ABSENCE_APPROVER->value.'.personal_id.exists' => 'V Prítomnosti nie je nikto s osobným číslom :input.'];
+        return ['staff.'.Staff::ABSENCE_APPROVER->value.'.personal_id.exists' => __('V Prítomnosti nie je nikto s osobným číslom :input.')];
     }
 
     /** The labels of the form, so a message names the field the secretariat sees. */
@@ -32,7 +32,7 @@ class UpdateDocumentSettingsRequest extends FormRequest
             $attributes['staff.'.$position->value.'.position_name'] = 'funkcia';
             $attributes['staff.'.$position->value.'.incumbent_name'] = 'meno s titulmi';
         }
-        $attributes['staff.'.Staff::ABSENCE_APPROVER->value.'.personal_id'] = 'osobné číslo v Prítomnosti';
+        $attributes['staff.'.Staff::ABSENCE_APPROVER->value.'.personal_id'] = __('osobné číslo v Prítomnosti');
         foreach (array_keys(DocumentSettings::FIELDS) as $key) {
             $attributes['settings.'.$key] = DocumentSettings::label($key);
         }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Language;
 use App\Enums\UserType;
 use App\Exceptions\PritomnostAccountNeedsLinking;
 use App\Http\Requests\Users\ForgotPasswordRequest;
@@ -34,6 +35,8 @@ use Str;
 class UserController extends Controller
 {
     private const ADDRESS_SEPARATOR = ';';
+
+    private const INVITATION_SUBJECT = 'Pracovné cesty - registrácia / Business trips - registration';
 
     private const LOGIN_FAILED = 'Zadané meno alebo heslo nie sú správne, alebo je Váš účet deaktivovaný.';
 
@@ -68,6 +71,7 @@ class UserController extends Controller
         ]);
 
         $user->user_type = UserType::from($form['user_types']);
+        $user->language = Language::switchedTo($request);
 
         $user->save();
 
@@ -75,7 +79,7 @@ class UserController extends Controller
         $link->used = true;
         $link->save();
 
-        return redirect()->route('homepage')->with('message', 'Vaša registrácia prebehla úspešne.');
+        return redirect()->route('homepage')->with('message', __('Vaša registrácia prebehla úspešne.'));
     }
 
     /**
@@ -95,7 +99,7 @@ class UserController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('homepage')->with('message', 'Odhlásenie prebehlo úspešne.');
+        return redirect()->route('homepage')->with('message', __('Odhlásenie prebehlo úspešne.'));
     }
 
     /**
@@ -115,10 +119,10 @@ class UserController extends Controller
         if ($user && Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
-            return redirect()->intended(route('homepage'))->with('message', 'Prihlásenie prebehlo úspešne.');
+            return redirect()->intended(route('homepage'))->with('message', __('Prihlásenie prebehlo úspešne.'));
         }
 
-        return back()->with('message', self::LOGIN_FAILED);
+        return back()->with('message', __(self::LOGIN_FAILED));
     }
 
     /**
@@ -131,12 +135,12 @@ class UserController extends Controller
         $pritomnostPassword = PritomnostUser::where('username', $credentials['username'])->value('password');
 
         if (! password_verify($credentials['password'], (string) $pritomnostPassword)) {
-            return back()->with('message', self::LOGIN_FAILED);
+            return back()->with('message', __(self::LOGIN_FAILED));
         }
 
         Log::warning($needsLinking->getMessage());
 
-        return back()->with('warning', self::ACCOUNT_NEEDS_LINKING);
+        return back()->with('warning', __(self::ACCOUNT_NEEDS_LINKING));
     }
 
     /**
@@ -210,11 +214,11 @@ class UserController extends Controller
     private function sendInvitation(InvitationLink $link): void
     {
         $url = PublicAddress::of(route('user.register', ['token' => $link->token]));
-        $messageText = 'Pre registráciu kliknite na tento odkaz: '.$url;
 
-        Mail::to($link->email)->send(
-            new SimpleMail($messageText, $link->email, 'emails.registration_externist', 'Pracovné cesty - registrácia')
-        );
+        // The template writes the invitation in every language
+        $mail = new SimpleMail($url, $link->email, 'emails.registration_externist', self::INVITATION_SUBJECT);
+
+        Mail::to($link->email)->send($mail);
     }
 
     /**
@@ -225,7 +229,7 @@ class UserController extends Controller
         $user = User::where('email', $request->input('email'))->first();
         if ($user && ! $user->user_type->resetsPasswordHere()) {
             return redirect()->route('homepage')
-                ->with('warning', 'Vaše heslo nemôže byť zmenené v Pracovných cestách kvôli vášmu existujúcemu účtu v Prítomnosti.');
+                ->with('warning', __('Vaše heslo nemôže byť zmenené v Pracovných cestách kvôli vášmu existujúcemu účtu v Prítomnosti.'));
         }
 
         $status = Password::sendResetLink(
@@ -258,42 +262,5 @@ class UserController extends Controller
         return $status === Password::PASSWORD_RESET
             ? redirect()->route('homepage')->with('status', __($status))
             : back()->withErrors(['email' => [__($status)]]);
-    }
-
-    public function activateUser(Request $request): RedirectResponse
-    {
-        $userId = $request['user'];
-        $user = $userId ? User::find($userId) : null;
-        if ($user == null) {
-            $message = 'Vybraný používteľ neexistuje.';
-        } else {
-            if (User::activateUserWithId($userId)) {
-                $message = 'Účet bol aktivovaný.';
-            } else {
-                $message = 'Účet sa nepodarilo aktivovať.';
-            }
-        }
-
-        return redirect()->route('homepage', ['inactive' => $request['inactive'], 'sort' => $request['sort']])->with('message', $message);
-    }
-
-    public function deactivateUser(Request $request): RedirectResponse
-    {
-        $currentUserId = Auth::user()->id;
-        $userId = $request['user'];
-        $user = $userId ? User::find($userId) : null;
-        if ($user == null) {
-            $message = 'Vybraný používteľ neexistuje.';
-        } elseif ($userId == $currentUserId) {
-            $message = 'Nemôžete deaktivovať svoj vlastný účet.';
-        } else {
-            if (User::deactivateUserWithId($userId)) {
-                $message = 'Účet bol deaktivovaný.';
-            } else {
-                $message = 'Účet sa nepodarilo deaktivovať.';
-            }
-        }
-
-        return redirect()->route('homepage', ['inactive' => $request['inactive'], 'sort' => $request['sort']])->with('message', $message);
     }
 }

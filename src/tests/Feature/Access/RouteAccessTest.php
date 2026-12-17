@@ -2,8 +2,12 @@
 
 namespace Tests\Feature\Access;
 
+use App\Enums\Codebook;
+use App\Enums\DocumentType;
 use App\Enums\ReceiptKind;
 use App\Models\BusinessTrip;
+use App\Models\IssuedDocument;
+use App\Models\Transport;
 use App\Models\User;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
@@ -30,7 +34,9 @@ class RouteAccessTest extends DatabaseTestCase
         'trip.edit' => ['get', ['owner', 'secretariat', 'admin', 'management']],
         'trip.update' => ['put', ['owner', 'secretariat', 'admin']],
         'trip.add-comment' => ['put', ['owner', 'secretariat', 'admin']],
-        'trip.export' => ['get', ['owner', 'secretariat', 'admin', 'management']],
+        'trip.form' => ['get', ['owner', 'secretariat', 'admin', 'management']],
+        'trip.documents.issue' => ['post', ['owner', 'secretariat', 'admin']],
+        'trip.documents.download' => ['get', ['owner', 'secretariat', 'admin', 'management']],
         'trip.attachment' => ['get', ['owner', 'secretariat', 'admin', 'management']],
         'trip.attachment.replace' => ['put', ['owner', 'secretariat', 'admin']],
         'trip.receipts.store' => ['post', ['owner', 'secretariat', 'admin']],
@@ -42,11 +48,22 @@ class RouteAccessTest extends DatabaseTestCase
         'trip.confirm' => ['put', self::PROCESSING_TRIPS],
         'trip.close' => ['put', self::PROCESSING_TRIPS],
         'user.invite' => ['post', self::PROCESSING_TRIPS],
-        'user.activate' => ['post', self::PROCESSING_TRIPS],
-        'user.deactivate' => ['post', self::PROCESSING_TRIPS],
+        'people.index' => ['get', self::PROCESSING_TRIPS],
+        'people.edit' => ['get', self::PROCESSING_TRIPS],
+        'people.update' => ['put', self::PROCESSING_TRIPS],
+        'people.activate' => ['put', self::PROCESSING_TRIPS],
+        'people.deactivate' => ['put', self::PROCESSING_TRIPS],
+        'people.roles' => ['put', ['admin']],
+        'profile.edit' => ['get', self::EVERYBODY],
+        'profile.update' => ['put', self::EVERYBODY],
+        'profile.login' => ['put', self::EVERYBODY],
         'user.logout' => ['post', self::EVERYBODY],
         'document-settings.edit' => ['get', self::PROCESSING_TRIPS],
         'document-settings.update' => ['put', self::PROCESSING_TRIPS],
+        'codebooks.index' => ['get', self::PROCESSING_TRIPS],
+        'codebooks.deadlines' => ['put', self::PROCESSING_TRIPS],
+        'codebooks.store' => ['post', self::PROCESSING_TRIPS],
+        'codebooks.update' => ['put', self::PROCESSING_TRIPS],
         'spp.manage' => ['get', self::PROCESSING_TRIPS],
         'spp.store' => ['post', self::PROCESSING_TRIPS],
         'spp.activate' => ['put', self::PROCESSING_TRIPS],
@@ -114,7 +131,7 @@ class RouteAccessTest extends DatabaseTestCase
             'password.email', 'password.reset', 'password.update'];
 
         $ours = collect(app('router')->getRoutes())->map->getName()->filter()
-            ->filter(static fn (string $name) => preg_match('/^(homepage|instructions|trip|user|password|spp|document-settings)(\.|$)/', $name));
+            ->filter(static fn (string $name) => preg_match('/^(homepage|instructions|trip|user|people|profile|password|codebooks|spp|document-settings)(\.|$)/', $name));
 
         $this->assertEqualsCanonicalizing([...$public, ...array_keys(self::ALLOWED)], $ours->values()->all());
     }
@@ -143,14 +160,27 @@ class RouteAccessTest extends DatabaseTestCase
     private function address(string $route, BusinessTrip $trip): string
     {
         $parameters = match (true) {
+            $route === 'trip.documents.download' => [$trip, $this->documentOf($trip)],
             in_array($route, ['trip.receipt', 'trip.receipt.delete'], true) => [$trip, $trip->receipts()->sole()],
             in_array($route, ['trip.index', 'trip.create', 'trip.store'], true) => [],
             str_starts_with($route, 'trip.') => [$trip, 'fileType' => self::UNKNOWN_DOCUMENT],
+            str_starts_with($route, 'people.') && $route !== 'people.index' => [$trip->user],
+            $route === 'codebooks.store' => [Codebook::TRANSPORTS],
+            $route === 'codebooks.update' => [Codebook::TRANSPORTS, Transport::value('id')],
             in_array($route, ['spp.edit', 'spp.update'], true) => ['id' => 1],
             default => [],
         };
 
         return route($route, $parameters);
+    }
+
+    /** Its file is lost, which the door does not mind. */
+    private function documentOf(BusinessTrip $trip): IssuedDocument
+    {
+        return IssuedDocument::create([
+            'business_trip_id' => $trip->id, 'document_type' => DocumentType::CONTROL_SHEET, 'file_name' => 'x.docx',
+            'content_type' => 'x', 'stored_path' => 'documents/lost.docx', 'issued_by' => $trip->user_id,
+        ]);
     }
 
     /** What an action needs before it decides who may do it. */

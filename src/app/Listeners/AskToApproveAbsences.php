@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\Enums\Language;
 use App\Events\TripConfirmed;
 use App\Jobs\DeliverMail;
 use App\Mail\SimpleMail;
@@ -12,6 +13,7 @@ use App\Support\SlovakDate;
 /**
  * The absences of a confirmed trip wait in Pritomnost for approval: the approver is asked, as Pritomnost itself
  * asks for its own absences (the same mail as Aplikácia/class/day.php there). Without written absences nothing is asked.
+ * Always in Slovak, like that mail.
  */
 class AskToApproveAbsences
 {
@@ -24,11 +26,11 @@ class AskToApproveAbsences
         }
 
         $trip = $event->trip;
-        $message = $this->requestText($trip);
+        $message = Language::SLOVAK->during(fn () => $this->requestText($trip));
         $subject = 'Žiadosť o schválenie neprítomnosti ('.SlovakDate::date($trip->datetime_start).')';
 
         foreach (PritomnostUser::absenceApprovers() as $approver) {
-            DeliverMail::dispatch(new SimpleMail($message, $approver->email, self::TEMPLATE, $subject));
+            DeliverMail::dispatch((new SimpleMail($message, $approver->email, self::TEMPLATE, $subject))->locale(Language::SLOVAK->value));
         }
     }
 
@@ -36,7 +38,7 @@ class AskToApproveAbsences
     {
         return 'Nová žiadosť na schválenie '.PHP_EOL
             .'Meno: '.$trip->user->pritomnostUser->name.' '.$trip->user->pritomnostUser->surname.PHP_EOL
-            .'Typ neprítomnosti: '.$trip->type->inSlovak().' pracovná cesta'.PHP_EOL
+            .'Typ neprítomnosti: '.$trip->type->label().' pracovná cesta'.PHP_EOL
             .'Dátum: '.SlovakDate::date($trip->datetime_start).PHP_EOL
             .'Pre schválenie žiadosti pokračujte do systému Prítomnosť na Pracovisku.';
     }

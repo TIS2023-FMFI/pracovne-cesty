@@ -3,6 +3,7 @@
  * or a click away no longer throws the typing away. The page marks the form with data-form-draft="<key>",
  * the page after a successful save carries data-form-draft-saved, the logout form data-form-draft-logout.
  */
+import { t } from './translate.js';
 import { captureFields, applyFields, differsFrom, DraftStore } from './form-draft-core.js';
 
 const SAVE_DELAY_MS = 500;
@@ -93,13 +94,12 @@ function offerRestore(form, key, draft, onDecided) {
 
     const text = document.createElement('span');
     text.className = 'mr-3 mb-1';
-    text.textContent = `Máte tu rozpísané neuložené údaje z ${formatSavedAt(draft.savedAt)}. `
-        + 'Prílohu bude treba vybrať znova.';
+    text.textContent = t('Máte tu rozpísané neuložené údaje z :when. Prílohu bude treba vybrať znova.', { when: formatSavedAt(draft.savedAt) });
 
     const restore = document.createElement('button');
     restore.type = 'button';
     restore.className = 'btn btn-sm btn-dark mr-2 mb-1';
-    restore.textContent = 'Obnoviť rozpísané údaje';
+    restore.textContent = t('Obnoviť rozpísané údaje');
     restore.addEventListener('click', () => {
         announce(applyFields(fieldsOf(form), draft.values));
         banner.remove();
@@ -109,7 +109,7 @@ function offerRestore(form, key, draft, onDecided) {
     const discard = document.createElement('button');
     discard.type = 'button';
     discard.className = 'btn btn-sm btn-outline-dark mb-1';
-    discard.textContent = 'Zahodiť';
+    discard.textContent = t('Zahodiť');
     discard.addEventListener('click', () => {
         store.remove(key);
         banner.remove();

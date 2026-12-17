@@ -4,11 +4,12 @@
  * the state of the trip does not change. Each block is marked data-expense-receipts by the page.
  */
 
+import { t } from './translate.js';
 import { send, messageOf, fileItem } from './file-upload.js';
 
 const TEXTS = {
-    forbidden: 'Doklady k tejto ceste už meniť nemôžete.',
-    failed: 'Doklad sa nepodarilo uložiť. Skúste to znova.',
+    forbidden: t('Doklady k tejto ceste už meniť nemôžete.'),
+    failed: t('Doklad sa nepodarilo uložiť. Skúste to znova.'),
 };
 
 function receiptItem(receipt, canManage) {
@@ -20,8 +21,8 @@ function receiptItem(receipt, canManage) {
         remove.type = 'button';
         remove.className = 'btn btn-link btn-sm text-danger p-0 ml-2';
         remove.dataset.deleteUrl = receipt.deleteUrl;
-        remove.setAttribute('aria-label', `Odstrániť doklad ${receipt.name}`);
-        remove.textContent = 'Odstrániť';
+        remove.setAttribute('aria-label', t('Odstrániť doklad :name', { name: receipt.name }));
+        remove.textContent = t('Odstrániť');
         item.append(remove);
     }
     return item;
@@ -53,7 +54,7 @@ function watch(block) {
         data.append('kind', block.dataset.kind);
         Array.from(input.files).forEach((file) => data.append('files[]', file));
         showError('');
-        showStatus('Nahrávam…');
+        showStatus(t('Nahrávam…'));
         input.disabled = true;
 
         const answer = await send(block.dataset.uploadUrl, { method: 'POST', body: data }).catch(() => ({ ok: false, status: 0 }));
@@ -70,7 +71,7 @@ function watch(block) {
 
     list.addEventListener('click', async (event) => {
         const button = event.target.closest('[data-delete-url]');
-        if (!button || !window.confirm('Odstrániť doklad?')) return;
+        if (!button || !window.confirm(t('Odstrániť doklad?'))) return;
         button.disabled = true;
         showError('');
 

@@ -51,6 +51,6 @@ class SlovakDatesTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->between(Carbon::create(2026, 12, 3, 8, 5), Carbon::create(2026, 12, 4, 16, 0))->create();
 
         $this->assertStringContainsString('3. 12. 2026 08:05', MailMessageTexts::getDefaultMessageTextAdmin($trip));
-        $this->assertStringContainsString('3. 12. 2026 08:05', MailMessageTexts::getDefaultMessageTextUser($trip));
+        $this->assertStringContainsString('3. 12. 2026 08:05', MailMessageTexts::aboutTrip($trip, 'bola stornovaná.'));
     }
 }

@@ -42,7 +42,7 @@ class ConfirmTripRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'dochadzka_id.exists' => 'Osobné číslo :input v Dochádzke neexistuje. Ak cestujúci v Dochádzke nie je, nechajte pole prázdne.',
+            'dochadzka_id.exists' => __('Osobné číslo :input v Dochádzke neexistuje. Ak cestujúci v Dochádzke nie je, nechajte pole prázdne.'),
         ];
     }
 

@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Tests\DatabaseTestCase;
+use Tests\Support\PrintsDocuments;
 use Tests\Support\XlsxText;
 
 /**
@@ -21,6 +22,8 @@ use Tests\Support\XlsxText;
  */
 class PaymentOrderDocumentTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     private BusinessTrip $trip;
 
     protected function setUp(): void
@@ -129,8 +132,7 @@ class PaymentOrderDocumentTest extends DatabaseTestCase
 
     private function export(): TestResponse
     {
-        return $this->actingAs($this->trip->user)
-            ->get(route('trip.export', ['trip' => $this->trip, 'fileType' => DocumentType::PAYMENT_ORDER->value]))
+        return $this->printed($this->trip, DocumentType::PAYMENT_ORDER)
             ->assertOk();
     }
 }

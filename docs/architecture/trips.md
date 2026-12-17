@@ -1,4 +1,4 @@
-# Business trips: architecture (stage 2A, as built)
+# Business trips: architecture (stage 2B, as built)
 
 Contents: [1 Purpose](#1-purpose) | [2 Layers and dependencies](#2-layers-and-dependencies) | [3 Class diagrams](#3-class-diagrams) | [4 Sequence diagrams](#4-sequence-diagrams) | [5 Rules and the trip state diagram](#5-rules-and-the-trip-state-diagram) | [6 Persistence](#6-persistence) | [7 Design patterns](#7-design-patterns) | [8 Invariants and pitfalls](#8-invariants-and-pitfalls)
 
@@ -8,17 +8,22 @@ The application plans business trips. A traveller plans a trip, the secretariat 
 
 Stage 2A moved the rules of this process out of controllers and templates into a few small classes. Every change of a trip now goes through `TripWorkflow`. It checks the state, saves in one transaction, writes the absences to Pritomnost (the attendance system) and announces the change as an event. Listeners turn events into mails, and a queue sends them.
 
-Source: `src/app` (Services, Enums, Events, Listeners, Jobs, Documents, ViewModels, Support, Http), `src/config/cesty.php`, `src/routes/web.php`.
+Stage 2B added around this core: roles with permissions instead of one admin flag, a record of every change, personal data kept in profiles, official documents kept as files, lists of choices and deadlines edited by the secretariat, and the English language.
+
+Source: `src/app` (Services, Enums, Events, Listeners, Jobs, Documents, ViewModels, Support, Policies, Rules, Http, Models), `src/config/cesty.php`, `src/routes/web.php`.
 
 ## 2 Layers and dependencies
 
 ```mermaid
 flowchart TD
-    R["Routes and middleware<br/>routes/web.php"] --> FR["Form requests<br/>Http/Requests"]
+    R["Routes and middleware<br/>routes/web.php, SetLocale"] --> FR["Form requests<br/>Http/Requests"]
+    R --> POL["Gates and policies<br/>AuthServiceProvider, Policies"]
     FR --> C["Controllers<br/>Http/Controllers"]
     C --> VM["View models<br/>ViewModels"]
     C --> WF["TripWorkflow<br/>Services"]
     C --> DOC["Documents<br/>Documents"]
+    C --> AR["DocumentArchive<br/>Services"]
+    AR --> DOC
     WF --> M["Models and TripState<br/>Models, Enums"]
     WF --> GW["PritomnostGateway"]
     WF --> RS["ExpenseReceiptStore"]
@@ -27,7 +32,10 @@ flowchart TD
     LI --> JOB["DeliverMail job"]
     JOB --> Q[("jobs table")]
     GW --> PR[("Pritomnost database")]
+    M --> RC["RecordsChanges"]
+    RC --> AUD[("audit_entries")]
     M --> DB[("Application database")]
+    AR --> FS[("uploads disk")]
     SUP["Support: Deadlines,<br/>DocumentSettings, PublicAddress"] -.-> C
     SUP -.-> DOC
 ```
@@ -35,13 +43,20 @@ flowchart TD
 Who may call whom:
 
 - Routes decide who gets in (login, the permissions and the trip policy: `view` to look, `update` to change). Form requests validate and build a `TripSubmission`. Controllers only translate between HTTP and the workflow.
-- Controllers call `TripWorkflow` for every change of a trip. They never write a trip themselves and never write absences. Only the login (`UserController::authenticate`) calls `PritomnostGateway` directly, to take over the account (`syncUser`).
+- Controllers call `TripWorkflow` for every change of a trip. They never write a trip themselves and never write absences. Only the login (`UserController::authenticate`) calls `PritomnostGateway` directly to take over the account (`syncUser`). The profile, the card of a person and `PersonalDataRequest` only ask `keepsAccountOf`, and `UnusedEmail` and `UpdatePersonRequest` read the model `PritomnostUser`; none of them writes.
 - `TripWorkflow` is the only class that changes the state of a trip. It is the only caller of the gateway for trip absences.
 - `PritomnostGateway` is the only place that writes to the Pritomnost database (connection `dochadzka`).
 - Events carry the trip and nothing else (one flag in `TripConfirmed`). Listeners may read the trip and dispatch `DeliverMail`. They never change a trip.
-- `Documents` read the trip and the settings. They never change them.
+- Every change of a trip, its expenses, conference fee and refund, of a user, a functionary, a document setting and an SPP symbol is recorded in `audit_entries` by the trait `RecordsChanges` (model events), in the transaction of the change. Change these models only through an instance: a query update raises no events and leaves no record. Not recorded: passwords, the time of the last login, companions, contributions and receipts. `TripHistory` shows the record on the trip page to whoever processes trips.
+- The personal data of a traveller change in their profile (`ProfileController`) or on their card (`PeopleController`), never with a trip. The trip form asks only for what `UserProfile::missingForTrip` names, and `UserProfile::fillIn` writes only into empty columns. `TripPreferences` prefill the form of a new trip. The name, e-mail and password of an account kept by Pritomnost (`PritomnostGateway::keepsAccountOf`) are not changed here.
+- The account of somebody who assigns roles is managed only by those who assign roles (`UserPolicy::manage`).
+- The official documents are made by `DocumentArchive` and kept in `issued_documents` with their file under `documents/` on the `uploads` disk; a kept one never changes. `DocumentType::offeredFor` decides which a trip has, for the page and the request alike. The trip form is never kept.
+- The lists of choices (`Codebook`: means of transport, purposes, countries) are never shortened: an item is hidden (`user_visible`), because older trips refer to it. Slovakia (`Country::HOME`) can be neither renamed nor hidden, the type of a trip follows from it. `Deadlines` come from `document_settings`, otherwise from `config/cesty.php`.
+- Texts are written in Slovak in the code, inside `__()`, and translated by `lang/en.json`; `TranslationsTest` fails when a text has no English. `SetLocale` takes the language from `Language::of`: the account, the switch, the browser, Slovak. A mail is written in `User::mailLanguage()` of its recipient. Documents, their file names and what is written to Pritomnost are made inside `Language::SLOVAK->during()`. Screens show `local_name` of a codebook item, documents its `name`.
+- Who may do what is decided by permissions, not by roles: `Role::grants` maps a role to its `Permission` values, `AuthServiceProvider::boot` defines one gate per permission through `User::hasRoleGranting`, and routes and policies ask for the permission (`Authorize::using(Permission::...)`, `$user->can(...)`). Nothing outside `Role` compares a role name. `MainMenu` and `WorkSummary` show only what the permissions of the user allow.
+- `Documents` read the trip and the settings. They never change them. Only `DocumentArchive` stores what they produce.
 - `ViewModels` only read. Templates get their choices from them, not from queries.
-- `Support` classes are small helpers without workflow logic. `Deadlines` and `PublicAddress` read `config/cesty.php`; `DocumentSettings` reads and stores the `DocumentSetting` records.
+- `Support` classes are small helpers without workflow logic. `PublicAddress` reads `config/cesty.php`; `Deadlines` and `DocumentSettings` read and store the `DocumentSetting` records (`Deadlines` falls back to `config/cesty.php`).
 
 ## 3 Class diagrams
 
@@ -88,9 +103,9 @@ classDiagram
         +create(User, TripSubmission, User) BusinessTrip
         +edit(BusinessTrip, TripSubmission) AbsenceSync
         +fileReport(BusinessTrip, TripSubmission) AbsenceSync
-        +correct(BusinessTrip, TripSubmission, User) AbsenceSync
+        +correct(BusinessTrip, TripSubmission) AbsenceSync
         +confirm(BusinessTrip, string) AbsenceSync
-        +cancel(BusinessTrip, string) AbsenceSync
+        +cancel(BusinessTrip, ?string) AbsenceSync
         +requestCancellation(BusinessTrip, string)
         +close(BusinessTrip)
     }
@@ -166,6 +181,7 @@ classDiagram
         <<trait>>
         -mailSecretariat()
         -mailTraveller()
+        -mail(User, BusinessTrip, string, string, Closure)
     }
     class DeliverMail {
         <<Queued Job>>
@@ -177,6 +193,14 @@ classDiagram
     class SimpleMail {
         +recipient string
         +subjectLine string
+        +inCurrentLanguage(...) SimpleMail$
+    }
+    class User {
+        +mailLanguage() Language
+    }
+    class Language {
+        <<enumeration>>
+        +during(callable) mixed
     }
     class EventServiceProvider {
         <<wiring>>
@@ -195,10 +219,13 @@ classDiagram
     SendsTripMail ..> DeliverMail : dispatches one per recipient
     AskToApproveAbsences ..> DeliverMail : dispatches one per approver
     DeliverMail o-- SimpleMail
+    SendsTripMail ..> User : recipient
+    User ..> Language : mailLanguage
+    SendsTripMail ..> Language : during
     EventServiceProvider ..> TripCreated : maps
 ```
 
-The seven listeners other than `AskToApproveAbsences` use the trait `SendsTripMail` (only two are drawn). All seven events implement `ShouldDispatchAfterCommit`. `EventServiceProvider::$listen` holds the whole event to listener map (it turns off auto discovery).
+The seven listeners other than `AskToApproveAbsences` use the trait `SendsTripMail` (only two are drawn). `SendsTripMail::mail` writes the text and the subject inside `$recipient->mailLanguage()->during(...)` and builds the mail with `SimpleMail::inCurrentLanguage`, which stores the locale on the mailable. So the recipient's language is fixed when the action happens, and the queue only sends. `AskToApproveAbsences` writes in Slovak: the approvers work in Pritomnost. All seven events implement `ShouldDispatchAfterCommit`. `EventServiceProvider::$listen` holds the whole event to listener map (it turns off auto discovery).
 
 ### 3.3 Documents
 
@@ -214,13 +241,22 @@ classDiagram
         FOREIGN_REPORT
         TRIP_FORM
         +documentFor(BusinessTrip, DocumentSettings) TripDocument
+        +offeredFor(BusinessTrip, DocumentSettings) array$
+        +isKept() bool
+        +downloadNameFor(BusinessTrip, string) string
         +fileName() string
     }
     class TripDocument {
         <<Strategy interface>>
         +refusal() string
-        +extension() string
-        +download(string) BinaryFileResponse
+        +produce() ProducedFile
+    }
+    class ProducedFile {
+        <<Value Object>>
+        +path string
+        +extension string
+        +contentType string
+        +pdf(string) ProducedFile$
     }
     class LatexDocument {
         <<Template Method>>
@@ -239,6 +275,25 @@ classDiagram
     class FillableTemplate {
         <<interface>>
         +filledWith(array) string
+        +extension() string
+        +contentType() string
+    }
+    class DocumentArchive {
+        <<Application Service>>
+        +issue(BusinessTrip, DocumentType, TripDocument, User) IssuedDocument
+        +exists(IssuedDocument) bool
+        +absolutePath(IssuedDocument) string
+    }
+    class IssuedDocument {
+        <<Model>>
+        +document_type DocumentType
+        +file_name string
+        +stored_path string
+    }
+    class TripDocumentController {
+        +issue(BusinessTrip, Request) RedirectResponse
+        +download(BusinessTrip, IssuedDocument) BinaryFileResponse
+        +tripForm(BusinessTrip) BinaryFileResponse
     }
     class DocumentSettings {
         +current() DocumentSettings
@@ -257,11 +312,18 @@ classDiagram
     FillableTemplate <|.. WordTemplate
     FillableTemplate <|.. SpreadsheetTemplate
     FilledFeeDocument ..> FillableTemplate : fills
+    TripDocument ..> ProducedFile : produces
     DocumentType ..> TripDocument : creates
     DocumentType ..> DocumentSettings : passes on
+    TripDocumentController --> DocumentArchive : issue, download
+    TripDocumentController ..> DocumentType : offeredFor, tripForm
+    DocumentArchive ..> TripDocument : produce
+    DocumentArchive ..> IssuedDocument : creates
 ```
 
 `DocumentType::documentFor` is the only place where a kind becomes a class. `ControlSheet` uses `WordTemplate` and `PaymentOrder` uses `SpreadsheetTemplate`. Their marks come from `ControlSheetContent` and `PaymentOrderContent`, which share `PrepaidFeeDocument`. `TripForm` gets its values from `TripFormContent`.
+
+`TripDocument::produce` makes a temporary file and describes it as a `ProducedFile`. A document never decides where it is kept. `DocumentArchive::issue` moves the file under `documents/<trip id>/` on the `uploads` disk and records an `IssuedDocument`. The trip form (`DocumentType::TRIP_FORM`, `isKept` is false) is the exception: `TripDocumentController::tripForm` sends the temporary file and deletes it after sending.
 
 ### 3.4 Form requests, view models, deadlines
 
@@ -310,6 +372,11 @@ classDiagram
         +reportDeadlineReminderAfterDays() int
         +noticeWorkingDays(TripType) int
         +invitationValidDays() int
+        +all() array
+        +store(array) void
+    }
+    class CodebookController {
+        +updateDeadlines(UpdateDeadlinesRequest) RedirectResponse
     }
     class TripController
     TripFormRequest <|-- StoreTripRequest
@@ -318,11 +385,315 @@ classDiagram
     UpdateTripRequest ..> TripSubmission
     BusinessTripController --> TripFormOptions
     ExpenseReceiptController --> ReceiptList
+    CodebookController ..> Deadlines : all, store
     BusinessTrip ..> Deadlines : reportDueOn
     TripController ..> Deadlines : late warning
 ```
 
 `BusinessTrip::offeredExpenses` lists which expenses the trip page and the trip form print offer: travelling and accommodation always, participation when no conference fee exists, insurance and advance for foreign trips, and other. The edit page and `TripFormContent` use it. `TripFormRequest` keeps its own list of expense names for validation (`expenseNames`).
+
+### 3.5 Roles, permissions and access
+
+```mermaid
+classDiagram
+    class Role {
+        <<enumeration>>
+        SECRETARIAT
+        MANAGEMENT
+        ADMIN
+        +grants(Permission) bool
+        +label() string
+    }
+    class Permission {
+        <<enumeration>>
+        VIEW_ALL_TRIPS
+        PROCESS_TRIPS
+        MANAGE_PEOPLE
+        MANAGE_SETTINGS
+        ASSIGN_ROLES
+    }
+    class User {
+        +hasRoleGranting(Permission) bool
+        +accessRoles() Collection
+        +changeRoles(Collection) void
+    }
+    class AuthServiceProvider {
+        <<wiring>>
+        +boot() void
+    }
+    class BusinessTripPolicy {
+        <<Policy>>
+        +view(User, BusinessTrip) bool
+        +update(User, BusinessTrip) bool
+        +createFor(User, User) bool
+        +requestCancellation(User, BusinessTrip) bool
+        +replaceAttachment(User, BusinessTrip) bool
+        +manageReceipts(User, BusinessTrip) bool
+        +manageFeeInvoice(User, BusinessTrip) bool
+    }
+    class UserPolicy {
+        <<Policy>>
+        +manage(User, User) bool
+    }
+    class TripPageAccess {
+        <<View Model>>
+        +of(BusinessTrip, User) TripPageAccess
+    }
+    class MainMenu {
+        <<View Model>>
+        +for(User) array
+    }
+    class WorkSummary {
+        <<View Model>>
+        +for(User) array
+    }
+    class ChangeRole {
+        <<Console command>>
+        +handle() int
+    }
+    Role ..> Permission : grants
+    User ..> Role : accessRoles
+    AuthServiceProvider ..> Permission : one gate each
+    AuthServiceProvider ..> User : hasRoleGranting
+    BusinessTripPolicy ..> Permission : can
+    UserPolicy ..> Permission : can
+    TripPageAccess ..> BusinessTripPolicy : can update
+    MainMenu ..> Permission : can
+    WorkSummary ..> Permission : can
+    ChangeRole ..> User : changeRoles
+```
+
+Roles are stored by the permission package (`HasRoles` on `User`) as plain names. `User::accessRoles` turns the names back into `Role` cases and ignores unknown ones. The meaning of a role lives in `Role::grants` only: `SECRETARIAT` looks at all trips, processes them and manages people and settings; `MANAGEMENT` only looks at all trips; `ADMIN` has every permission, including `ASSIGN_ROLES`. `ChangeRole` is the command `cesty:role`: it gives a role to an account or, with `--remove`, takes it away.
+
+### 3.6 Record of changes
+
+```mermaid
+classDiagram
+    class RecordsChanges {
+        <<trait, Observer>>
+        +bootRecordsChanges() void$
+        +save(array) bool
+        +delete() bool
+        -recordChange(AuditAction, string, mixed, mixed)
+    }
+    class AuditEntry {
+        <<Model>>
+        +auditable() MorphTo
+        +user() BelongsTo
+    }
+    class AuditAction {
+        <<enumeration>>
+        CREATED
+        CHANGED
+        DELETED
+    }
+    class TripHistory {
+        <<View Model>>
+        +of(BusinessTrip) array$
+    }
+    class BusinessTrip
+    class User
+    class Expense
+    class Reimbursement
+    class ConferenceFee
+    class Staff
+    class DocumentSetting
+    class SppSymbol
+    class BusinessTripController {
+        +edit(BusinessTrip)
+    }
+    BusinessTrip ..|> RecordsChanges
+    User ..|> RecordsChanges
+    Expense ..|> RecordsChanges
+    Reimbursement ..|> RecordsChanges
+    ConferenceFee ..|> RecordsChanges
+    Staff ..|> RecordsChanges
+    DocumentSetting ..|> RecordsChanges
+    SppSymbol ..|> RecordsChanges
+    RecordsChanges ..> AuditEntry : creates
+    AuditEntry ..> AuditAction : action
+    User ..> AuditEntry : changeRoles records
+    TripHistory ..> AuditEntry : reads
+    BusinessTripController --> TripHistory : only for process-trips
+```
+
+`ExpenseReceipt`, companions and contributions do not use the trait. The trait is drawn as implemented only to keep the picture short: the models `use` it.
+
+### 3.7 People, profile and trip preferences
+
+```mermaid
+classDiagram
+    class ProfileController {
+        +edit(Request, PritomnostGateway) View
+        +update(UpdateProfileRequest) RedirectResponse
+        +changeLogin(ChangeLoginRequest) RedirectResponse
+    }
+    class PeopleController {
+        +index(Request) View
+        +edit(User, PritomnostGateway) View
+        +update(UpdatePersonRequest, User) RedirectResponse
+        +activate(User) RedirectResponse
+        +deactivate(Request, User) RedirectResponse
+        +changeRoles(ChangeRolesRequest, User) RedirectResponse
+    }
+    class PersonalDataRequest {
+        <<abstract Form Request>>
+        +person() User
+        +personalData() array
+    }
+    class UpdateProfileRequest {
+        +language() Language
+        +tripPreferences() array
+    }
+    class UpdatePersonRequest {
+        +card() array
+    }
+    class ChangeLoginRequest {
+        +newPassword() string
+    }
+    class ChangeRolesRequest {
+        +roles() Collection
+    }
+    class UnusedEmail {
+        <<Validation Rule>>
+        +validate(string, mixed, Closure) void
+    }
+    class UserProfile {
+        <<Service>>
+        +missingForTrip(User) array$
+        +fillIn(User, array) void$
+    }
+    class TripPreferences {
+        <<Model>>
+        +USUAL_TIME_START
+        +USUAL_TIME_END
+    }
+    class UserPolicy {
+        +manage(User, User) bool
+    }
+    class PritomnostGateway {
+        +keepsAccountOf(User) bool
+    }
+    class TripWorkflow
+    class TripFormRequest
+    class BusinessTripController
+    PersonalDataRequest <|-- UpdateProfileRequest
+    PersonalDataRequest <|-- UpdatePersonRequest
+    ProfileController ..> UpdateProfileRequest
+    ProfileController ..> ChangeLoginRequest
+    PeopleController ..> UpdatePersonRequest
+    PeopleController ..> ChangeRolesRequest
+    UpdatePersonRequest ..> UnusedEmail
+    ChangeLoginRequest ..> UnusedEmail
+    PersonalDataRequest ..> PritomnostGateway : keepsAccountOf
+    ProfileController ..> TripPreferences : updateOrCreate
+    BusinessTripController ..> TripPreferences : prefill
+    TripFormRequest ..> UserProfile : missingForTrip
+    TripWorkflow ..> UserProfile : fillIn
+    PeopleController ..> UserPolicy : route can manage
+```
+
+`User::tripPreferences` is a one to one relation. `UnusedEmail` also asks the Pritomnost users, because an e-mail there belongs to another person. Both the profile and the card are the only places where the personal data of an existing account are edited.
+
+### 3.8 Lists of choices and deadlines
+
+```mermaid
+classDiagram
+    class Codebook {
+        <<enumeration>>
+        TRANSPORTS
+        PURPOSES
+        COUNTRIES
+        +model() string
+        +items() Builder
+        +label() string
+        +nameMaxLength() int
+    }
+    class CodebookItem {
+        <<trait>>
+        +localName Attribute
+        +scopeOffered(Builder)
+        +isFixed() bool
+    }
+    class Transport
+    class TripPurpose
+    class Country {
+        +HOME string
+        +isFixed() bool
+    }
+    class CodebookController {
+        +index() View
+        +store(SaveCodebookItemRequest, Codebook) RedirectResponse
+        +update(SaveCodebookItemRequest, Codebook) RedirectResponse
+        +updateDeadlines(UpdateDeadlinesRequest) RedirectResponse
+    }
+    class SaveCodebookItemRequest {
+        +filledItem() Model
+    }
+    class UpdateDeadlinesRequest
+    class Deadlines {
+        <<Support>>
+        +all() array
+        +store(array) void
+    }
+    class TripFormOptions {
+        <<View Model>>
+        +forNewTrip(User) TripFormOptions
+    }
+    Codebook ..> Transport : model
+    Codebook ..> TripPurpose : model
+    Codebook ..> Country : model
+    Transport ..|> CodebookItem
+    TripPurpose ..|> CodebookItem
+    Country ..|> CodebookItem
+    CodebookController ..> Codebook
+    CodebookController ..> SaveCodebookItemRequest
+    CodebookController ..> UpdateDeadlinesRequest
+    CodebookController ..> Deadlines
+    SaveCodebookItemRequest ..> CodebookItem : isFixed
+    TripFormOptions ..> CodebookItem : offered, localName
+```
+
+The page `codebooks.index` shows one section per `Codebook` case and one for the deadlines. The secretariat adds items, renames them, adds the English name (`name_en`) and hides them (`user_visible`). `Deadlines::store` writes `document_settings` rows, so a deadline changes without a deploy.
+
+### 3.9 Language
+
+```mermaid
+classDiagram
+    class Language {
+        <<enumeration>>
+        SLOVAK
+        ENGLISH
+        +COOKIE string
+        +of(Request) Language$
+        +switchedTo(Request) Language$
+        +during(callable) mixed
+        +ownName() string
+    }
+    class SetLocale {
+        <<Middleware>>
+        +handle(Request, Closure) Response
+    }
+    class LanguageController {
+        +__invoke(Request, Language) RedirectResponse
+    }
+    class User {
+        +language Language
+        +mailLanguage() Language
+    }
+    class ProfileController
+    class SimpleMail {
+        +inCurrentLanguage(...) SimpleMail$
+    }
+    SetLocale ..> Language : of
+    LanguageController ..> Language : cookie
+    LanguageController ..> User : saves the choice
+    ProfileController ..> User : language
+    User ..> Language : mailLanguage
+    SimpleMail ..> Language : current locale
+```
+
+`SetLocale` is in the `web` middleware group right after the session, before everything that may answer with a text. `LanguageController` is a single action: it saves the language on the account of a logged in user, sets the cookie `language` for a year and returns to the previous page, or to the home page when that page no longer exists, so the switch never ends on an error page.
 
 ## 4 Sequence diagrams
 
@@ -467,37 +838,97 @@ sequenceDiagram
 
 The mail text is written when the action happens, so a retry sends the same text. `php artisan queue:retry all` puts the failed jobs back. The queue connection is set by `QUEUE_CONNECTION` (`database` in `.env.example`). Listeners run inside the request, but only the dispatch to the queue does. The sending never does. Only the mails announced by events take this way: the report reminders, the invitation and the password reset are sent directly, without the queue.
 
-### 4.5 Print a document
+### 4.5 Issue, download and print a document
 
 ```mermaid
 sequenceDiagram
     actor U as User
-    participant R as Route trip.export
     participant C as TripDocumentController
     participant T as DocumentType
+    participant A as DocumentArchive
     participant D as TripDocument
-    U->>R: GET trips/id/export?fileType=n
-    R->>R: login, policy view
-    Note over R: no access gives 403 from the policy
-    R->>C: show(trip, request)
+    participant FS as uploads disk
+    participant DB as Application database
+    U->>C: POST trips/id/documents with fileType (policy update)
     C->>C: requestedType
-    alt missing, not a number or unknown
+    alt not a number, unknown or not kept
         C-->>U: 404
     end
-    C->>T: documentFor(trip, DocumentSettings::current())
-    T-->>C: TripDocument
-    C->>D: refusal()
-    alt refusal is not null
-        C-->>U: 403 JSON with the error text
+    C->>T: offeredFor(trip, settings)
+    alt the type is not offered
+        C-->>U: 403
     end
-    C->>D: download(fileName)
-    alt document is made
-        D-->>C: BinaryFileResponse
-        C-->>U: file
-    else any Throwable
+    C->>T: documentFor(trip, settings)
+    C->>A: issue(trip, type, document, user)
+    A->>D: produce, inside Language.SLOVAK.during
+    D-->>A: ProducedFile, a temporary file
+    A->>FS: store under documents/trip id/ with a random name
+    A->>DB: create IssuedDocument
+    alt storing or saving fails
+        A->>FS: delete the stored file
+        A-->>C: exception
         Note over C: logged with the trip id
-        C-->>U: 500 JSON with a message
+        C-->>U: redirect to the documents of the trip, with a warning
+    else done
+        Note over A: the temporary file is always deleted
+        A-->>C: IssuedDocument
+        C-->>U: redirect to the documents, flash issued_document
     end
+    U->>C: GET trips/id/documents/issuedDocument (policy view)
+    C->>A: exists, absolutePath
+    A-->>C: the stored file
+    C-->>U: the file as it was issued, or 404 when the file is gone
+```
+
+`DocumentType::offeredFor` returns nothing for a trip in state `NEW`, and otherwise every kept type whose `refusal()` is null. The page and the request ask the same method, so a type that is not offered cannot be issued by a hand made request. A kept document never changes: a new issue creates a new `IssuedDocument`, and the old ones stay.
+
+The trip form is not kept. `GET trips/id/form` (policy `view`) calls `TripDocumentController::tripForm`, which makes the file from the current data inside `Language::SLOVAK->during`, sends it as a download and deletes it after sending. When printing fails, the user is redirected to the documents of the trip with a warning, and the exception is logged with the trip id.
+
+### 4.6 Record a change
+
+```mermaid
+sequenceDiagram
+    participant X as Workflow, controller or command
+    participant M as Model with RecordsChanges
+    participant DB as Application database
+    participant H as TripHistory
+    X->>M: save, update or delete (an instance)
+    M->>DB: begin transaction (the trait wraps save and delete)
+    M->>DB: write the row
+    M->>M: model event created, updated or deleted
+    M->>DB: one AuditEntry per changed column, with Auth id, old and new value
+    M->>DB: commit
+    Note over M: id, timestamps, last_login, password, remember_token and trips_count are never recorded
+    H->>DB: AuditEntry of the trip and of its parts
+    H-->>X: rows of when, who, what, from, to
+```
+
+A created model gets one entry without a column. An updated one gets one entry per changed column. A deleted one gets one entry per column that held a value. If the entry cannot be written, the change is rolled back with it. `User::changeRoles` records the change of roles as one entry for the column `roles`, in the same way.
+
+### 4.7 Choose the language and write a mail
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant SL as SetLocale
+    participant L as Language
+    participant LC as LanguageController
+    participant LI as Listener
+    participant R as Recipient, a User
+    participant Q as DeliverMail
+    U->>LC: POST language/en
+    LC->>LC: save on the account when logged in
+    LC-->>U: redirect to the previous page, cookie language
+    U->>SL: any later request
+    SL->>L: of(request)
+    Note over L: account, then cookie, then browser, then Slovak
+    L-->>SL: Language
+    SL->>SL: App.setLocale
+    LI->>R: mailLanguage()
+    Note over R: the account language, Slovak when never chosen
+    LI->>L: during, text and subject written in that language
+    LI->>Q: dispatch SimpleMail.inCurrentLanguage
+    Note over Q: the locale is stored on the mail, so the queue sends it in that language
 ```
 
 ## 5 Rules and the trip state diagram
@@ -537,19 +968,108 @@ Other rules:
 - A trip that goes elsewhere now is counted for its new country, whoever changes it (`saveTripData`).
 - A refused change throws `TripStateNotAllowed`. The exception handler turns it into an error on the form field `state`.
 - A trip is late when its start is closer than `Deadlines::noticeWorkingDays` for its type. A late trip is still saved, with a warning.
-- Deadlines come from `config/cesty.php` (`cesty.deadlines.*`). Read them only through `Deadlines`.
+- Deadlines are stored in `document_settings` (keys such as `Deadlines::REPORT_DUE`) and edited on the page of lists. A key that is not stored falls back to `config/cesty.php` (`cesty.deadlines.*`). Read them only through `Deadlines`. `Deadlines::store` flushes the cached values.
 - A cancelled trip keeps the traveller's reason unless the secretariat fills in another (`CancelTripRequest::reasonFor`).
 - Links in mails are built on `cesty.public_url` through `PublicAddress::of`. Empty means links stay as they are.
 - The queue worker is started by the scheduler every minute (`Console/Kernel.php`), with no permanent process.
 
+### Roles and permissions
+
+| Permission | `SECRETARIAT` | `MANAGEMENT` | `ADMIN` | What it opens |
+|---|---|---|---|---|
+| `VIEW_ALL_TRIPS` | yes | yes | yes | all trips, not only one's own |
+| `PROCESS_TRIPS` | yes | no | yes | confirm, cancel, close, correct, the history of a trip |
+| `MANAGE_PEOPLE` | yes | no | yes | the list of people and their cards |
+| `MANAGE_SETTINGS` | yes | no | yes | lists, deadlines, document settings, SPP symbols |
+| `ASSIGN_ROLES` | no | no | yes | `PeopleController::changeRoles` |
+
+An account may hold several roles; it has a permission when any of them grants it. A traveller without a role sees and changes only their own trips (`BusinessTripPolicy::view`, `update`). `UserPolicy::manage` lets a person with `MANAGE_PEOPLE` open the card of another account, except the card of somebody who holds `ASSIGN_ROLES` unless the viewer holds it too.
+
+### Lists of choices
+
+- An item is never deleted. `user_visible` false hides it from `CodebookItem::scopeOffered`, so new trips cannot choose it, while a trip that already has it keeps it (`TripFormOptions` adds the chosen one).
+- A fixed item (`Country::HOME`) cannot be saved through `SaveCodebookItemRequest`: its `authorize` refuses.
+- A screen shows `local_name`: `name_en` when the language is English and the English name is filled in, otherwise `name`. Documents and Pritomnost use `name`.
+
+### Personal data of a traveller
+
+- `UserProfile::missingForTrip` lists the columns the trip form must still ask for (department, and the address for types that give one).
+- `UserProfile::fillIn` writes only into columns that are empty and only non empty values, so a trip form never overwrites what the profile holds.
+
 ## 6 Persistence
 
-Tables written by the refactored code. The `absence` table belongs to Pritomnost and is written only by `PritomnostGateway`.
+Tables written by the refactored code and by stage 2B. The `absence` table belongs to Pritomnost and is written only by `PritomnostGateway`.
 
 ```mermaid
 erDiagram
     business_trips ||--o{ expense_receipts : has
     business_trips ||--o{ absence : "written for, by cesty_id"
+    business_trips ||--o{ issued_documents : has
+    users ||--o{ business_trips : travels
+    users ||--o| trip_preferences : has
+    users ||--o{ issued_documents : issued_by
+    users ||--o{ audit_entries : "made by"
+    transports ||--o{ trip_preferences : usual
+    users {
+        bigint id
+        string language "sk or en, null until chosen"
+        string email
+        smallint user_type "UserType value"
+        smallint status "UserStatus value"
+    }
+    audit_entries {
+        bigint id
+        string auditable_type
+        bigint auditable_id
+        bigint user_id "null for the system"
+        string action "AuditAction value"
+        string column_name
+        text old_value
+        text new_value
+        timestamp created_at
+    }
+    issued_documents {
+        bigint id
+        bigint business_trip_id
+        smallint document_type "DocumentType value"
+        string file_name
+        string content_type
+        string stored_path "under documents/ on the uploads disk"
+        bigint issued_by
+        timestamp created_at
+    }
+    trip_preferences {
+        bigint id
+        bigint user_id "unique"
+        string place_start
+        string place_end
+        string time_start
+        string time_end
+        bigint transport_id
+        bigint spp_symbol_id
+    }
+    trip_purposes {
+        bigint id
+        string name
+        string name_en
+        bool user_visible
+    }
+    countries {
+        bigint id
+        string name
+        string name_en
+        bool user_visible
+    }
+    transports {
+        bigint id
+        string name
+        string name_en
+        bool user_visible
+    }
+    document_settings {
+        string key "also the deadline keys"
+        string value
+    }
     business_trips {
         bigint id
         bigint user_id
@@ -600,6 +1120,11 @@ erDiagram
 - `business_trips.state` holds the integer of `TripState`. Nothing but `TripWorkflow` may write it.
 - `absence.cesty_id` is the id of the trip. It is how the gateway finds and removes the absences of one trip. Absences of other origin have no `cesty_id`.
 - `absence.confirmation` is false when written at confirmation. `moveTripAbsences` keeps it true if it was already approved in Pritomnost.
+- `audit_entries.auditable_type` and `auditable_id` point to any model that uses `RecordsChanges` (a morph relation, so no foreign key). `user_id` is null when nobody was logged in. A row is written once and never changed.
+- `issued_documents` rows and their files are never changed or deleted by the application. `stored_path` is a random name, never the name the user sees (`file_name`).
+- `users.language` is null until the person chooses. Mails then go in Slovak (`User::mailLanguage`).
+- `name_en` is optional on all three lists. `user_visible` only hides an item from new choices. `transports` has the same columns as the other two lists.
+- Roles live in the tables of the permission package, not in a column of `users`. `UserType` no longer holds an admin value.
 - `jobs` and `failed_jobs` are the queue storage of mails. The failed table is on the application connection `cesty` (`config/queue.php`, `failed`).
 
 ## 7 Design patterns
@@ -614,10 +1139,17 @@ erDiagram
 | Parameter Object | `TripSubmission` | One typed value replaces many loose arrays between form and workflow. |
 | Form Request | `TripFormRequest` and its children | Validation and the shape of the validated data live next to each other and are reused. |
 | Result Object | `AbsenceSync` | The caller learns whether Pritomnost was written and which days were taken, without exceptions. |
-| Strategy | `TripDocument` and its classes | Each document decides its own refusal, extension and file. |
+| Strategy | `TripDocument` and its classes | Each document decides its own refusal and how its file is produced. |
 | Factory Method | `DocumentType::documentFor` | One place turns a document kind into a class. |
 | Template Method | `LatexDocument`, `FilledFeeDocument` | The printing steps are the same, only the values and the template differ. |
-| View Model | `TripFormOptions`, `ReceiptList` | Templates get ready choices; no queries in views. |
+| View Model | `TripFormOptions`, `ReceiptList`, `TripPageAccess`, `MainMenu`, `WorkSummary`, `TripHistory` | Templates get ready choices and ready rows; no queries or permission logic in views. |
+| Policy and Gate | `BusinessTripPolicy`, `UserPolicy`, gates of `AuthServiceProvider` | Access rules are asked in one place, as permissions, never as role names. |
+| Observer (model events, as a trait) | `RecordsChanges` | Every change is recorded in the transaction of the change, without a call in each controller. |
+| Value Object | `ProducedFile` | A document hands over its file, type and extension as one value. |
+| Application Service | `DocumentArchive` | Storing the file and its record are kept together; a failure removes the file. |
+| Enum with behaviour | `Role::grants`, `Codebook::model`, `Language::during` | The meaning of a case sits next to the case, not in `if` chains. |
+| Trait (shared behaviour) | `CodebookItem`, `SendsTripMail` | Three lists and several listeners share their code without a base class. |
+| Validation Rule | `UnusedEmail` | The rule that an e-mail is free, in both databases, is written once for two forms. |
 | Value holder for configuration | `Deadlines`, `DocumentSettings`, `PublicAddress` | One door to configuration, so keys are not scattered as strings. |
 
 ## 8 Invariants and pitfalls
@@ -633,6 +1165,15 @@ erDiagram
 9. `DeliverMail::$tries` is 3 and the backoff is 60 and 300 seconds. A mail that fails the third time is kept in `failed_jobs`, not lost.
 10. `TripState::TRANSITIONS` is the only definition of the allowed moves. Change it there, and update this diagram.
 11. `DocumentType::documentFor` must get a new `match` arm for every new `DocumentType` case, or PHP throws an error for the unmatched case.
-12. A document's `refusal()` is checked before `download()`. A refusal is a 403 answer, a failure while printing a 500 answer, both as JSON.
+12. A document's `refusal()` is checked by `DocumentType::offeredFor`, before `DocumentArchive::issue`. A type that is not offered is a 403 answer; a failure while printing is logged and shown as a warning on the page of the trip.
 13. `ExpenseReceiptStore::add` deletes the files it wrote if it fails. The caller (the `create` transaction) rolls the records back, and files stored by `create` are deleted again in its `catch`.
 14. `DocumentSettings::FIELDS` holds the built-in values. A key missing from the table falls back to them, so a new field needs no data migration.
+15. A permission is checked, never a role name. A new permission needs a case in `Permission`, a line in `Role::permissions` and nothing else: `AuthServiceProvider::boot` defines the gate for every case.
+16. Change a model with `RecordsChanges` only through an instance (`$model->update`, `->save`, `->delete`). A query update (`Model::where(...)->update`) raises no model events and leaves no record.
+17. `audit_entries` rows are written by `RecordsChanges` only. Do not write them by hand, and never record passwords or tokens (`$neverRecorded`).
+18. A kept document (`IssuedDocument`) is never overwritten or deleted. The trip form is the only document made again on every download.
+19. Every `__()` text is Slovak in the code and has an English line in `lang/en.json`. A document, its file name, a receipt folder name, the text sent to Pritomnost and the mail to approvers are made inside `Language::SLOVAK->during()`, so they do not follow the language of the viewer.
+20. A mail is written in the language of its recipient at the moment of the action, and `SimpleMail::inCurrentLanguage` stores that locale on the mailable. A mail built with `new SimpleMail` outside `during` is written in the language of whoever triggered it.
+21. A list item is hidden, never deleted: trips refer to it. `Country::HOME` is fixed. A new list item class needs `use CodebookItem` and the columns `name_en` and `user_visible`.
+22. `UserProfile::fillIn` never overwrites a filled column. The place to change personal data is the profile or the card, not the trip form.
+23. The account of somebody with `ASSIGN_ROLES` can be managed only by someone with `ASSIGN_ROLES` (`UserPolicy::manage`); the route `people.roles` needs the permission itself.

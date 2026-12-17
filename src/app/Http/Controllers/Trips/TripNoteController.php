@@ -19,6 +19,6 @@ class TripNoteController extends Controller
     {
         $this->workflow->addNote($trip, $request->note());
 
-        return redirect()->route('trip.edit', $trip)->with('message', 'Poznámka bola pridaná.');
+        return redirect()->route('trip.edit', $trip)->with('message', __('Poznámka bola pridaná.'));
     }
 }

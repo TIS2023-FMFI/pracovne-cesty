@@ -20,8 +20,8 @@ class StateBadgeTest extends DatabaseTestCase
 
         $html = $this->actingAs($secretariat)->get(route('homepage', ['filter' => 'all', 'year' => 'all']))->getContent();
 
-        $this->assertMatchesRegularExpression('/>\s*'.TripState::NEW->inSlovak().'\s*</', $html);
-        $this->assertMatchesRegularExpression('/>\s*'.TripState::CONFIRMED->inSlovak().'\s*</', $html);
+        $this->assertMatchesRegularExpression('/>\s*'.TripState::NEW->label().'\s*</', $html);
+        $this->assertMatchesRegularExpression('/>\s*'.TripState::CONFIRMED->label().'\s*</', $html);
     }
 
     public function test_the_badge_uses_the_colour_of_the_state_and_a_readable_text(): void
@@ -41,6 +41,6 @@ class StateBadgeTest extends DatabaseTestCase
 
         $html = $this->actingAs($trip->user)->get(route('trip.edit', $trip))->getContent();
 
-        $this->assertMatchesRegularExpression('/class="badge state-badge"[^>]*>.*'.TripState::CONFIRMED->inSlovak().'\s*<\/span>/s', $html);
+        $this->assertMatchesRegularExpression('/class="badge state-badge"[^>]*>.*'.TripState::CONFIRMED->label().'\s*<\/span>/s', $html);
     }
 }

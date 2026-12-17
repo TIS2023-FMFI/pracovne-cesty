@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\Language;
 use App\Enums\ReceiptKind;
 use App\Models\BusinessTrip;
 use App\Models\ExpenseReceipt;
@@ -25,7 +26,7 @@ final class ExpenseReceiptStore
     private const DIRECTORY = 'receipts';
 
     /**
-     * @param array<string, list<UploadedFile>> $filesByKind validated: keys are ReceiptKind values
+     * @param  array<string, list<UploadedFile>>  $filesByKind  validated: keys are ReceiptKind values
      * @return list<ExpenseReceipt>
      */
     public function add(BusinessTrip $trip, array $filesByKind, User $uploader): array
@@ -62,7 +63,7 @@ final class ExpenseReceiptStore
     /**
      * After a rolled back save: the records are gone, their files go too.
      *
-     * @param list<ExpenseReceipt> $receipts
+     * @param  list<ExpenseReceipt>  $receipts
      */
     public function discardFiles(array $receipts): void
     {
@@ -109,7 +110,7 @@ final class ExpenseReceiptStore
         }
 
         $zipPath = tempnam(sys_get_temp_dir(), 'receipts');
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($zipPath, ZipArchive::OVERWRITE) !== true) {
             @unlink($zipPath);
             throw new RuntimeException('The receipts archive could not be created.');
@@ -117,7 +118,7 @@ final class ExpenseReceiptStore
 
         $usedNames = [];
         foreach ($available as $receipt) {
-            $name = self::uniqueName($receipt->kind->inSlovak().'/'.self::safeFileName($receipt->original_name), $usedNames);
+            $name = self::uniqueName(Language::SLOVAK->during($receipt->kind->label(...)).'/'.self::safeFileName($receipt->original_name), $usedNames);
             $zip->addFile($this->absolutePath($receipt), $name);
         }
         if (! $zip->close()) {

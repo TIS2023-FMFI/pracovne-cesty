@@ -62,9 +62,8 @@ class NavigationTest extends DatabaseTestCase
 
         $this->assertStringContainsString('href="'.route('homepage').'"', $bar);
         $this->assertStringContainsString('href="'.route('trip.create').'"', $bar);
-        $this->assertStringContainsString('href="'.route('homepage', ['filter' => 'unconfirmed']).'"', $bar);
-        $this->assertStringContainsString('href="'.route('homepage', ['filter' => 'unaccounted']).'"', $bar);
         $this->assertStringContainsString('href="'.route('spp.manage').'"', $bar);
+        $this->assertStringNotContainsString('filter=unconfirmed', $bar, 'The home page lists the work waiting.');
         $this->assertStringContainsString('href="'.route('instructions').'"', $bar);
     }
 

@@ -1,11 +1,11 @@
-Dobrý deň,
+{{ __('Dobrý deň,') }}
 
-k jednej z ciest bola pridaná nová poznámka.
+{{ __('k jednej z ciest bola pridaná nová poznámka.') }}
 {{ $messageText }}
 
 @if($actionUrl)
 {{ $actionLabel }}: {{ $actionUrl }}
 
 @endif
-S pozdravom,
-Tím Pracovné Cesty
+{{ __('S pozdravom,') }}
+{{ __('Tím Pracovné Cesty') }}

@@ -43,7 +43,7 @@ class Handler extends ExceptionHandler
         // A form sent after the login expired: say so and come back to the form, where the draft is offered (2D.1)
         $this->renderable(static function (AuthenticationException $e, Request $request) {
             if (! $request->expectsJson()) {
-                $warning = $request->isMethod('GET') ? self::LOG_IN_FIRST : self::LOGIN_EXPIRED_FORM_KEPT;
+                $warning = $request->isMethod('GET') ? __(self::LOG_IN_FIRST) : __(self::LOGIN_EXPIRED_FORM_KEPT);
 
                 return redirect()->guest(route('homepage'))->with('warning', $warning);
             }

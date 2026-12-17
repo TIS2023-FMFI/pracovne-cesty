@@ -40,7 +40,7 @@ class DeadlinesTest extends DatabaseTestCase
     {
         config(['cesty.deadlines.domestic_notice_working_days' => 100, 'cesty.deadlines.foreign_notice_working_days' => 200]);
 
-        $this->submitDomesticTripStartingIn(30)->assertSessionHas('warning', fn (?string $warning) => str_contains((string) $warning, 'minimálne 100 pracovné dni')
+        $this->submitDomesticTripStartingIn(30)->assertSessionHas('warning', fn (?string $warning) => str_contains((string) $warning, 'minimálne 100 pracovných dní')
             && str_contains((string) $warning, 'a 200 pracovných dní pred začiatkom'));
     }
 
@@ -65,7 +65,7 @@ class DeadlinesTest extends DatabaseTestCase
         $this->artisan('trip-reports:send-deadline-reminders')->assertSuccessful();
 
         Mail::assertSent(SimpleMail::class, fn (SimpleMail $mail) => $mail->hasTo($trip->user->email)
-            && str_contains($mail->messageText, 'o 7 dni'));
+            && str_contains($mail->messageText, 'o 7 dní'));
     }
 
     private function submitDomesticTripStartingIn(int $days)

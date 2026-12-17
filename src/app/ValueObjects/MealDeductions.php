@@ -13,7 +13,7 @@ use Closure;
  */
 final class MealDeductions
 {
-    private const DEDUCTED = '1';
+    public const DEDUCTED = '1';
 
     private const CLAIMED = '0';
 

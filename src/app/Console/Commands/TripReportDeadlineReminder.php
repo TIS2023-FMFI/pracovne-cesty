@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Mail\SimpleMail;
 use App\Models\BusinessTrip;
+use App\Support\DayCount;
 use App\Support\Deadlines;
 use App\Support\SlovakDate;
 use Carbon\Carbon;
@@ -37,7 +38,7 @@ class TripReportDeadlineReminder extends Command
 
         foreach ($tripsAwaitingReport as $trip) {
             try {
-                $this->remind($trip);
+                $trip->user->mailLanguage()->during(fn () => $this->remind($trip));
             } catch (Throwable $e) {
                 // One trip that cannot be reminded must not cost everybody after it their reminder
                 Log::error('Sending a trip report deadline reminder failed', ['exception' => $e, 'trip_id' => $trip->id]);
@@ -50,12 +51,15 @@ class TripReportDeadlineReminder extends Command
         $recipient = $trip->user->email;
         $deadline = $trip->reportDueOn();
         $daysLeft = Deadlines::reportDueDays() - Deadlines::reportDeadlineReminderAfterDays();
-        $message = 'Upozorňujeme Vás, že o '.$daysLeft.' dni, '.SlovakDate::date($deadline)
-            .', uplynie termín na podanie správy z pracovnej cesty ukončenej '
-            .SlovakDate::dateTime($trip->datetime_end).' na mieste '.$trip->place.'.';
+        $message = __('Upozorňujeme Vás, že o :days, :deadline, uplynie termín na podanie správy z pracovnej cesty ukončenej :end na mieste :place.', [
+            'days' => DayCount::of($daysLeft),
+            'deadline' => SlovakDate::date($deadline),
+            'end' => SlovakDate::dateTime($trip->datetime_end),
+            'place' => $trip->place,
+        ]);
         $viewTemplate = 'emails.trip_report_reminder_user';
 
-        $email = new SimpleMail($message, $recipient, $viewTemplate, 'Pracovné cesty - blížiaci sa termín na podanie správy', route('trip.edit', $trip));
+        $email = SimpleMail::inCurrentLanguage($message, $recipient, $viewTemplate, __('Pracovné cesty - blížiaci sa termín na podanie správy'), route('trip.edit', $trip));
 
         Mail::to($recipient)->send($email);
     }

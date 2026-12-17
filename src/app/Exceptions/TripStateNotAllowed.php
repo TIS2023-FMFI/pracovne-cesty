@@ -14,37 +14,37 @@ class TripStateNotAllowed extends DomainException
 
     public static function forUpdate(): self
     {
-        return new self('V tomto stave už cestu nie je možné upraviť.');
+        return new self(__('V tomto stave už cestu nie je možné upraviť.'));
     }
 
     public static function forReport(): self
     {
-        return new self('Správu možno podať len pri potvrdenej ceste.');
+        return new self(__('Správu možno podať len pri potvrdenej ceste.'));
     }
 
     public static function forConfirmation(): self
     {
-        return new self('Potvrdiť možno len novú cestu.');
+        return new self(__('Potvrdiť možno len novú cestu.'));
     }
 
     public static function forCancellation(): self
     {
-        return new self('Stornovať možno len cestu, ku ktorej ešte nebola podaná správa.');
+        return new self(__('Stornovať možno len cestu, ku ktorej ešte nebola podaná správa.'));
     }
 
     public static function forCancellationRequest(): self
     {
-        return new self('O storno možno požiadať len pri novej alebo potvrdenej ceste.');
+        return new self(__('O storno možno požiadať len pri novej alebo potvrdenej ceste.'));
     }
 
     public static function forClosing(): self
     {
-        return new self('Ako spracovanú možno označiť len ukončenú cestu.');
+        return new self(__('Ako spracovanú možno označiť len ukončenú cestu.'));
     }
 
     /** Somebody else changed the state after this action was decided on. */
     public static function changedMeanwhile(): self
     {
-        return new self('Stav cesty sa medzitým zmenil. Skontrolujte ju a akciu zopakujte, ak je stále potrebná.');
+        return new self(__('Stav cesty sa medzitým zmenil. Skontrolujte ju a akciu zopakujte, ak je stále potrebná.'));
     }
 }

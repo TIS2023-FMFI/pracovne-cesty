@@ -13,15 +13,13 @@ use Throwable;
  * a start in 0206 made a trip of 1800 years whose form, one row of meal boxes per day, could no longer be shown).
  * Validates the end field; reads the start from the rest of the form (DataAwareRule).
  */
-final class LastsAtMostAYear implements ValidationRule, DataAwareRule
+final class LastsAtMostAYear implements DataAwareRule, ValidationRule
 {
     public const MESSAGE = 'Cesta môže trvať najviac jeden rok. Skontrolujte rok začiatku a konca.';
 
     private array $data = [];
 
-    public function __construct(private readonly string $startField)
-    {
-    }
+    public function __construct(private readonly string $startField) {}
 
     public function setData(array $data): static
     {
@@ -39,13 +37,13 @@ final class LastsAtMostAYear implements ValidationRule, DataAwareRule
         }
 
         if ($end->greaterThan($start->copy()->addYearNoOverflow())) {
-            $fail(self::MESSAGE);
+            $fail(__(self::MESSAGE));
         }
     }
 
     private static function parsed(mixed $value): ?Carbon
     {
-        if (!is_string($value) || $value === '') {
+        if (! is_string($value) || $value === '') {
             return null;
         }
 

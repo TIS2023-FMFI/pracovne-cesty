@@ -9,6 +9,7 @@ use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\ProxySafeDownloads;
 use App\Http\Middleware\RedirectIfAuthenticated;
+use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrimStrings;
 use App\Http\Middleware\TrustProxies;
 use App\Http\Middleware\ValidateSignature;
@@ -61,6 +62,8 @@ class Kernel extends HttpKernel
             AddQueuedCookiesToResponse::class,
             StartSession::class,
             ShareErrorsFromSession::class,
+            // Before everything that may answer with a text, the pages of refused requests included
+            SetLocale::class,
             // After the session, so the page about too large files knows who is logged in and has $errors;
             // before the CSRF check, which would otherwise fail first on the $_POST that PHP threw away.
             ValidatePostSize::class,

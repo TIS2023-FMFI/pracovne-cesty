@@ -25,23 +25,23 @@ class TripFormErrorsAtOnceTest extends DatabaseTestCase
 
     public function test_a_new_trip_shows_the_mistakes_in_the_traveller_the_trip_and_its_purpose_together(): void
     {
-        $traveller = User::factory()->employee()->create();
-        $form = TripForm::filledInFor($traveller, ['first_name' => '', 'place' => '', 'event_url' => '']);
+        $traveller = User::factory()->employee()->create(['department' => '']);
+        $form = TripForm::filledInFor($traveller, ['department' => '', 'place' => '', 'event_url' => '']);
 
         $response = $this->actingAs($traveller)->post(route('trip.store'), $form);
 
-        $response->assertSessionHasErrors(['first_name', 'place', 'event_url']);
+        $response->assertSessionHasErrors(['department', 'place', 'event_url']);
     }
 
     public function test_a_new_trip_that_repeats_an_existing_one_is_told_so_with_the_other_mistakes(): void
     {
-        $traveller = User::factory()->employee()->create();
+        $traveller = User::factory()->employee()->create(['department' => '']);
         $form = TripForm::filledInFor($traveller);
-        $this->actingAs($traveller)->post(route('trip.store'), $form);
+        BusinessTrip::factory()->for($traveller)->create(array_intersect_key($form, array_flip(['place', 'datetime_start', 'datetime_end'])));
 
-        $response = $this->actingAs($traveller)->post(route('trip.store'), ['first_name' => ''] + $form);
+        $response = $this->actingAs($traveller)->post(route('trip.store'), ['department' => ''] + $form);
 
-        $response->assertSessionHasErrors(['first_name', 'duplicate']);
+        $response->assertSessionHasErrors(['department', 'duplicate']);
         $this->assertSame(1, BusinessTrip::count());
     }
 

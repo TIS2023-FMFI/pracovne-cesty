@@ -46,9 +46,7 @@ final class DocumentSettings
     private const BUILT_IN = 1;
 
     /** @param array<string, string> $values */
-    private function __construct(private readonly array $values)
-    {
-    }
+    private function __construct(private readonly array $values) {}
 
     public static function current(): self
     {
@@ -73,7 +71,7 @@ final class DocumentSettings
 
     public static function label(string $key): string
     {
-        return self::FIELDS[$key][self::LABEL];
+        return __(self::FIELDS[$key][self::LABEL]);
     }
 
     public function value(string $key): string

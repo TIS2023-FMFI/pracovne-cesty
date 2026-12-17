@@ -9,6 +9,7 @@ use Database\Factories\BusinessTripFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
 use Tests\Support\PdfText;
+use Tests\Support\PrintsDocuments;
 
 /**
  * The reports mark a conference fee that was paid in advance (a payment order was generated) with "(PR)",
@@ -16,6 +17,8 @@ use Tests\Support\PdfText;
  */
 class PrepaidConferenceFeeMarkTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     private const FEE = 'EUR 350.00';
 
     private const PREPAID_MARK = '(PR)';
@@ -75,8 +78,7 @@ class PrepaidConferenceFeeMarkTest extends DatabaseTestCase
 
     private function reportText(BusinessTrip $trip, DocumentType $report): string
     {
-        $response = $this->actingAs($trip->user)
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => $report->value]))
+        $response = $this->printed($trip, $report)
             ->assertOk();
 
         return PdfText::of($response);

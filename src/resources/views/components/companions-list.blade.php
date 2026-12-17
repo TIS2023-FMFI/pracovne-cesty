@@ -1,7 +1,7 @@
 @props(['trip'])
 
 @if($trip->companions->isNotEmpty())
-    <p class="mb-2">Spolucestujúci:
+    <p class="mb-2">{{ __('Spolucestujúci:') }}
         @foreach($trip->companions as $companion)
             @php $theirTrip = $trip->tripOfCompanionAtTheSameTime($companion); @endphp
             @if($theirTrip && Auth::user()->can('view', $theirTrip))

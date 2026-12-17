@@ -16,15 +16,15 @@ enum ReceiptKind: string
     case OTHER = 'other';
     case FEE_INVOICE = 'fee_invoice';
 
-    public function inSlovak(): string
+    public function label(): string
     {
         return match ($this) {
-            self::TRAVELLING => 'Cestovné',
-            self::ACCOMMODATION => 'Ubytovanie',
-            self::PARTICIPATION => 'Vložné',
-            self::INSURANCE => 'Poistenie',
-            self::OTHER => 'Iné',
-            self::FEE_INVOICE => 'Faktúra k vložnému',
+            self::TRAVELLING => __('Cestovné'),
+            self::ACCOMMODATION => __('Ubytovanie'),
+            self::PARTICIPATION => __('Vložné'),
+            self::INSURANCE => __('Poistenie'),
+            self::OTHER => __('Iné'),
+            self::FEE_INVOICE => __('Faktúra k vložnému'),
         };
     }
 
