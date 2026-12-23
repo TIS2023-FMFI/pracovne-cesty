@@ -1,4 +1,5 @@
 @use('App\Rules\AllowedAttachment')
+@use('App\Support\PublicAddress')
 @props(['trip'])
 @php
     $limitKilobytes = AllowedAttachment::MAX_KILOBYTES;
@@ -8,7 +9,7 @@
 @endphp
 {{-- Looks like the receipts; the input has no name, so the trip form never sends the file (public/js/trip-attachment.js) --}}
 <div @can('replaceAttachment', $trip)
-     data-attachment-url="{{ route('trip.attachment.replace', $trip) }}"
+     data-attachment-url="{{ PublicAddress::of(route('trip.attachment.replace', $trip)) }}"
      data-max-bytes="{{ $limitKilobytes * 1024 }}"
      data-too-large="Príloha nemôže mať viac ako {{ $limitMegabytes }} MB."
      data-replace-label="{{ $replaceLabel }}"
