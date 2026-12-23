@@ -44,7 +44,7 @@ class TripFormOptionsSnapshotTest extends DatabaseTestCase
         SppSymbol::factory()->active()->create(['spp_symbol' => 'A-AKTIVNY', 'agency' => 'APVV', 'acronym' => 'GRAF', 'grantee' => $grantee->id]);
         SppSymbol::factory()->active()->create(['spp_symbol' => 'B-BEZ-SKRATIEK', 'agency' => null, 'acronym' => null, 'grantee' => $this->traveller->id]);
         $inactive = SppSymbol::factory()->create(['spp_symbol' => 'C-NEAKTIVNY', 'agency' => 'VEGA', 'acronym' => null, 'grantee' => $grantee->id, 'status' => SppStatus::DEACTIVATED]);
-        $inactiveForReimbursement = SppSymbol::factory()->create(['spp_symbol' => 'D-NEAKTIVNY-NAHRADY', 'status' => SppStatus::DEACTIVATED, 'grantee' => $grantee->id]);
+        $inactiveForReimbursement = SppSymbol::factory()->create(['spp_symbol' => 'D-NEAKTIVNY-NAHRADY', 'agency' => 'Bartell-Gottlieb', 'acronym' => 'Y-8397', 'status' => SppStatus::DEACTIVATED, 'grantee' => $grantee->id]);
 
         $hiddenTransport = Transport::query()->where('user_visible', 0)->orderBy('id')->value('id');
         $this->trip = BusinessTrip::factory()->for($this->traveller)->create([
