@@ -17,7 +17,7 @@ final class UnusedTripIdentifier implements ValidationRule
     {
         // An identifier that is no text is refused by the other rules of the field
         if (is_string($value) && BusinessTrip::isDuplicateSofiaId($value, $this->trip->id)) {
-            $fail('Tento identifikátor je už v systéme použitý.');
+            $fail(__('Tento identifikátor je už v systéme použitý.'));
         }
     }
 }

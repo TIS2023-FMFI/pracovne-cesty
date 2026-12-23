@@ -8,6 +8,7 @@ use App\Models\ConferenceFee;
 use App\Models\User;
 use Tests\DatabaseTestCase;
 use Tests\Support\PdfText;
+use Tests\Support\PrintsDocuments;
 
 /**
  * "Formulár cesty" (1.6.4): all data of a trip on paper, printed from the current data and not kept.
@@ -15,6 +16,8 @@ use Tests\Support\PdfText;
  */
 class TripFormDocumentTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -29,7 +32,7 @@ class TripFormDocumentTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->create();
 
         $this->actingAs($trip->user)->get(route('trip.edit', $trip))
-            ->assertSee(route('trip.export', ['trip' => $trip, 'fileType' => DocumentType::TRIP_FORM->value]), false);
+            ->assertSee(route('trip.form', $trip), false);
     }
 
     public function test_the_form_holds_the_data_of_the_trip(): void
@@ -44,7 +47,7 @@ class TripFormDocumentTest extends DatabaseTestCase
         $text = $this->print($trip);
 
         foreach (['Formulár cesty', 'Viedeň', 'TU Wien', 'Prednáška o grafoch', 'Cesta splnila účel.',
-                     'SK3112000000198742637541', 'Eva Kolegová', $trip->user->last_name] as $expected) {
+            'SK3112000000198742637541', 'Eva Kolegová', $trip->user->last_name] as $expected) {
             $this->assertStringContainsString($expected, $text);
         }
     }
@@ -72,14 +75,12 @@ class TripFormDocumentTest extends DatabaseTestCase
     {
         $trip = BusinessTrip::factory()->create();
 
-        $this->actingAs(User::factory()->employee()->create())
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => DocumentType::TRIP_FORM->value]))
+        $this->printed($trip, DocumentType::TRIP_FORM, User::factory()->employee()->create())
             ->assertForbidden();
     }
 
     private function print(BusinessTrip $trip): string
     {
-        return PdfText::of($this->actingAs($trip->user)
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => DocumentType::TRIP_FORM->value]))->assertOk());
+        return PdfText::of($this->printed($trip, DocumentType::TRIP_FORM)->assertOk());
     }
 }

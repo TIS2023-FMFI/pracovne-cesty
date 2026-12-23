@@ -4,34 +4,32 @@
 @props(['staff', 'settings'])
 
 <x-layout>
-    <x-content-box title="Nastavenia dokumentov">
+    <x-content-box :title="__('Nastavenia dokumentov')">
         <form method="POST" action="{{ route('document-settings.update') }}">
             @csrf
             @method('PUT')
 
-            <x-content-section title="Funkcionári">
+            <x-content-section :title="__('Funkcionári')">
                 <x-slot:description>
-                    Mená a funkcie, ktoré sa tlačia na Dohodu, Kontrolný list a Platobný príkaz. Zmena platí pre všetky
-                    dokumenty vytlačené odteraz. Vedeniu katedry chodí aj žiadosť o schválenie neprítomnosti počas cesty
-                    v Prítomnosti, preto pri nej treba aj osobné číslo z Prítomnosti.
+                    {{ __('Mená a funkcie, ktoré sa tlačia na Dohodu, Kontrolný list a Platobný príkaz. Zmena platí pre všetky dokumenty vytlačené odteraz. Vedeniu katedry chodí aj žiadosť o schválenie neprítomnosti počas cesty v Prítomnosti, preto pri nej treba aj osobné číslo z Prítomnosti.') }}
                 </x-slot:description>
                 @foreach(PositionTitle::cases() as $position)
                     @php $person = $staff->get($position->value); @endphp
                     <h3 class="h6 mt-3 mb-1">{{ $position->role() }}</h3>
-                    <p class="small text-muted mb-1">Tlačí sa na: {{ $position->printedOn() }}</p>
+                    <p class="small text-muted mb-1">{{ __('Tlačí sa na') }}: {{ $position->printedOn() }}</p>
                     <div class="form-row">
                         <div class="col-md-5 col-12">
-                            <x-simple-input name="staff[{{ $position->value }}][position_name]" label="Funkcia"
+                            <x-simple-input name="staff[{{ $position->value }}][position_name]" :label="__('Funkcia')"
                                             :value="old('staff.'.$position->value.'.position_name', $person?->position_name)"/>
                         </div>
                         <div class="col-md-7 col-12">
-                            <x-simple-input name="staff[{{ $position->value }}][incumbent_name]" label="Meno s titulmi"
+                            <x-simple-input name="staff[{{ $position->value }}][incumbent_name]" :label="__('Meno s titulmi')"
                                             :value="old('staff.'.$position->value.'.incumbent_name', $person?->incumbent_name)"/>
                         </div>
                         @if($position === Staff::ABSENCE_APPROVER)
                             <div class="col-md-5 col-12">
                                 <x-simple-input name="staff[{{ $position->value }}][personal_id]"
-                                                label="Osobné číslo v Prítomnosti (schvaľuje neprítomnosť)"
+                                                :label="__('Osobné číslo v Prítomnosti (schvaľuje neprítomnosť)')"
                                                 :value="old('staff.'.$position->value.'.personal_id', $person?->personal_id)"/>
                             </div>
                         @endif
@@ -44,7 +42,7 @@
                 @endforeach
             </x-content-section>
 
-            <x-content-section title="Organizácia">
+            <x-content-section :title="__('Organizácia')">
                 @foreach(array_keys(DocumentSettings::FIELDS) as $key)
                     <div class="form-row">
                         <div class="col-md-8 col-12">
@@ -58,7 +56,7 @@
                 @endforeach
             </x-content-section>
 
-            <x-button>Uložiť nastavenia</x-button>
+            <x-button>{{ __('Uložiť nastavenia') }}</x-button>
         </form>
     </x-content-box>
 </x-layout>

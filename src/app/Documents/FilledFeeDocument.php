@@ -4,7 +4,6 @@ namespace App\Documents;
 
 use App\Models\BusinessTrip;
 use App\Support\DocumentSettings;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * The control sheet (Word) and the payment order (Excel) for a conference fee paid in advance: the
@@ -34,17 +33,10 @@ abstract class FilledFeeDocument implements TripDocument
         return null;
     }
 
-    public function extension(): string
-    {
-        return $this->template()->extension();
-    }
-
-    public function download(string $fileName): BinaryFileResponse
+    public function produce(): ProducedFile
     {
         $template = $this->template();
 
-        return response()->download($template->filledWith($this->values()), $fileName, [
-            'Content-Type' => $template->contentType(),
-        ])->deleteFileAfterSend();
+        return new ProducedFile($template->filledWith($this->values()), $template->extension(), $template->contentType());
     }
 }

@@ -2,8 +2,12 @@
 
 use App\Enums\Permission;
 use App\Http\Controllers\BusinessTripController;
+use App\Http\Controllers\CodebookController;
 use App\Http\Controllers\DocumentSettingsController;
 use App\Http\Controllers\ExpenseReceiptController;
+use App\Http\Controllers\LanguageController;
+use App\Http\Controllers\PeopleController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SPPController;
 use App\Http\Controllers\Trips\TripAttachmentController;
 use App\Http\Controllers\Trips\TripController;
@@ -86,10 +90,19 @@ Route::controller(BusinessTripController::class)
                     ->can('update', 'trip')
                     ->name('add-comment');
 
-                // Export the trip details as the selected document
-                Route::get('/{trip}/export', [TripDocumentController::class, 'show'])
+                // All data of the trip as a PDF, from the current data
+                Route::get('/{trip}/form', [TripDocumentController::class, 'tripForm'])
                     ->can('view', 'trip')
-                    ->name('export');
+                    ->name('form');
+
+                // Make an official document and keep it with the trip; download one made earlier
+                Route::post('/{trip}/documents', [TripDocumentController::class, 'issue'])
+                    ->can('update', 'trip')
+                    ->name('documents.issue');
+                Route::get('/{trip}/documents/{issuedDocument}', [TripDocumentController::class, 'download'])
+                    ->scopeBindings()
+                    ->can('view', 'trip')
+                    ->name('documents.download');
 
                 // Download attachment in the trip
                 Route::get('/{trip}/attachment', [TripAttachmentController::class, 'show'])
@@ -150,18 +163,6 @@ Route::controller(UserController::class)
                     ->middleware(['auth', Authorize::using(Permission::MANAGE_PEOPLE)])
                     ->name('invite');
 
-                // Activate an inactive user
-                // Intended for the activate submit button
-                Route::post('/activateUser', 'activateUser')
-                    ->middleware(['auth', Authorize::using(Permission::MANAGE_PEOPLE)])
-                    ->name('activate');
-
-                // Deactivate an active user
-                // Intended for the deactivate submit button
-                Route::post('/deactivateUser', 'deactivateUser')
-                    ->middleware(['auth', Authorize::using(Permission::MANAGE_PEOPLE)])
-                    ->name('deactivate');
-
                 // Log user out
                 Route::post('/logout', 'logout')
                     ->middleware('auth')
@@ -206,6 +207,50 @@ Route::controller(UserController::class)
                     ->middleware('throttle:public-forms')
                     ->name('update');
             });
+    });
+
+// The person's own data, defaults of their trips and login
+Route::controller(ProfileController::class)
+    ->prefix('profile')
+    ->name('profile.')
+    ->middleware('auth')
+    ->group(static function () {
+        Route::get('/', 'edit')->name('edit');
+        Route::put('/', 'update')->name('update');
+        Route::put('/login', 'changeLogin')
+            ->middleware('throttle:change-login')
+            ->name('login');
+    });
+
+// The people with an account
+Route::controller(PeopleController::class)
+    ->prefix('people')
+    ->name('people.')
+    ->middleware(['auth', Authorize::using(Permission::MANAGE_PEOPLE)])
+    ->group(static function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{person}', 'edit')->can('manage', 'person')->name('edit');
+        Route::put('/{person}', 'update')->can('manage', 'person')->name('update');
+        Route::put('/{person}/activate', 'activate')->can('manage', 'person')->name('activate');
+        Route::put('/{person}/deactivate', 'deactivate')->can('manage', 'person')->name('deactivate');
+        Route::put('/{person}/roles', 'changeRoles')
+            ->middleware(Authorize::using(Permission::ASSIGN_ROLES))
+            ->name('roles');
+    });
+
+// The language switch, for guests too
+Route::post('/language/{language}', LanguageController::class)->name('language');
+
+// The choices of the trip form and the deadlines
+Route::controller(CodebookController::class)
+    ->prefix('codebooks')
+    ->name('codebooks.')
+    ->middleware(['auth', Authorize::using(Permission::MANAGE_SETTINGS)])
+    ->group(static function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/deadlines', 'updateDeadlines')->name('deadlines');
+        Route::post('/{codebook}', 'store')->name('store');
+        Route::put('/{codebook}/{item}', 'update')->whereNumber('item')->name('update');
     });
 
 // SPP management

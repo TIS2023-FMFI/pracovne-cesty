@@ -43,21 +43,21 @@ final class TripFormOptions
     public static function forNewTrip(User $traveller): self
     {
         return new self(
-            self::countries(),
-            Transport::where('user_visible', 1)->pluck('name', 'id'),
-            TripPurpose::all()->pluck('name', 'id'),
-            Contribution::all()->pluck('name', 'id'),
+            self::countries(Country::offered()),
+            self::named(Transport::offered()->orderBy('id')->get()),
+            self::named(TripPurpose::offered()->orderBy('id')->get()),
+            Contribution::all()->pluck('name', 'id')->map(static fn (string $name) => __($name)),
             self::sppSymbolLabels(self::activeSppSymbols()),
             self::colleaguesOf($traveller),
         );
     }
 
-    /** The secretariat may choose any transport; the traveller the visible ones and the trip's own. */
+    /** The secretariat may choose hidden items too; the traveller the offered ones and those the trip has. */
     public static function forTripSeenBy(BusinessTrip $trip, User $viewer): self
     {
-        $transports = $viewer->can(Permission::PROCESS_TRIPS)
-            ? Transport::all()
-            : Transport::where('user_visible', 1)->orWhere('id', $trip->transport_id);
+        $choices = static fn (string $model, ?int $chosen) => $viewer->can(Permission::PROCESS_TRIPS)
+            ? $model::query()
+            : $model::offered()->orWhere('id', $chosen);
 
         $sppSymbols = self::activeSppSymbols();
         if ($trip->sppSymbol) {
@@ -68,10 +68,10 @@ final class TripFormOptions
         }
 
         return new self(
-            self::countries(),
-            $transports->pluck('name', 'id'),
-            TripPurpose::all()->pluck('name', 'id'),
-            Contribution::all()->pluck('name', 'id'),
+            self::countries($choices(Country::class, $trip->country_id)),
+            self::named($choices(Transport::class, $trip->transport_id)->orderBy('id')->get()),
+            self::named($choices(TripPurpose::class, $trip->trip_purpose_id)->orderBy('id')->get()),
+            Contribution::all()->pluck('name', 'id')->map(static fn (string $name) => __($name)),
             self::sppSymbolLabels($sppSymbols),
             self::colleaguesOf($trip->user),
         );
@@ -89,10 +89,22 @@ final class TripFormOptions
             ->mapWithKeys(static fn (User $person) => [$person->id => $person->last_name.' '.$person->first_name]);
     }
 
-    /** @return Collection<int, string> */
-    private static function countries(): Collection
+    /**
+     * @param  Builder<Country>  $countries
+     * @return Collection<int, string>
+     */
+    private static function countries(Builder $countries): Collection
     {
-        return Country::makeSlovakiaFirst(Country::getSortedByTripsCount())->pluck('name', 'id');
+        return self::named(Country::makeSlovakiaFirst(Country::sortedByTripsCount($countries)));
+    }
+
+    /**
+     * @param  Collection<int, Country|Transport|TripPurpose>  $items
+     * @return Collection<int, string> id => name in the language of the screen
+     */
+    private static function named(Collection $items): Collection
+    {
+        return collect($items->pluck('local_name', 'id'));
     }
 
     /** @return Builder<SppSymbol> */
@@ -114,7 +126,7 @@ final class TripFormOptions
 
             $grantee = $spp->granteeUser
                 ? $spp->granteeUser->first_name.' '.$spp->granteeUser->last_name
-                : 'Unknown';
+                : __('neznámy');
             if ($spp->granteeUser?->academic_degrees) {
                 $grantee .= ' ('.$spp->granteeUser->academic_degrees.')';
             }

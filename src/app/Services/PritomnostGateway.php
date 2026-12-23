@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\Language;
 use App\Enums\PritomnostAbsenceConfirmedStatus;
 use App\Enums\PritomnostAbsenceType;
 use App\Enums\PritomnostUserStatus;
@@ -65,6 +66,20 @@ class PritomnostGateway
         }
 
         return true;
+    }
+
+    /** Whether the login takes the name, e-mail and password over from Pritomnost, so that they are changed only there. */
+    public function keepsAccountOf(User $person): bool
+    {
+        return $person->personal_id !== null
+            && PritomnostUser::where('personal_id', $person->personal_id)
+                ->where('personal_id', '<', self::FIRST_PLACEHOLDER_PERSONAL_ID)->exists();
+    }
+
+    /** Whether the personal number is a placeholder of the application, not a number of the staff. */
+    public static function isHandedOut(?string $personalNumber): bool
+    {
+        return (int) $personalNumber >= self::FIRST_PLACEHOLDER_PERSONAL_ID;
     }
 
     /** Whether the traveller has an account in Pritomnost, so that their absences can be written there. */
@@ -134,7 +149,8 @@ class PritomnostGateway
 
     private function updateAccountFrom(PritomnostUser $userToSync): void
     {
-        User::where('id', $userToSync->cesty_user_id)->update([
+        // Through the model, so that a changed name or e-mail is recorded in the history
+        User::findOrFail($userToSync->cesty_user_id)->forceFill([
             'personal_id' => $userToSync->personal_id,
             'username' => $userToSync->username,
             'password' => $userToSync->password,
@@ -143,7 +159,7 @@ class PritomnostGateway
             'email' => $userToSync->email,
             'last_login' => $userToSync->last_login,
             // Other values are not defined
-        ]);
+        ])->save();
     }
 
     /** @throws PritomnostAccountNeedsLinking */
@@ -228,7 +244,7 @@ class PritomnostGateway
                 'date_time' => $date->format('Y-m-d'),
                 'from_time' => $date->isSameDay($startDate) ? $startDate->format('H:i:s') : self::START_OF_DAY,
                 'to_time' => $date->isSameDay($endDate) ? $endDate->format('H:i:s') : self::END_OF_DAY,
-                'description' => $trip->type->inSlovak().' pracovná cesta '.$trip->place,
+                'description' => Language::SLOVAK->during($trip->type->label(...)).' pracovná cesta '.$trip->place,
                 'type' => PritomnostAbsenceType::BUSINESS_TRIP,
                 'confirmation' => $confirmation,
                 'cesty_id' => $trip->id,

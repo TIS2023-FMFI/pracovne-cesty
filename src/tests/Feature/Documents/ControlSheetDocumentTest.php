@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Tests\DatabaseTestCase;
 use Tests\Support\DocxText;
+use Tests\Support\PrintsDocuments;
 
 /**
  * The control sheet as a Word document made from the secretariat's template (task 1.6.6, O19): what was
@@ -20,6 +21,8 @@ use Tests\Support\DocxText;
  */
 class ControlSheetDocumentTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     private BusinessTrip $trip;
 
     protected function setUp(): void
@@ -112,8 +115,7 @@ class ControlSheetDocumentTest extends DatabaseTestCase
 
     private function export(): TestResponse
     {
-        return $this->actingAs($this->trip->user)
-            ->get(route('trip.export', ['trip' => $this->trip, 'fileType' => DocumentType::CONTROL_SHEET->value]))
+        return $this->printed($this->trip, DocumentType::CONTROL_SHEET)
             ->assertOk();
     }
 }

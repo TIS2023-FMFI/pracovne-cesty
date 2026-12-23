@@ -13,6 +13,6 @@ class NotifyTravellerOfCancellation
 
     public function handle(TripCancelled $event): void
     {
-        $this->mailTraveller($event->trip, ' bola stornovaná.', 'emails.cancellation_user', 'Pracovné cesty - stornovaná cesta');
+        $this->mailTraveller($event->trip, ['bola stornovaná.'], 'emails.cancellation_user', 'Pracovné cesty - stornovaná cesta');
     }
 }

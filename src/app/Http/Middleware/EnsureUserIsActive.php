@@ -26,6 +26,6 @@ class EnsureUserIsActive
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('homepage')->with('message', self::DEACTIVATED_MESSAGE);
+        return redirect()->route('homepage')->with('message', __(self::DEACTIVATED_MESSAGE));
     }
 }

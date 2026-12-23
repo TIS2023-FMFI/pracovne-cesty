@@ -11,6 +11,7 @@ use App\Models\Staff;
 use App\Models\User;
 use Tests\DatabaseTestCase;
 use Tests\Support\DocxText;
+use Tests\Support\PrintsDocuments;
 use Tests\Support\XlsxText;
 
 /**
@@ -19,6 +20,8 @@ use Tests\Support\XlsxText;
  */
 class DocumentSettingsTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     /** Personal number of the department chair, who approves absences in Pritomnost (production value). */
     private const ABSENCE_APPROVER = '10700490';
 
@@ -197,8 +200,7 @@ class DocumentSettingsTest extends DatabaseTestCase
 
     private function export(BusinessTrip $trip, DocumentType $document)
     {
-        return $this->actingAs($trip->user)
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]))->assertOk();
+        return $this->printed($trip, $document)->assertOk();
     }
 
     private function skipWithoutPdfLatex(): void

@@ -48,7 +48,7 @@ class TripStateController extends Controller
 
         return redirect()
             ->route('trip.edit', $trip)
-            ->with('message', $absences->failed() ? self::ABSENCES_NOT_RECORDED : self::CONFIRMED)
+            ->with('message', $absences->failed() ? __(self::ABSENCES_NOT_RECORDED) : __(self::CONFIRMED))
             ->with($warnings === [] ? [] : ['warning' => implode("\n", $warnings)]);
     }
 
@@ -58,21 +58,21 @@ class TripStateController extends Controller
 
         return redirect()
             ->route('trip.edit', $trip)
-            ->with('message', $absences->failed() ? self::ABSENCES_NOT_REMOVED : self::CANCELLED);
+            ->with('message', $absences->failed() ? __(self::ABSENCES_NOT_REMOVED) : __(self::CANCELLED));
     }
 
     public function requestCancellation(RequestTripCancellationRequest $request, BusinessTrip $trip): RedirectResponse
     {
         $this->workflow->requestCancellation($trip, $request->reason());
 
-        return redirect()->route('trip.edit', $trip)->with('message', self::CANCELLATION_REQUESTED);
+        return redirect()->route('trip.edit', $trip)->with('message', __(self::CANCELLATION_REQUESTED));
     }
 
     public function close(BusinessTrip $trip): RedirectResponse
     {
         $this->workflow->close($trip);
 
-        return redirect()->route('trip.edit', $trip)->with('message', self::CLOSED);
+        return redirect()->route('trip.edit', $trip)->with('message', __(self::CLOSED));
     }
 
     /**
@@ -83,14 +83,14 @@ class TripStateController extends Controller
     private function attendanceAccountNote(?string $personalNumber): string
     {
         if ($personalNumber === null) {
-            return self::NOT_LINKED_TO_ATTENDANCE;
+            return __(self::NOT_LINKED_TO_ATTENDANCE);
         }
 
         $owner = PritomnostUser::where('personal_id', $personalNumber)->firstOrFail();
-        $note = "Osobné číslo {$personalNumber} patrí v Dochádzke osobe {$owner->name} {$owner->surname}.";
+        $note = __('Osobné číslo :number patrí v Dochádzke osobe :name.', ['number' => $personalNumber, 'name' => $owner->name.' '.$owner->surname]);
 
         if ($owner->status === PritomnostUserStatus::DISABLED) {
-            $note .= ' Pozor: tento účet je v Dochádzke vypnutý, neprítomnosť sa vo výkaze stravného neprejaví.';
+            $note .= ' '.__('Pozor: tento účet je v Dochádzke vypnutý, neprítomnosť sa vo výkaze stravného neprejaví.');
         }
 
         return $note;

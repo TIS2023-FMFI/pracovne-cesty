@@ -33,9 +33,6 @@ class StoreTripRequest extends TripFormRequest
 
     private const DUPLICATE_MESSAGE = 'Cesta s rovnakými údajmi už v systéme existuje a preto táto cesta nebola uložená.';
 
-    /** The checkbox that saves the IBAN of the trip to the traveller's profile as well. */
-    private const STORE_IBAN = 'storeIban';
-
     private const ATTACHMENT = 'upload_name';
 
     private const FEE_INVOICES = 'fee_invoices';
@@ -90,10 +87,10 @@ class StoreTripRequest extends TripFormRequest
     public function messages(): array
     {
         return [
-            'datetime_start.after_or_equal' => self::MISTYPED_START_YEAR,
-            'datetime_start.before_or_equal' => self::MISTYPED_START_YEAR,
-            'event_url.required_without' => self::LINK_OR_DOCUMENT_MESSAGE,
-            'fee_invoices.max' => 'Faktúr k vložnému môže byť najviac '.ExpenseReceipt::MAX_PER_KIND.'.',
+            'datetime_start.after_or_equal' => __(self::MISTYPED_START_YEAR),
+            'datetime_start.before_or_equal' => __(self::MISTYPED_START_YEAR),
+            'event_url.required_without' => __(self::LINK_OR_DOCUMENT_MESSAGE),
+            'fee_invoices.max' => __('Faktúr k vložnému môže byť najviac :max.', ['max' => ExpenseReceipt::MAX_PER_KIND]),
         ];
     }
 
@@ -108,9 +105,15 @@ class StoreTripRequest extends TripFormRequest
             $dateStart = date('Y-m-d', strtotime($this->input('datetime_start')));
             $dateEnd = date('Y-m-d', strtotime($this->input('datetime_end')));
             if (BusinessTrip::isDuplicate($this->traveller()->id, $this->input('place'), $dateStart, $dateEnd)) {
-                $validator->errors()->add(self::DUPLICATE, self::DUPLICATE_MESSAGE);
+                $validator->errors()->add(self::DUPLICATE, __(self::DUPLICATE_MESSAGE));
             }
         }];
+    }
+
+    /** The account number of the first trip completes the profile too. */
+    public function travellerData(): array
+    {
+        return parent::travellerData() + $this->safe()->only(['iban']);
     }
 
     /** Everything the form sent, to be saved by TripWorkflow::create. */
@@ -125,7 +128,6 @@ class StoreTripRequest extends TripFormRequest
             contributions: $this->contributionsOfExternalTraveller(),
             feeInvoices: $this->feeInvoices(),
             attachment: $this->attachment(),
-            ibanForProfile: $this->ibanForProfile(),
         );
     }
 
@@ -143,12 +145,6 @@ class StoreTripRequest extends TripFormRequest
     private function contributionsOfExternalTraveller(): ?array
     {
         return $this->traveller()->user_type->statesContribution() ? $this->contributions() : null;
-    }
-
-    /** The IBAN to save to the traveller's profile too, or null when the traveller does not want that. */
-    private function ibanForProfile(): ?string
-    {
-        return $this->input(self::STORE_IBAN) !== null && ! $this->withoutReimbursement() ? $this->input('iban') : null;
     }
 
     private function attachment(): ?UploadedFile

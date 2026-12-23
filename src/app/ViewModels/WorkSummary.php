@@ -20,9 +20,9 @@ final class WorkSummary
         }
 
         return [
-            self::queue('Čaká na potvrdenie', 'unconfirmed', BusinessTrip::unconfirmed()->count()),
-            self::queue('Žiadosti o storno', 'cancellations', BusinessTrip::withCancellationRequested()->count()),
-            self::queue('Čaká na vyúčtovanie', 'unaccounted', BusinessTrip::unaccounted()->count()),
+            self::queue(__('Čaká na potvrdenie'), 'unconfirmed', BusinessTrip::unconfirmed()->count()),
+            self::queue(__('Žiadosti o storno'), 'cancellations', BusinessTrip::withCancellationRequested()->count()),
+            self::queue(__('Čaká na vyúčtovanie'), 'unaccounted', BusinessTrip::unaccounted()->count()),
         ];
     }
 

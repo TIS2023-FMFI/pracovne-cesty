@@ -4,11 +4,12 @@ namespace Tests\Feature\Trips;
 
 use App\Enums\PritomnostUserStatus;
 use App\Enums\TripState;
+use App\Enums\UserType;
+use App\Models\AuditEntry;
 use App\Models\BusinessTrip;
 use App\Models\PritomnostAbsence;
 use App\Models\PritomnostUser;
 use App\Models\User;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
@@ -30,9 +31,9 @@ class TripEditingTest extends DatabaseTestCase
 
     // Traveller ----------------------------------------------------------------------------------
 
-    public function test_traveller_edits_a_new_trip_and_their_profile_with_it(): void
+    public function test_traveller_edits_a_new_trip_and_completes_their_profile_with_it(): void
     {
-        $trip = BusinessTrip::factory()->create();
+        $trip = BusinessTrip::factory()->for(User::factory()->employee()->create(['department' => '']))->create();
 
         $response = $this->actingAs($trip->user)->put(route('trip.update', $trip), $this->fullFormFor($trip, [
             'place' => 'Žilina', 'department' => 'KI',
@@ -135,10 +136,10 @@ class TripEditingTest extends DatabaseTestCase
 
     // Secretariat --------------------------------------------------------------------------------
 
-    public function test_secretariat_edits_a_new_trip_and_the_travellers_profile_not_its_own(): void
+    public function test_secretariat_edits_a_new_trip_and_completes_the_travellers_profile_not_its_own(): void
     {
         $secretariat = User::factory()->secretariat()->create(['department' => 'KAI']);
-        $trip = BusinessTrip::factory()->create();
+        $trip = BusinessTrip::factory()->for(User::factory()->employee()->create(['department' => '']))->create();
 
         $response = $this->actingAs($secretariat)->put(route('trip.update', $trip), $this->fullFormFor($trip, [
             'place' => 'Žilina', 'department' => 'KI',
@@ -161,6 +162,18 @@ class TripEditingTest extends DatabaseTestCase
 
         $response->assertSessionHasNoErrors();
         $this->assertSame('Žilina', $trip->fresh()->place);
+    }
+
+    public function test_a_correction_keeps_the_contributions_the_changed_type_no_longer_shows(): void
+    {
+        $student = User::factory()->student()->create();
+        $trip = BusinessTrip::factory()->for($student)->confirmed()->create();
+        $trip->contributions()->attach(1, ['detail' => 'prednáška']);
+        $student->update(['user_type' => UserType::PHD_STUDENT]);
+
+        $this->asSecretariatEdit($trip->fresh(), [])->assertSessionHasNoErrors();
+
+        $this->assertSame('prednáška', $trip->fresh()->contributions->sole()->pivot->detail);
     }
 
     public function test_secretariat_corrects_the_expenses_of_a_completed_trip(): void
@@ -353,11 +366,10 @@ class TripEditingTest extends DatabaseTestCase
             ->assertDontSee('name="'.self::FILE_REPORT.'"', false);
     }
 
-    public function test_secretariat_corrects_a_closed_trip_and_the_correction_is_logged(): void
+    public function test_secretariat_corrects_a_closed_trip_and_the_history_says_who_and_what(): void
     {
         $trip = BusinessTrip::factory()->closed()->create();
         $secretariat = User::factory()->secretariat()->create();
-        Log::spy();
 
         $this->actingAs($secretariat)
             ->put(route('trip.update', $trip), $this->fullFormFor($trip, ['place_start' => 'Opravené po spracovaní', 'conclusion' => 'x']))
@@ -365,9 +377,9 @@ class TripEditingTest extends DatabaseTestCase
 
         $this->assertSame('Opravené po spracovaní', $trip->fresh()->place_start);
         $this->assertSame(TripState::CLOSED, $trip->fresh()->state);
-        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'Closed trip corrected by the secretariat'
-            && $context['trip'] === $trip->id && $context['user'] === $secretariat->id
-            && in_array('place_start', $context['changed'], true))->once();
+        $entry = AuditEntry::whereMorphedTo('auditable', $trip)->where('column_name', 'place_start')->sole();
+        $this->assertTrue($entry->user->is($secretariat));
+        $this->assertSame([$trip->place_start, 'Opravené po spracovaní'], [$entry->old_value, $entry->new_value]);
     }
 
     public function test_the_traveller_cannot_change_a_closed_trip(): void

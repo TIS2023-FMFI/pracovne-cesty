@@ -19,10 +19,10 @@
     <div class="d-flex">
         <input class="form-control mr-2 @error($name) is-invalid @enderror" type="date"
                id="{{ $name }}_date" name="{{ $name }}_date" value="{{ $date }}" x-model="date"
-               @if($accessibleName != '') aria-label="{{ $accessibleName }} – dátum" @endif>
+               @if($accessibleName != '') aria-label="{{ $accessibleName }} – {{ __('dátum') }}" @endif>
         <input class="form-control @error($name) is-invalid @enderror" type="time" style="max-width: 9rem"
                id="{{ $name }}_time" name="{{ $name }}_time" value="{{ $time }}" x-model="time"
-               @if($accessibleName != '') aria-label="{{ $accessibleName }} – čas" @endif>
+               @if($accessibleName != '') aria-label="{{ $accessibleName }} – {{ __('čas') }}" @endif>
     </div>
     <input type="hidden" name="{{ $name }}" x-bind:value="date && time ? date + 'T' + time : ''"
            value="{{ $date !== '' ? $date.'T'.$time : '' }}">

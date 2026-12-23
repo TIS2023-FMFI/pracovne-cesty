@@ -23,7 +23,7 @@
                         <div class="col-12 small">{{ $trip->institution }}</div>
                     @endif
                     <div class="col-12">
-                        {{ $trip->tripPurpose->name }}
+                        {{ $trip->tripPurpose->local_name }}
                     </div>
                 </div>
             </div>
@@ -34,7 +34,7 @@
                     </div>
                     @if($trip->state == TripState::CONFIRMED)
                         <div class="col-12 text-danger small">
-                            {{ "Správu podať do: " . SlovakDate::date($trip->reportDueOn()) }}
+                            {{ __('Správu podať do').': '. SlovakDate::date($trip->reportDueOn()) }}
                         </div>
                     @endif
                 </div>

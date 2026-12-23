@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\DatabaseTestCase;
 use Tests\Support\PdfText;
-use Tests\Support\XlsxText;
+use Tests\Support\PrintsDocuments;
 use Tests\Support\TripForm;
+use Tests\Support\XlsxText;
 
 /**
  * An account number is kept, shown and printed without spaces (it is copied into SOFIA as it is) and a typo
@@ -20,6 +21,8 @@ use Tests\Support\TripForm;
  */
 class IbanTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     private const TYPED = 'sk31 1200 0000 1987 4263 7541';
 
     private const STORED = 'SK3112000000198742637541';
@@ -35,10 +38,10 @@ class IbanTest extends DatabaseTestCase
 
     public function test_a_new_trip_and_the_profile_keep_the_account_without_spaces(): void
     {
-        $traveller = User::factory()->employee()->create();
+        $traveller = User::factory()->employee()->create(['iban' => null]);
 
         $this->actingAs($traveller)
-            ->post(route('trip.store'), TripForm::filledInFor($traveller, ['iban' => self::TYPED, 'storeIban' => 'on']))
+            ->post(route('trip.store'), TripForm::filledInFor($traveller, ['iban' => self::TYPED]))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(self::STORED, DB::table('business_trips')->value('iban'));
@@ -99,7 +102,7 @@ class IbanTest extends DatabaseTestCase
 
         $this->actingAs($trip->user)->get(route('trip.edit', $trip))
             ->assertOk()
-            ->assertSee('value="' . self::STORED . '"', false);
+            ->assertSee('value="'.self::STORED.'"', false);
 
         $this->assertSame(self::TYPED, DB::table('business_trips')->where('id', $trip->id)->value('iban'));
     }
@@ -115,12 +118,7 @@ class IbanTest extends DatabaseTestCase
         DB::table('conference_fees')->where('id', $fee->id)->update(['iban' => self::TYPED]);
         $prepaid = BusinessTrip::factory()->confirmed()->create(['conference_fee_id' => $fee->id]);
 
-        $report = $this->actingAs($trip->user)
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => DocumentType::DOMESTIC_REPORT->value]));
-        $order = $this->actingAs($prepaid->user)
-            ->get(route('trip.export', ['trip' => $prepaid, 'fileType' => DocumentType::PAYMENT_ORDER->value]));
-
-        $this->assertStringContainsString(self::STORED, PdfText::of($report));
-        $this->assertStringContainsString(self::STORED, XlsxText::of($order));
+        $this->assertStringContainsString(self::STORED, PdfText::of($this->printed($trip, DocumentType::DOMESTIC_REPORT)));
+        $this->assertStringContainsString(self::STORED, XlsxText::of($this->printed($prepaid, DocumentType::PAYMENT_ORDER)));
     }
 }

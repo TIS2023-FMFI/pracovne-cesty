@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Staff extends Model
 {
+    use RecordsChanges;
+
     /** The function whose holder approves absences in Pritomnost; personal_id is set only for it. */
     public const ABSENCE_APPROVER = PositionTitle::DAI_CHAIR;
 
@@ -19,6 +21,6 @@ class Staff extends Model
     }
 
     protected $casts = [
-        'position' => PositionTitle::class
+        'position' => PositionTitle::class,
     ];
 }

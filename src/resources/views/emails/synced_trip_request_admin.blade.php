@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Žiadosť o schválenie neprítomnosti</title>
+    <title>{{ __('Žiadosť o schválenie neprítomnosti') }}</title>
     @include('emails.partials.email_styles')
 </head>
 <body>

@@ -2,11 +2,12 @@
  * The attachment on the trip page: a chosen file is uploaded at once, like the receipts. A saved attachment is
  * not removed here, a new one takes its place (after a question, because the old file is deleted).
  */
+import { t } from './translate.js';
 import { send, messageOf, fileItem } from './file-upload.js';
 
 const TEXTS = {
-    forbidden: 'Prílohu k tejto ceste už meniť nemôžete.',
-    failed: 'Prílohu sa nepodarilo uložiť. Skúste to znova.',
+    forbidden: t('Prílohu k tejto ceste už meniť nemôžete.'),
+    failed: t('Prílohu sa nepodarilo uložiť. Skúste to znova.'),
 };
 
 function watch(block) {
@@ -26,7 +27,7 @@ function watch(block) {
         const data = new FormData();
         data.append('_method', 'PUT');
         data.append('upload_name', file);
-        showStatus('Nahrávam…');
+        showStatus(t('Nahrávam…'));
         input.disabled = true;
 
         const answer = await send(block.dataset.attachmentUrl, { method: 'POST', body: data }).catch(() => ({ ok: false, status: 0 }));
@@ -39,7 +40,7 @@ function watch(block) {
         }
         list.replaceChildren(fileItem(answer.body));
         label.textContent = block.dataset.replaceLabel;
-        showStatus('Príloha bola uložená.');
+        showStatus(t('Príloha bola uložená.'));
     }
 
     input.addEventListener('change', async () => {
@@ -50,7 +51,7 @@ function watch(block) {
 
         if (file.size > Number(block.dataset.maxBytes)) {
             error.textContent = block.dataset.tooLarge;
-        } else if (!hasAttachment() || window.confirm('Nový súbor nahradí doterajšiu prílohu. Pokračovať?')) {
+        } else if (!hasAttachment() || window.confirm(t('Nový súbor nahradí doterajšiu prílohu. Pokračovať?'))) {
             await upload(file);
         }
         input.value = '';

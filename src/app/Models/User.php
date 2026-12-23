@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Casts\NormalizedIban;
+use App\Enums\AuditAction;
+use App\Enums\Language;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
-use App\ValueObjects\Iban;
 use Illuminate\Auth\Passwords\CanResetPassword;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -18,13 +20,15 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
-    use CanResetPassword, HasFactory, HasRoles, Notifiable;
+    use CanResetPassword, HasFactory, HasRoles, Notifiable, RecordsChanges;
 
     protected $connection = 'cesty';
 
     protected $table = 'users';
+
+    private const ROLES_IN_HISTORY = 'roles';
 
     protected $hidden = ['password'];
 
@@ -32,6 +36,7 @@ class User extends Authenticatable
         'user_type' => UserType::class,
         'status' => UserStatus::class,
         'last_login' => 'datetime',
+        'language' => Language::class,
         'iban' => NormalizedIban::class,
     ];
 
@@ -39,8 +44,8 @@ class User extends Authenticatable
     protected $fillable = [
         'first_name', 'last_name', 'academic_degrees', 'academic_degrees_after',
         'personal_id', 'department', 'address',
-        'email', 'username', 'password', 'status',
-        'iban', 'spp_user_type', 'personal_id_dochadzka',
+        'email', 'username', 'password', 'status', 'user_type',
+        'language', 'iban', 'spp_user_type', 'personal_id_dochadzka',
     ];
 
     /**
@@ -49,6 +54,12 @@ class User extends Authenticatable
     public function businessTrips(): HasMany
     {
         return $this->hasMany(BusinessTrip::class, 'user_id');
+    }
+
+    /** What their new trips start with; nothing until they set it in the profile. */
+    public function tripPreferences(): HasOne
+    {
+        return $this->hasOne(TripPreferences::class);
     }
 
     /**
@@ -74,6 +85,27 @@ class User extends Authenticatable
     public function accessRoles(): Collection
     {
         return $this->getRoleNames()->map(Role::tryFrom(...))->filter()->values();
+    }
+
+    /**
+     * Gives the account exactly these roles, and records it like any other change of the person.
+     *
+     * @param  Collection<int, Role>  $roles
+     */
+    public function changeRoles(Collection $roles): void
+    {
+        $this->getConnection()->transaction(function () use ($roles) {
+            $before = $this->namesOfRoles();
+            $this->syncRoles($roles->all());
+            if ($before !== $this->namesOfRoles()) {
+                $this->recordChange(AuditAction::CHANGED, self::ROLES_IN_HISTORY, $before, $this->namesOfRoles());
+            }
+        });
+    }
+
+    private function namesOfRoles(): string
+    {
+        return $this->accessRoles()->map(static fn (Role $role) => $role->value)->sort()->join(', ');
     }
 
     /** The active members of the secretariat: they get the mails about trips. */
@@ -106,31 +138,19 @@ class User extends Authenticatable
         return self::orderBy('last_name', 'asc')->get();
     }
 
-    public static function updateIbanOfUserWithId($id, $newIban): bool
+    public function activate(): void
     {
-        // A query update bypasses the attribute cast, so the account is normalised here
-        $affectedRows = self::where('id', $id)->update(['iban' => (string) Iban::of((string) $newIban)]);
-
-        return $affectedRows > 0;
+        $this->update(['status' => UserStatus::ACTIVE]);
     }
 
-    public static function activateUserWithId($id): bool
+    public function deactivate(): void
     {
-        $affectedRows = self::where('id', $id)->update(['status' => UserStatus::ACTIVE]);
-
-        return $affectedRows > 0;
+        $this->update(['status' => UserStatus::INACTIVE]);
     }
 
     public function isActive(): bool
     {
         return $this->status === UserStatus::ACTIVE;
-    }
-
-    public static function deactivateUserWithId($id): bool
-    {
-        $affectedRows = self::where('id', $id)->update(['status' => UserStatus::INACTIVE]);
-
-        return $affectedRows > 0;
     }
 
     public static function getFullNameOfUserWithID($id): string
@@ -141,5 +161,16 @@ class User extends Authenticatable
         }
 
         return $user->nameWithDegrees();
+    }
+
+    /** The language of the mails: Slovak for who has never chosen, because the browser of a recipient is not known. */
+    public function mailLanguage(): Language
+    {
+        return $this->language ?? Language::SLOVAK;
+    }
+
+    public function preferredLocale(): string
+    {
+        return $this->mailLanguage()->value;
     }
 }

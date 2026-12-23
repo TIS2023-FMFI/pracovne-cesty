@@ -84,8 +84,8 @@ final class TripFormContent
         $trip = $this->trip;
         $rows = [
             'Identifikátor' => $trip->sofia_id,
-            'Stav' => $trip->state->inSlovak(),
-            'Druh' => $trip->type->inSlovak().' cesta',
+            'Stav' => $trip->state->label(),
+            'Druh' => $trip->type->label().' cesta',
             'Začiatok' => SlovakDate::dateTime($trip->datetime_start).', '.$trip->place_start,
             'Koniec' => SlovakDate::dateTime($trip->datetime_end).', '.$trip->place_end,
             'Dopravný prostriedok' => $trip->transport?->name,
@@ -167,7 +167,7 @@ final class TripFormContent
     {
         return $this->trip->receipts
             ->groupBy(fn (ExpenseReceipt $receipt) => $receipt->kind->value)
-            ->map(fn ($receipts, string $kind) => ReceiptKind::from($kind)->inSlovak().': '
+            ->map(fn ($receipts, string $kind) => ReceiptKind::from($kind)->label().': '
                 .$receipts->pluck('original_name')->implode(', '))
             ->implode('; ');
     }

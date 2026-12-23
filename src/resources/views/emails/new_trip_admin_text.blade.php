@@ -1,6 +1,6 @@
-Dobrý deň,
+{{ __('Dobrý deň,') }}
 
-bola pridaná nová pracovná cesta.
+{{ __('bola pridaná nová pracovná cesta.') }}
 {{ $messageText }}
 
 
@@ -8,5 +8,5 @@ bola pridaná nová pracovná cesta.
 {{ $actionLabel }}: {{ $actionUrl }}
 
 @endif
-S pozdravom,
-Tím Pracovné Cesty
+{{ __('S pozdravom,') }}
+{{ __('Tím Pracovné Cesty') }}

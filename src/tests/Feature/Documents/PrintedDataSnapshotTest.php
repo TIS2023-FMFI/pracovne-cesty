@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DatabaseTestCase;
+use Tests\Support\PrintsDocuments;
 
 /**
  * Golden master of the PDF documents (task 2A C): everything a document hands its LaTeX template, for one fully
@@ -25,6 +26,8 @@ use Tests\DatabaseTestCase;
  */
 class PrintedDataSnapshotTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     private const SNAPSHOTS = __DIR__.'/snapshots';
 
     private const SEED = 20261215;
@@ -41,6 +44,8 @@ class PrintedDataSnapshotTest extends DatabaseTestCase
         }
         $this->travelTo(Carbon::create(2026, 12, 15, 10, 30));
         fake()->seed(self::SEED);
+        // Forget the unique values of earlier tests: skipping them would draw other data than the recorded
+        fake()->unique(true);
         fake('sk_SK')->seed(self::SEED);
         View::composer('latex.*', fn ($view) => $this->printedData = $view->getData());
     }
@@ -63,8 +68,7 @@ class PrintedDataSnapshotTest extends DatabaseTestCase
     {
         $trip = $this->{$trip}();
 
-        $this->actingAs(User::factory()->secretariat()->create())
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]))
+        $this->printed($trip, $document, User::factory()->secretariat()->create())
             ->assertOk();
 
         $printed = json_encode(self::normalized($this->printedData), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)."\n";

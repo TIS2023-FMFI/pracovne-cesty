@@ -39,7 +39,7 @@ class SPPController extends Controller
 
         SppSymbol::create($validatedData);
 
-        return redirect()->route('spp.manage')->with('message', 'ŠPP prvok bol pridaný.');
+        return redirect()->route('spp.manage')->with('message', __('ŠPP prvok bol pridaný.'));
 
     }
 
@@ -71,7 +71,7 @@ class SPPController extends Controller
         $sppSymbol = SppSymbol::findOrFail($id);
         $sppSymbol->update($validatedData);
 
-        return redirect()->route('spp.manage')->with('message', 'ŠPP prvok bol úspešne aktualizovaný.');
+        return redirect()->route('spp.manage')->with('message', __('ŠPP prvok bol úspešne aktualizovaný.'));
     }
 
     /**
@@ -83,7 +83,7 @@ class SPPController extends Controller
         $validatedData = $request->validate(['spp' => 'required|exists:spp_symbols,id']);
         SppSymbol::find($validatedData['spp'])->update(['status' => SppStatus::DEACTIVATED]);
 
-        return redirect()->route('spp.manage')->with('message', 'ŠPP prvok bol deaktivovaný.');
+        return redirect()->route('spp.manage')->with('message', __('ŠPP prvok bol deaktivovaný.'));
     }
 
     /**
@@ -95,6 +95,6 @@ class SPPController extends Controller
         $validatedData = $request->validate(['spp' => 'required|exists:spp_symbols,id']);
         SppSymbol::find($validatedData['spp'])->update(['status' => SppStatus::ACTIVE]);
 
-        return redirect()->route('spp.manage')->with('message', 'ŠPP prvok bol aktivovaný.');
+        return redirect()->route('spp.manage')->with('message', __('ŠPP prvok bol aktivovaný.'));
     }
 }

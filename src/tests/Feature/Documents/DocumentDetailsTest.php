@@ -11,6 +11,7 @@ use App\Support\DocumentSettings;
 use Tests\DatabaseTestCase;
 use Tests\Support\DocxText;
 use Tests\Support\PdfText;
+use Tests\Support\PrintsDocuments;
 use Tests\Support\TripForm;
 use Tests\Support\XlsxText;
 
@@ -20,6 +21,8 @@ use Tests\Support\XlsxText;
  */
 class DocumentDetailsTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     private const DEFAULT_SOURCE = '111';
 
     private const OWN_SOURCE = '1AC1';
@@ -30,8 +33,8 @@ class DocumentDetailsTest extends DatabaseTestCase
     {
         $traveller = User::factory()->employee()->create();
 
-        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, [
-            'academic_degrees' => 'prof. RNDr.', 'academic_degrees_after' => 'PhD.',
+        $this->actingAs($traveller)->put(route('profile.update'), TripForm::filledInFor($traveller, [
+            'transport_id' => null, 'academic_degrees' => 'prof. RNDr.', 'academic_degrees_after' => 'PhD.',
         ]))->assertSessionHasNoErrors();
 
         $this->assertSame('PhD.', $traveller->fresh()->academic_degrees_after);
@@ -111,8 +114,7 @@ class DocumentDetailsTest extends DatabaseTestCase
 
     private function text(BusinessTrip $trip, DocumentType $document): string
     {
-        $response = $this->actingAs($trip->user)
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => $document->value]))->assertOk();
+        $response = $this->printed($trip, $document)->assertOk();
 
         // The control sheet is a Word document since 1.6.6, the payment order an Excel workbook since 1.6.3
         return match ($document) {

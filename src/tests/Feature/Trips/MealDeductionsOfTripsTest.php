@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\DatabaseTestCase;
+use Tests\Support\PrintsDocuments;
 use Tests\Support\TripForm;
 
 /**
@@ -17,6 +18,8 @@ use Tests\Support\TripForm;
  */
 class MealDeductionsOfTripsTest extends DatabaseTestCase
 {
+    use PrintsDocuments;
+
     public function test_moving_the_return_in_the_report_extends_the_meals_to_the_new_days(): void
     {
         $trip = BusinessTrip::factory()->confirmed()
@@ -68,8 +71,7 @@ class MealDeductionsOfTripsTest extends DatabaseTestCase
         $trip->forceFill(['not_reimbursed_meals' => '010'])->save();
 
         $this->actingAs($trip->user)->get(route('trip.edit', $trip))->assertOk();
-        $printed = $this->actingAs($trip->user)
-            ->get(route('trip.export', ['trip' => $trip, 'fileType' => DocumentType::DOMESTIC_REPORT->value]));
+        $printed = $this->printed($trip, DocumentType::DOMESTIC_REPORT);
         if ($printed->baseResponse instanceof BinaryFileResponse) {
             File::delete($printed->baseResponse->getFile()->getPathname());
         }

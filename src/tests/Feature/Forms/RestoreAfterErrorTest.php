@@ -26,13 +26,13 @@ class RestoreAfterErrorTest extends DatabaseTestCase
         $key = 'contribution_'.$contribution->id;
 
         $this->createFormWithOldInput(User::factory()->extern()->create(), [$key => 'on', $key.'_detail' => 'Prednáška'])
-            ->assertSee('{ checked: true, value: '.\Illuminate\Support\Js::from('Prednáška')->toHtml().' }', false);
+            ->assertSee('{ checked: true, value: '.Js::from('Prednáška')->toHtml().' }', false);
     }
 
     public function test_untouched_contributions_stay_unticked(): void
     {
         $this->createFormWithOldInput(User::factory()->extern()->create(), ['place' => 'Košice'])
-            ->assertSee('{ checked: false, value: '.\Illuminate\Support\Js::from('')->toHtml().' }', false);
+            ->assertSee('{ checked: false, value: '.Js::from('')->toHtml().' }', false);
     }
 
     public function test_the_conference_fee_section_comes_back_expanded_and_filled(): void
@@ -52,12 +52,6 @@ class RestoreAfterErrorTest extends DatabaseTestCase
         ])
             ->assertSee('reimbursementShow: true', false)
             ->assertSee('value="2026-05-01"', false);
-    }
-
-    public function test_the_store_iban_choice_comes_back(): void
-    {
-        $this->createFormWithOldInput(User::factory()->employee()->create(), ['storeIban' => 'on'])
-            ->assertSee("name='storeIban' checked", false);
     }
 
     // Report part of the edit form ------------------------------------------------------------

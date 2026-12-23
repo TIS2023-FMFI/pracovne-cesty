@@ -77,15 +77,13 @@ class CreateTripAuthorizationTest extends DatabaseTestCase
         $this->assertSame(0, BusinessTrip::count());
     }
 
-    public function test_traveller_can_save_the_iban_of_their_own_trip_to_their_profile(): void
+    public function test_another_iban_of_one_trip_leaves_the_profile_alone(): void
     {
         $traveller = User::factory()->employee()->create(['iban' => 'SK0000000000000000000000']);
 
-        $this->actingAs($traveller)->post(
-            route('trip.store'),
-            TripForm::filledInFor($traveller, ['iban' => 'SK3112000000198742637541', 'storeIban' => 'on'])
-        );
+        $this->actingAs($traveller)->post(route('trip.store'), TripForm::filledInFor($traveller, ['iban' => 'SK3112000000198742637541']));
 
-        $this->assertSame('SK3112000000198742637541', $traveller->fresh()->iban);
+        $this->assertSame('SK3112000000198742637541', BusinessTrip::sole()->iban);
+        $this->assertSame('SK0000000000000000000000', $traveller->fresh()->iban);
     }
 }

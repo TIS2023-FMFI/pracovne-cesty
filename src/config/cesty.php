@@ -30,13 +30,13 @@ return [
     'public_url' => env('CESTY_PUBLIC_URL'),
 
     /*
-    | The deadlines the application counts with, plain values (read through App\Support\Deadlines).
+    | The deadlines the application counts with, read through App\Support\Deadlines. They apply until the
+    | secretariat stores its own on the page "Zoznamy a lehoty".
     |
     | report_due_days: the report on a trip is due this many days after the trip ends, as the
     |   Compensation Agreement states (question O42).
     | report_deadline_reminder_after_days: the traveller is reminded to file the report this many days
-    |   after the trip ended; the reminder says how many of the report_due_days are left. The mail says
-    |   "o N dni": that plural fits only 2 to 4 days left, so reword the mail if the gap changes.
+    |   after the trip ended; the reminder says how many of the report_due_days are left.
     | domestic_notice_working_days, foreign_notice_working_days: a trip should be planned at least this many
     |   working days before its start, at home and abroad; a later one is stored with a warning.
     | invitation_valid_days: an invitation link to register is valid this many days.

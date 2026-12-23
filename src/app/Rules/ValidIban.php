@@ -19,9 +19,7 @@ final class ValidIban implements ValidationRule
 
     private const MAX_LENGTH = 34;
 
-    private function __construct(private readonly bool $acceptsIbanlessAccount)
-    {
-    }
+    private function __construct(private readonly bool $acceptsIbanlessAccount) {}
 
     public static function required(): self
     {
@@ -36,20 +34,20 @@ final class ValidIban implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value)) {
-            $fail(self::MESSAGE);
+            $fail(__(self::MESSAGE));
 
             return;
         }
         $account = Iban::of($value);
         if ($this->acceptsIbanlessAccount && ! $account->looksLikeIban()) {
             if (strlen((string) $account) > self::MAX_LENGTH) {
-                $fail(self::TOO_LONG_MESSAGE);
+                $fail(__(self::TOO_LONG_MESSAGE));
             }
 
             return;
         }
         if (! $account->hasValidCheckDigits()) {
-            $fail(self::MESSAGE);
+            $fail(__(self::MESSAGE));
         }
     }
 }

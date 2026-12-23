@@ -10,7 +10,7 @@ use App\Services\AbsenceSync;
  */
 final class TakenDaysWarning
 {
-    private const DAYS_TAKEN = 'Cestujúci už má v Dochádzke na niektoré dni inú neprítomnosť, cesta sa na ne nezapísala: ';
+    private const DAYS_TAKEN = 'Cestujúci už má v Dochádzke na niektoré dni inú neprítomnosť, cesta sa na ne nezapísala: :days.';
 
     public static function for(AbsenceSync $absences): ?string
     {
@@ -18,6 +18,6 @@ final class TakenDaysWarning
             return null;
         }
 
-        return self::DAYS_TAKEN.implode(', ', array_map(SlovakDate::date(...), $absences->takenDays)).'.';
+        return __(self::DAYS_TAKEN, ['days' => implode(', ', array_map(SlovakDate::date(...), $absences->takenDays))]);
     }
 }

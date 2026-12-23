@@ -54,7 +54,7 @@ final class InvitationOutcome
     {
         $flash = [];
         if ($this->invited !== []) {
-            $flash['message'] = 'Pozvánky boli odoslané na tieto adresy: ' . $this->listed($this->invited);
+            $flash['message'] = __('Pozvánky boli odoslané na tieto adresy: :addresses', ['addresses' => $this->listed($this->invited)]);
         }
 
         $warnings = $this->warnings();
@@ -69,19 +69,16 @@ final class InvitationOutcome
     {
         $warnings = [];
         if ($this->renewed !== []) {
-            $warnings[] = 'Na tieto adresy už pozvánka bola poslaná skôr. Poslali sme novú, starý odkaz už neplatí: '
-                . $this->listed($this->renewed);
+            $warnings[] = __('Na tieto adresy už pozvánka bola poslaná skôr. Poslali sme novú, starý odkaz už neplatí: :addresses', ['addresses' => $this->listed($this->renewed)]);
         }
         if ($this->withActiveAccount !== []) {
-            $warnings[] = 'Pozvánka sa neposlala, tieto adresy už majú účet: ' . $this->listed($this->withActiveAccount);
+            $warnings[] = __('Pozvánka sa neposlala, tieto adresy už majú účet: :addresses', ['addresses' => $this->listed($this->withActiveAccount)]);
         }
         if ($this->withDeactivatedAccount !== []) {
-            $warnings[] = 'Pozvánka sa neposlala, tieto adresy majú deaktivovaný účet. '
-                . 'Aktivujte ho v zozname používateľov (tlačidlo „Neaktívni používatelia“): '
-                . $this->listed($this->withDeactivatedAccount);
+            $warnings[] = __('Pozvánka sa neposlala, tieto adresy majú deaktivovaný účet. Aktivujte ho v menu „Nastavenia – Ľudia“, v zozname „Deaktivované účty“: :addresses', ['addresses' => $this->listed($this->withDeactivatedAccount)]);
         }
         if ($this->malformed !== []) {
-            $warnings[] = 'Pozvánka sa neposlala, adresa nemá správny formát: ' . $this->listed($this->malformed);
+            $warnings[] = __('Pozvánka sa neposlala, adresa nemá správny formát: :addresses', ['addresses' => $this->listed($this->malformed)]);
         }
 
         return $warnings;

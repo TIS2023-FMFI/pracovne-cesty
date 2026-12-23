@@ -57,10 +57,6 @@ class TripWorkflow
 
         try {
             $trip = DB::transaction(function () use ($traveller, $submission, $sender, &$feeInvoices, &$storedAttachment) {
-                if ($submission->ibanForProfile !== null) {
-                    User::updateIbanOfUserWithId($traveller->id, $submission->ibanForProfile);
-                }
-
                 $trip = BusinessTrip::create(['user_id' => $traveller->id] + $submission->tripData);
                 $this->saveCompanions($trip, $submission->companionIds);
                 if ($submission->reimbursement !== null) {
@@ -77,7 +73,7 @@ class TripWorkflow
                     $storedAttachment = $this->storeAttachment($trip, $submission->attachment);
                 }
 
-                $traveller->update($submission->travellerData);
+                UserProfile::fillIn($traveller, $submission->travellerData);
                 $trip->country->incrementTripsCount();
 
                 return $trip;
@@ -118,7 +114,7 @@ class TripWorkflow
                 $this->removeConferenceFee($trip);
             }
 
-            $trip->user->update($submission->travellerData);
+            UserProfile::fillIn($trip->user, $submission->travellerData);
         });
     }
 
@@ -145,17 +141,17 @@ class TripWorkflow
     }
 
     /**
-     * The secretariat corrects the trip in any state but cancelled; a correction of a closed trip is logged.
+     * The secretariat corrects the trip in any state but cancelled.
      *
      * @throws TripNotSaved
      */
-    public function correct(BusinessTrip $trip, TripSubmission $submission, User $secretariat): AbsenceSync
+    public function correct(BusinessTrip $trip, TripSubmission $submission): AbsenceSync
     {
         if (! $trip->state->allowsSecretariatCorrections()) {
             throw TripStateNotAllowed::forUpdate();
         }
 
-        return $this->saveCorrection($trip, $submission, $secretariat, []);
+        return $this->saveCorrection($trip, $submission, []);
     }
 
     /**
@@ -163,7 +159,7 @@ class TripWorkflow
      *
      * @throws TripNotSaved
      */
-    public function correctAndFileReport(BusinessTrip $trip, TripSubmission $submission, User $secretariat): AbsenceSync
+    public function correctAndFileReport(BusinessTrip $trip, TripSubmission $submission): AbsenceSync
     {
         if (! $trip->state->allowsSecretariatCorrections()) {
             throw TripStateNotAllowed::forUpdate();
@@ -172,7 +168,7 @@ class TripWorkflow
             throw TripStateNotAllowed::forReport();
         }
 
-        return $this->saveCorrection($trip, $submission, $secretariat, ['state' => TripState::COMPLETED]);
+        return $this->saveCorrection($trip, $submission, ['state' => TripState::COMPLETED]);
     }
 
     /** The secretariat confirms the new trip under the identifier from SOFIA. */
@@ -342,9 +338,8 @@ class TripWorkflow
     }
 
     /** @throws TripNotSaved */
-    private function saveCorrection(BusinessTrip $trip, TripSubmission $submission, User $secretariat, array $stateChange): AbsenceSync
+    private function saveCorrection(BusinessTrip $trip, TripSubmission $submission, array $stateChange): AbsenceSync
     {
-        $correctsClosedTrip = $trip->state === TripState::CLOSED;
         $hasTravellerReturned = $trip->state->hasTravellerReturned();
         $before = [];
 
@@ -371,8 +366,10 @@ class TripWorkflow
                     $this->removeConferenceFee($trip);
                 }
 
-                $this->saveContributions($trip, $submission->contributions ?? []);
-                $trip->user->update($submission->travellerData);
+                if ($submission->contributions !== null) {
+                    $this->saveContributions($trip, $submission->contributions);
+                }
+                UserProfile::fillIn($trip->user, $submission->travellerData);
 
                 $this->saveTripData($trip, $submission->tripData + $stateChange);
                 $this->saveCompanions($trip, $submission->companionIds);
@@ -384,11 +381,6 @@ class TripWorkflow
             Log::error('Updating a business trip failed', ['exception' => $e, 'trip_id' => $trip->id]);
 
             throw new TripNotSaved($e);
-        }
-
-        // Outside the transaction: the correction is saved, a failing log must not report it as lost
-        if ($correctsClosedTrip) {
-            $this->logClosedTripCorrection($trip, $secretariat, $before);
         }
 
         return $this->afterUpdate($trip, $before);
@@ -425,24 +417,6 @@ class TripWorkflow
         return false;
     }
 
-    /**
-     * Until change auditing (2B.7) a correction of a closed trip leaves at least a trace in the log: who, which
-     * trip and which of its columns changed. Values stay out of the log, they may be personal data. Changes in
-     * related records (expenses, conference fee, the traveller's data) are not listed; auditing will cover them.
-     * The trip is read again because it went through several updates.
-     * A warning, because production logs nothing below that level (LOG_LEVEL, task 1.4.6).
-     */
-    private function logClosedTripCorrection(BusinessTrip $trip, User $secretariat, array $attributesBefore): void
-    {
-        $changed = array_keys(array_diff_assoc($trip->fresh()->getAttributes(), $attributesBefore));
-
-        Log::warning('Closed trip corrected by the secretariat', [
-            'trip' => $trip->id,
-            'user' => $secretariat->id,
-            'changed' => array_values(array_diff($changed, ['updated_at'])),
-        ]);
-    }
-
     /** @return string the name the file is stored under */
     private function storeAttachment(BusinessTrip $trip, UploadedFile $file): string
     {
@@ -472,7 +446,7 @@ class TripWorkflow
 
     private function removeReimbursement(BusinessTrip $trip): void
     {
-        $trip->reimbursement()->delete();
+        $trip->reimbursement?->delete();
         $trip->update(['reimbursement_id' => null]);
     }
 
@@ -488,7 +462,7 @@ class TripWorkflow
 
     private function removeConferenceFee(BusinessTrip $trip): void
     {
-        $trip->conferenceFee()->delete();
+        $trip->conferenceFee?->delete();
         $trip->update(['conference_fee_id' => null]);
         // Its invoices would be left where nobody can see or remove them (O49)
         $this->receipts->removeAllOf($trip, ReceiptKind::FEE_INVOICE);

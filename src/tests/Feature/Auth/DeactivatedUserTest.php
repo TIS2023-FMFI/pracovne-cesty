@@ -20,7 +20,7 @@ class DeactivatedUserTest extends DatabaseTestCase
     public function test_user_deactivated_after_signing_in_is_signed_out_by_the_next_request(): void
     {
         $user = User::factory()->employee()->create();
-        User::deactivateUserWithId($user->id);
+        $user->deactivate();
 
         $response = $this->actingAs($user->fresh())->get(route('trip.create'));
 
@@ -32,7 +32,7 @@ class DeactivatedUserTest extends DatabaseTestCase
     public function test_deactivated_user_cannot_post_anything(): void
     {
         $user = User::factory()->employee()->create();
-        User::deactivateUserWithId($user->id);
+        $user->deactivate();
 
         $response = $this->actingAs($user->fresh())->post(route('trip.store'), TripForm::filledInFor($user));
 

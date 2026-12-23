@@ -32,13 +32,13 @@ class SppSymbolRequest extends FormRequest
     public function messages(): array
     {
         $messages = [
-            'required' => 'Pole :attribute je povinné.',
-            'string' => 'Pole :attribute musí byť reťazec.',
-            'max' => 'Pole :attribute môže mať maximálne :max znakov.',
-            'unique' => 'Pole :attribute už existuje.',
+            'required' => __('Pole :attribute je povinné.'),
+            'string' => __('Pole :attribute musí byť reťazec.'),
+            'max' => __('Pole :attribute môže mať maximálne :max znakov.'),
+            'unique' => __('Pole :attribute už existuje.'),
         ];
         if (! $this->isEditing()) {
-            $messages['exists'] = 'Vybrané pole :attribute neexistuje.';
+            $messages['exists'] = __('Vybrané pole :attribute neexistuje.');
         }
 
         return $messages;
@@ -47,13 +47,13 @@ class SppSymbolRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'spp_symbol' => 'symbol ŠPP',
-            'functional_region' => 'funkčná oblasť',
-            'financial_centre' => 'finančné centrum',
-            'grantee' => 'príjemca',
-            'agency' => 'Agentúra',
-            'acronym' => 'Akronym projektu',
-            'source' => 'zdroj financovania',
+            'spp_symbol' => __('symbol ŠPP'),
+            'functional_region' => __('funkčná oblasť'),
+            'financial_centre' => __('finančné centrum'),
+            'grantee' => __('príjemca'),
+            'agency' => __('Agentúra'),
+            'acronym' => __('Akronym projektu'),
+            'source' => __('zdroj financovania'),
         ];
     }
 

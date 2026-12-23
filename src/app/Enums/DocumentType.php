@@ -38,6 +38,33 @@ enum DocumentType: int
         };
     }
 
+    /**
+     * The official documents the trip has now: none until it is confirmed, then those that do not refuse it.
+     *
+     * @return list<self>
+     */
+    public static function offeredFor(BusinessTrip $trip, DocumentSettings $settings): array
+    {
+        if ($trip->state === TripState::NEW) {
+            return [];
+        }
+
+        return array_values(array_filter(self::cases(),
+            static fn (self $type) => $type->isKept() && $type->documentFor($trip, $settings)->refusal() === null));
+    }
+
+    /** The official documents are kept with the trip; the trip form is only a view of its current data. */
+    public function isKept(): bool
+    {
+        return $this !== self::TRIP_FORM;
+    }
+
+    /** Identifiers look like 2026/0457: characters not allowed in a file name become dashes. */
+    public function downloadNameFor(BusinessTrip $trip, string $extension): string
+    {
+        return str_replace(['/', '\\'], '-', "{$trip->sofia_id}_{$trip->user->last_name}_{$this->fileName()}.{$extension}");
+    }
+
     public function fileName(): string
     {
         return match ($this) {
@@ -61,16 +88,16 @@ enum DocumentType: int
         };
     }
 
-    public function inSlovak(): string
+    public function label(): string
     {
         return match ($this) {
-            self::FOREIGN_TRIP_AFFIDAVIT => 'Čestné vyhlásenie k zahraničnej pracovnej ceste',
-            self::COMPENSATION_AGREEMENT => 'Dohoda o poskytnutí cestovných náhrad',
-            self::CONTROL_SHEET => 'Kontrolný list',
-            self::PAYMENT_ORDER => 'Platobný príkaz',
-            self::DOMESTIC_REPORT => 'Správa z tuzemskej pracovnej cesty',
-            self::FOREIGN_REPORT => 'Správa zo zahraničnej pracovnej cesty',
-            self::TRIP_FORM => 'Formulár cesty',
+            self::FOREIGN_TRIP_AFFIDAVIT => __('Čestné vyhlásenie k zahraničnej pracovnej ceste'),
+            self::COMPENSATION_AGREEMENT => __('Dohoda o poskytnutí cestovných náhrad'),
+            self::CONTROL_SHEET => __('Kontrolný list'),
+            self::PAYMENT_ORDER => __('Platobný príkaz'),
+            self::DOMESTIC_REPORT => __('Správa z tuzemskej pracovnej cesty'),
+            self::FOREIGN_REPORT => __('Správa zo zahraničnej pracovnej cesty'),
+            self::TRIP_FORM => __('Formulár cesty'),
         };
     }
 }
