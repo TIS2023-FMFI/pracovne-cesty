@@ -3,11 +3,11 @@
 namespace App\Support;
 
 /**
- * Turns an address the application built for itself into the one people open from an e-mail.
+ * Turns an address the application built for itself into the public one, for e-mails and for JavaScript.
  *
  * On production the application runs at http://localhost:8097 behind the main Apache, which rewrites that
- * address into https://kempelen…/cesty only in pages (mod_proxy_html), never in e-mails. Without a public
- * address configured (development, tests) the address stays as it is.
+ * address into https://kempelen…/cesty only in the links and forms of a page (mod_proxy_html), never in e-mails,
+ * data-* attributes or JSON. Without a public address configured (development, tests) the address stays as it is.
  */
 final class PublicAddress
 {
