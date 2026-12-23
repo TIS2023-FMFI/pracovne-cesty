@@ -31,47 +31,37 @@ class PeopleTest extends DatabaseTestCase
         $person = User::factory()->employee()->create(['personal_id' => null]);
         $inPritomnost = PritomnostUser::factory()->create();
 
-        $this->changeCard($person, ['user_type' => UserType::PHD_STUDENT->value, 'personal_id_dochadzka' => $inPritomnost->personal_id, 'email' => 'new@example.com'])
-            ->assertSessionHasNoErrors();
+        $this->changeCard($person, ['user_type' => UserType::PHD_STUDENT->value, 'personal_id' => $inPritomnost->personal_id, 'email' => 'new@example.com'])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('warning', "Osobné číslo {$inPritomnost->personal_id} patrí v Prítomnosti osobe {$inPritomnost->name} {$inPritomnost->surname}.");
 
         $person->refresh();
         $this->assertSame([UserType::PHD_STUDENT, 'new@example.com'], [$person->user_type, $person->email]);
         $this->assertTrue($person->pritomnostUser->is($inPritomnost));
     }
 
-    public function test_an_unknown_attendance_number_is_refused_but_not_asked_of_an_employee(): void
+    public function test_the_number_must_be_of_somebody_in_pritomnost_without_another_account(): void
     {
-        $person = User::factory()->phdStudent()->create();
+        $person = User::factory()->extern()->create(['personal_id' => null]);
+        $colleague = User::factory()->employee()->create();
+        PritomnostUser::factory()->matching($colleague)->create();
 
-        $this->changeCard($person, ['user_type' => UserType::PHD_STUDENT->value, 'personal_id_dochadzka' => '99999999'])
-            ->assertSessionHasErrors('personal_id_dochadzka');
-        $this->changeCard($person, ['user_type' => UserType::EMPLOYEE->value, 'personal_id_dochadzka' => '99999999'])
-            ->assertSessionHasNoErrors();
+        $this->changeCard($person, ['personal_id' => '99999999'])->assertSessionHasErrors('personal_id');
+        $this->changeCard($person, ['personal_id' => $colleague->personal_id])->assertSessionHasErrors('personal_id');
 
-        $this->assertNull($person->fresh()->personal_id_dochadzka);
+        $this->assertNull($person->fresh()->personal_id);
     }
 
-    public function test_a_person_with_a_handed_out_number_does_not_become_an_employee(): void
+    public function test_a_number_that_stays_is_not_judged_but_the_link_cannot_be_dropped(): void
     {
-        $stranger = PritomnostUser::factory()->create(['personal_id' => '10790002']);
-        $student = User::factory()->student()->create(['personal_id' => $stranger->personal_id]);
+        $onlyHere = User::factory()->employee()->create();
+        $linked = User::factory()->employee()->create();
+        PritomnostUser::factory()->matching($linked)->create();
 
-        $this->changeCard($student, ['user_type' => UserType::EMPLOYEE->value])->assertSessionHasErrors('user_type');
+        $this->changeCard($onlyHere, ['user_type' => UserType::PHD_STUDENT->value])->assertSessionHasNoErrors()->assertSessionMissing('warning');
+        $this->changeCard($linked, ['personal_id' => ''])->assertSessionHasErrors('personal_id');
 
-        $this->assertNull($student->fresh()->pritomnostUser);
-    }
-
-    public function test_an_employee_known_to_pritomnost_stays_linked_when_the_type_changes(): void
-    {
-        $inPritomnost = PritomnostUser::factory()->create();
-        $employee = User::factory()->employee()->create(['personal_id' => $inPritomnost->personal_id]);
-        $doctoral = ['user_type' => UserType::PHD_STUDENT->value];
-
-        $this->changeCard($employee, $doctoral)->assertSessionHasErrors('personal_id_dochadzka');
-        $this->get(route('people.edit', $employee))->assertSee('name="personal_id_dochadzka"', false)->assertSee('value="'.$inPritomnost->personal_id.'"', false);
-        $this->changeCard($employee, $doctoral + ['personal_id_dochadzka' => $inPritomnost->personal_id])->assertSessionHasNoErrors();
-
-        $this->assertTrue($employee->fresh()->pritomnostUser->is($inPritomnost));
+        $this->assertNotNull($linked->fresh()->pritomnostUser);
     }
 
     public function test_an_email_of_somebody_in_pritomnost_is_refused(): void
@@ -81,9 +71,19 @@ class PeopleTest extends DatabaseTestCase
 
         $this->changeCard($extern, ['email' => $colleague->email])->assertSessionHasErrors('email');
 
-        $extern->update(['personal_id_dochadzka' => $colleague->personal_id]);
-        $this->changeCard($extern->fresh(), ['email' => $colleague->email, 'personal_id_dochadzka' => $colleague->personal_id])
+        $extern->update(['personal_id' => $colleague->personal_id]);
+        $this->changeCard($extern->fresh(), ['email' => $colleague->email, 'personal_id' => $colleague->personal_id])
             ->assertSessionHasNoErrors();
+    }
+
+    public function test_a_person_is_linked_and_gets_the_email_kept_in_pritomnost_at_once(): void
+    {
+        $inPritomnost = PritomnostUser::factory()->create();
+        $person = User::factory()->extern()->create(['personal_id' => null]);
+
+        $this->changeCard($person, ['personal_id' => $inPritomnost->personal_id, 'email' => $inPritomnost->email])->assertSessionHasNoErrors();
+
+        $this->assertSame($inPritomnost->email, $person->fresh()->email);
     }
 
     public function test_an_email_of_another_account_is_refused(): void
@@ -152,7 +152,7 @@ class PeopleTest extends DatabaseTestCase
     {
         return $this->actingAs(User::factory()->secretariat()->create())->put(route('people.update', $person), $changes + [
             'first_name' => $person->first_name, 'last_name' => $person->last_name, 'department' => 'KAI',
-            'email' => $person->email, 'user_type' => $person->user_type->value,
+            'email' => $person->email, 'user_type' => $person->user_type->value, 'personal_id' => $person->personal_id,
         ]);
     }
 }

@@ -15,8 +15,6 @@ class TripFormErrorsAtOnceTest extends DatabaseTestCase
 {
     private const TAKEN_IDENTIFIER = '2026-0042';
 
-    private const UNKNOWN_ATTENDANCE_NUMBER = '99999999';
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -43,19 +41,6 @@ class TripFormErrorsAtOnceTest extends DatabaseTestCase
 
         $response->assertSessionHasErrors(['department', 'duplicate']);
         $this->assertSame(1, BusinessTrip::count());
-    }
-
-    public function test_a_confirmation_shows_a_wrong_attendance_number_and_a_taken_identifier_together(): void
-    {
-        BusinessTrip::factory()->confirmed()->create(['sofia_id' => self::TAKEN_IDENTIFIER]);
-        $trip = BusinessTrip::factory()->for(User::factory()->extern())->create();
-
-        $response = $this->actingAs(User::factory()->secretariat()->create())->put(route('trip.confirm', $trip), [
-            'sofia_id' => self::TAKEN_IDENTIFIER,
-            'dochadzka_id' => self::UNKNOWN_ATTENDANCE_NUMBER,
-        ]);
-
-        $response->assertSessionHasErrors(['sofia_id', 'dochadzka_id']);
     }
 
     public function test_a_report_shows_a_wrong_amount_and_a_missing_conclusion_together(): void

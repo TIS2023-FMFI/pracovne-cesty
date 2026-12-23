@@ -37,7 +37,7 @@ abstract class PersonalDataRequest extends FormRequest
 
     protected function isKeptByPritomnost(): bool
     {
-        return once(fn () => app(PritomnostGateway::class)->keepsAccountOf($this->person()));
+        return once(fn () => app(PritomnostGateway::class)->knows($this->person()));
     }
 
     protected function personalDataRules(): array

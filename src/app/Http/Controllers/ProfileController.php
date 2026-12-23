@@ -27,7 +27,7 @@ class ProfileController extends Controller
             'person' => $person,
             'preferences' => $person->tripPreferences ?? new TripPreferences,
             'options' => TripFormOptions::forNewTrip($person),
-            'isKeptByPritomnost' => $pritomnost->keepsAccountOf($person),
+            'isKeptByPritomnost' => $pritomnost->knows($person),
         ]);
     }
 

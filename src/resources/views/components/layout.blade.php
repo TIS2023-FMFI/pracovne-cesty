@@ -82,6 +82,11 @@
                                 required/>
                         </div>
 
+                        <div class="form-check mx-2">
+                            <input class="form-check-input" type="checkbox" name="remember" id="remember" value="1">
+                            <label class="form-check-label text-white small" for="remember">{{ __('Zapamätať na tomto zariadení') }}</label>
+                        </div>
+
                         <div class="form-group ml-2 mr-3">
                             <button class="btn btn-sm btn-danger">
                                 <i class="text-white fa-solid fa-right-to-bracket"></i>
@@ -122,6 +127,9 @@
     </header>
 
     <main class="container my-3 mb-5">
+        @guest
+            <x-flash-message/>
+        @endguest
         {{$slot}}
     </main>
 
@@ -131,7 +139,9 @@
         </div>
     </footer>
 
-    <x-flash-message/>
+    @auth
+        <x-flash-message/>
+    @endauth
 </body>
 
 </html>

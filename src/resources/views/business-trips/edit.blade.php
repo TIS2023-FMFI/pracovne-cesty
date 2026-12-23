@@ -636,22 +636,9 @@ if (is_null($old_sofia_id)) $old_sofia_id = $trip->sofia_id;
                     @csrf
                     @method('PUT')
                     <div class="form-row align-items-end">
-                        @if($trip->user->user_type != UserType::EMPLOYEE)
-                            <div class="col-4">
-                                <x-simple-input name="sofia_id" :label="__('Identifikátor')"></x-simple-input>
-                            </div>
-                            <div class="col-4">
-                                <x-simple-input name="dochadzka_id" :label="__('Osobné č. cestujúceho v systéme Dochádzky (prázdne, ak v Dochádzke nie je)')" :value="$trip->user->personal_id_dochadzka ?? ''"></x-simple-input>
-                            </div>
-                            <x-tooltip
-                                :text="__('Do poľa „Osobné č. cestujúceho v systéme Dochádzky“ zadajte osobné číslo, ktoré patrí cestujúcemu v systéme Prítomnosť na Pracovisku. Dôkladne ho skontrolujte, keďže chybne zadané číslo znemožní správne zapísanie cesty do systému Prítomnosť.')"
-                                icon="question-circle">
-                            </x-tooltip>
-                        @else
-                            <div class="col-9">
-                                <x-simple-input name="sofia_id" :label="__('Identifikátor')"></x-simple-input>
-                            </div>
-                        @endif
+                        <div class="col-9">
+                            <x-simple-input name="sofia_id" :label="__('Identifikátor')"></x-simple-input>
+                        </div>
                         <div class="col-3 my-3 ">
                             <x-button>{{ __('Potvrdiť cestu') }}</x-button>
                         </div>

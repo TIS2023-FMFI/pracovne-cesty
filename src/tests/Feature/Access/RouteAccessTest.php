@@ -57,6 +57,9 @@ class RouteAccessTest extends DatabaseTestCase
         'profile.edit' => ['get', self::EVERYBODY],
         'profile.update' => ['put', self::EVERYBODY],
         'profile.login' => ['put', self::EVERYBODY],
+        // Only the approver set in the document settings (AbsenceApprovalTest)
+        'absences.index' => ['get', []],
+        'absences.approve' => ['put', []],
         'user.logout' => ['post', self::EVERYBODY],
         'document-settings.edit' => ['get', self::PROCESSING_TRIPS],
         'document-settings.update' => ['put', self::PROCESSING_TRIPS],
@@ -131,7 +134,7 @@ class RouteAccessTest extends DatabaseTestCase
             'password.email', 'password.reset', 'password.update'];
 
         $ours = collect(app('router')->getRoutes())->map->getName()->filter()
-            ->filter(static fn (string $name) => preg_match('/^(homepage|instructions|trip|user|people|profile|password|codebooks|spp|document-settings)(\.|$)/', $name));
+            ->filter(static fn (string $name) => preg_match('/^(homepage|instructions|absences|trip|user|people|profile|password|codebooks|spp|document-settings)(\.|$)/', $name));
 
         $this->assertEqualsCanonicalizing([...$public, ...array_keys(self::ALLOWED)], $ours->values()->all());
     }

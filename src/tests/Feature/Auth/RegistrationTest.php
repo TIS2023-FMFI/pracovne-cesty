@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Enums\UserType;
 use App\Models\InvitationLink;
+use App\Models\PritomnostUser;
 use App\Models\User;
 use Tests\DatabaseTestCase;
 
@@ -170,6 +171,16 @@ class RegistrationTest extends DatabaseTestCase
 
         $response->assertSessionHasErrors('email');
         $this->assertSame(1, User::count());
+    }
+
+    public function test_somebody_who_got_into_pritomnost_since_the_invitation_logs_in_there(): void
+    {
+        $link = InvitationLink::factory()->pending()->create();
+        PritomnostUser::factory()->create(['email' => $link->email]);
+
+        $this->post(route('user.register-submit'), $this->registrationForm($link))->assertSessionHasErrors('email');
+
+        $this->assertSame(0, User::count());
     }
 
     private function registrationForm(InvitationLink $link, array $overrides = []): array

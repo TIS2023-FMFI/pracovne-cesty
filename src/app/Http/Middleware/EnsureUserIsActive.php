@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Ends the session of a signed-in user whose account is no longer active.
+ * Ends the session of a signed-in user whose account is no longer active, here or in Pritomnost.
  */
 class EnsureUserIsActive
 {
@@ -18,7 +18,7 @@ class EnsureUserIsActive
     {
         $user = $request->user();
 
-        if ($user === null || $user->isActive()) {
+        if ($user === null || ($user->isActive() && ! $user->pritomnostUser?->isDisabled())) {
             return $next($request);
         }
 

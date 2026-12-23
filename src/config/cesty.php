@@ -30,6 +30,11 @@ return [
     'public_url' => env('CESTY_PUBLIC_URL'),
 
     /*
+    | Where people with an account in Pritomnost change their password.
+    */
+    'pritomnost_profile_url' => 'https://pritomnost.dai.fmph.uniba.sk/profile.php',
+
+    /*
     | The deadlines the application counts with, read through App\Support\Deadlines. They apply until the
     | secretariat stores its own on the page "Zoznamy a lehoty".
     |

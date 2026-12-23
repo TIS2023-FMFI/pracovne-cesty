@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Enums\Permission;
 use App\Models\User;
+use App\Services\AbsenceApproval;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 
@@ -24,5 +25,6 @@ class AuthServiceProvider extends ServiceProvider
         foreach (Permission::cases() as $permission) {
             Gate::define($permission, static fn (User $user) => $user->hasRoleGranting($permission));
         }
+        Gate::define(AbsenceApproval::GATE, AbsenceApproval::isApprover(...));
     }
 }

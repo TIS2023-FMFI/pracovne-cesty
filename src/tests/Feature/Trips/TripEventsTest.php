@@ -56,7 +56,6 @@ class TripEventsTest extends DatabaseTestCase
         $this->asSecretariat()->put(route('trip.confirm', $trip), ['sofia_id' => '2026-0042']);
 
         $this->assertOnlyAnnounced(TripConfirmed::class);
-        Event::assertDispatched(TripConfirmed::class, fn (TripConfirmed $event) => ! $event->absencesRecorded);
     }
 
     public function test_the_state_changes_are_announced(): void

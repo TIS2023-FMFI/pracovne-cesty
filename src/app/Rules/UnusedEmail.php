@@ -15,7 +15,8 @@ final class UnusedEmail implements ValidationRule
 {
     public const MESSAGE = 'Tento e-mail už má iný účet.';
 
-    public function __construct(private readonly User $person) {}
+    /** @param  mixed  $newPersonalNumber  the number the same form links the person to, if it does */
+    public function __construct(private readonly User $person, private readonly mixed $newPersonalNumber = null) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
@@ -32,6 +33,6 @@ final class UnusedEmail implements ValidationRule
     {
         $owner = PritomnostUser::where('email', $email)->first();
 
-        return $owner !== null && ! $owner->is($this->person->pritomnostUser);
+        return $owner !== null && ! $owner->is($this->person->pritomnostUser) && $owner->personal_id !== $this->newPersonalNumber;
     }
 }

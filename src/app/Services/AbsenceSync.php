@@ -14,42 +14,32 @@ final readonly class AbsenceSync
     /** @param list<CarbonInterface> $takenDays */
     private function __construct(
         private bool $failed,
-        private bool $recordedAbsences,
         public array $takenDays,
     ) {}
 
     public static function notNeeded(): self
     {
-        return new self(failed: false, recordedAbsences: false, takenDays: []);
+        return new self(failed: false, takenDays: []);
     }
 
     public static function failure(): self
     {
-        return new self(failed: true, recordedAbsences: false, takenDays: []);
+        return new self(failed: true, takenDays: []);
     }
 
     public static function removed(): self
     {
-        return new self(failed: false, recordedAbsences: false, takenDays: []);
+        return new self(failed: false, takenDays: []);
     }
 
-    /**
-     * @param  list<CarbonInterface>  $recordedDays
-     * @param  list<CarbonInterface>  $takenDays
-     */
-    public static function written(array $recordedDays, array $takenDays): self
+    /** @param  list<CarbonInterface>  $takenDays */
+    public static function written(array $takenDays): self
     {
-        return new self(failed: false, recordedAbsences: $recordedDays !== [], takenDays: $takenDays);
+        return new self(failed: false, takenDays: $takenDays);
     }
 
     public function failed(): bool
     {
         return $this->failed;
-    }
-
-    /** Whether at least one day of the trip is now an absence in Pritomnost. */
-    public function recordedAbsences(): bool
-    {
-        return $this->recordedAbsences;
     }
 }

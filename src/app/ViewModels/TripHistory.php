@@ -15,6 +15,7 @@ use App\Models\SppSymbol;
 use App\Models\Transport;
 use App\Models\TripPurpose;
 use App\Models\User;
+use App\Services\AbsenceApproval;
 use App\Support\SlovakDate;
 use App\ValueObjects\MealDeductions;
 use Illuminate\Database\Eloquent\Builder;
@@ -55,6 +56,7 @@ final class TripHistory
     private const STORED_FILE = 'upload_name';
 
     private const LABELS = [
+        AbsenceApproval::IN_HISTORY => 'Neprítomnosť schválená',
         'user_id' => 'Cestujúci',
         'personal_number' => 'Osobné číslo',
         'type' => 'Druh cesty',
@@ -101,7 +103,7 @@ final class TripHistory
         'spp_symbol_id' => [SppSymbol::class, 'spp_symbol'],
     ];
 
-    private const YES_NO = ['meals_reimbursement', 'without_reimbursement', 'reimburse'];
+    private const YES_NO = ['meals_reimbursement', 'without_reimbursement', 'reimburse', AbsenceApproval::IN_HISTORY];
 
     private const MOMENTS = [
         'datetime_start', 'datetime_end', 'datetime_border_crossing_start', 'datetime_border_crossing_end',

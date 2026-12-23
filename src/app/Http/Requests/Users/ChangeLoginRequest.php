@@ -15,7 +15,7 @@ class ChangeLoginRequest extends FormRequest
 {
     public function authorize(PritomnostGateway $pritomnost): bool
     {
-        return ! $pritomnost->keepsAccountOf($this->user());
+        return ! $pritomnost->knows($this->user());
     }
 
     public function rules(): array
