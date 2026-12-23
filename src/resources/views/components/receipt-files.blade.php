@@ -1,4 +1,5 @@
 @use('App\Rules\AllowedAttachment')
+@use('App\Support\PublicAddress')
 @use('App\ViewModels\ReceiptList')
 @props(['trip', 'kind'])
 @php
@@ -12,7 +13,7 @@
 {{-- A receipt is uploaded as soon as it is chosen (public/js/expense-receipts.js); the input has no name,
      so the trip form never sends it and saving the report does not touch the receipts --}}
 <div data-expense-receipts
-     data-upload-url="{{ route('trip.receipts.store', $trip) }}"
+     data-upload-url="{{ PublicAddress::of(route('trip.receipts.store', $trip)) }}"
      data-kind="{{ $kind->value }}"
      data-max-bytes="{{ $limitKilobytes * 1024 }}"
      data-too-large="{{ __('Doklad môže mať najviac :max MB.', ['max' => intdiv($limitKilobytes, 1024)]) }}"

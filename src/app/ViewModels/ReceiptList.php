@@ -5,6 +5,7 @@ namespace App\ViewModels;
 use App\Enums\ReceiptKind;
 use App\Models\BusinessTrip;
 use App\Models\ExpenseReceipt;
+use App\Support\PublicAddress;
 
 /**
  * The receipts of one kind as the trip page lists them, and as the upload answers with them (View Model).
@@ -19,8 +20,8 @@ final class ReceiptList
             ->map(fn (ExpenseReceipt $receipt) => [
                 'id' => $receipt->id,
                 'name' => $receipt->original_name,
-                'url' => route('trip.receipt', [$trip, $receipt]),
-                'deleteUrl' => route('trip.receipt.delete', [$trip, $receipt]),
+                'url' => PublicAddress::of(route('trip.receipt', [$trip, $receipt])),
+                'deleteUrl' => PublicAddress::of(route('trip.receipt.delete', [$trip, $receipt])),
             ])->values()->all();
     }
 }

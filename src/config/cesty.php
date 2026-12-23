@@ -21,9 +21,10 @@ return [
     )),
 
     /*
-    | The address people open from an e-mail, without a trailing slash: on production
+    | The address people open the application at, without a trailing slash: on production
     | https://kempelen.dai.fmph.uniba.sk/cesty. The main Apache rewrites the application's own address
-    | (http://localhost:8097) only in pages, so every link in an e-mail is built on this one.
+    | (http://localhost:8097) only in the links and forms of a page, so every link in an e-mail and every
+    | address JavaScript reads (uploading and removing files) is built on this one.
     | Empty: links stay as the application builds them (development).
     */
     'public_url' => env('CESTY_PUBLIC_URL'),

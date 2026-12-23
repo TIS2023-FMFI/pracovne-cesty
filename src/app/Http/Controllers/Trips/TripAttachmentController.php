@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Trips\ReplaceTripAttachmentRequest;
 use App\Models\BusinessTrip;
 use App\Services\TripWorkflow;
+use App\Support\PublicAddress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -31,6 +32,6 @@ class TripAttachmentController extends Controller
     {
         $this->workflow->replaceAttachment($trip, $request->attachment());
 
-        return response()->json(['url' => route('trip.attachment', $trip), 'name' => $trip->attachmentLabel()]);
+        return response()->json(['url' => PublicAddress::of(route('trip.attachment', $trip)), 'name' => $trip->attachmentLabel()]);
     }
 }
