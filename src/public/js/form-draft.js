@@ -31,7 +31,8 @@ function attempt(action) {
     }
 }
 
-const fieldsOf = (form) => Array.from(form.elements);
+// A filed report is locked by disabled fieldsets; :disabled sees them, the field's own disabled property does not.
+const fieldsOf = (form) => Array.from(form.elements).filter((field) => !field.matches(':disabled'));
 
 /** After a submission the next page decides: saved means the draft is done, anything else keeps it. */
 function settleLastSubmission() {
@@ -65,10 +66,12 @@ function rememberWhileTyping(form, key) {
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') saveIfPending();
     });
-    form.addEventListener('submit', () => {
-        save();
-        attempt(() => session.setItem(SUBMITTED_KEY, key));
-    });
+    form.addEventListener('submit', save);
+}
+
+/** Also while a draft is only offered: once the form is saved, the draft nobody decided about is out of date. */
+function rememberSubmission(form, key) {
+    form.addEventListener('submit', () => attempt(() => session.setItem(SUBMITTED_KEY, key)));
 }
 
 function announce(fields) {
@@ -122,6 +125,7 @@ function offerRestore(form, key, draft, onDecided) {
 
 function watch(form) {
     const key = form.dataset.formDraft;
+    rememberSubmission(form, key);
     const draft = store.load(key);
     if (draft && differsFrom(fieldsOf(form), draft.values)) {
         // Typing before choosing must not overwrite the offered draft with a nearly empty form.
