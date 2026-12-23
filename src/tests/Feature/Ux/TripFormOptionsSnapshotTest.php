@@ -35,7 +35,7 @@ class TripFormOptionsSnapshotTest extends DatabaseTestCase
         fake()->seed(20261215);
         fake('sk_SK')->seed(20261215);
 
-        $this->traveller = User::factory()->employee()->create(['first_name' => 'Ján', 'last_name' => 'Novák']);
+        $this->traveller = User::factory()->employee()->create(['first_name' => 'Ján', 'last_name' => 'Novák', 'academic_degrees' => 'Dr., MSDr.']);
         $grantee = User::factory()->employee()->create(['first_name' => 'Eva', 'last_name' => 'Grantová', 'academic_degrees' => 'doc. RNDr.']);
         User::factory()->employee()->create(['first_name' => 'Adam', 'last_name' => 'Kolega']);
         User::factory()->extern()->create(['first_name' => 'Zora', 'last_name' => 'Externá']);
