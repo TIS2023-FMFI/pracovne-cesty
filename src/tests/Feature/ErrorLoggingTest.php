@@ -54,7 +54,7 @@ class ErrorLoggingTest extends DatabaseTestCase
     public function test_failure_of_a_secretariat_edit_is_logged_with_the_trip(): void
     {
         Log::spy();
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $trip = BusinessTrip::factory()->create();
         BusinessTrip::updating(fn () => throw new RuntimeException('boom'));
 

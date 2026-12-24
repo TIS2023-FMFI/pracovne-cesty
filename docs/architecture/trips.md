@@ -34,7 +34,7 @@ flowchart TD
 
 Who may call whom:
 
-- Routes decide who gets in (role middleware and the `view` policy). Form requests validate and build a `TripSubmission`. Controllers only translate between HTTP and the workflow.
+- Routes decide who gets in (login, the permissions and the trip policy: `view` to look, `update` to change). Form requests validate and build a `TripSubmission`. Controllers only translate between HTTP and the workflow.
 - Controllers call `TripWorkflow` for every change of a trip. They never write a trip themselves and never write absences. Only the login (`UserController::authenticate`) calls `PritomnostGateway` directly, to take over the account (`syncUser`).
 - `TripWorkflow` is the only class that changes the state of a trip. It is the only caller of the gateway for trip absences.
 - `PritomnostGateway` is the only place that writes to the Pritomnost database (connection `dochadzka`).
@@ -370,7 +370,7 @@ sequenceDiagram
     participant G as PritomnostGateway
     participant P as Pritomnost database
     participant E as TripConfirmed listeners
-    S->>C: PUT trips/id/confirm (role admin)
+    S->>C: PUT trips/id/confirm (permission process-trips)
     C->>W: confirm, or confirmLinkingAttendance
     W->>W: state.canBecome(CONFIRMED)
     Note over W: if not, TripStateNotAllowed, shown as a form error
@@ -413,7 +413,7 @@ sequenceDiagram
     participant DB as Application database
     participant G as PritomnostGateway
     participant E as TripCancelled listener
-    S->>C: PUT trips/id/cancel (role admin)
+    S->>C: PUT trips/id/cancel (permission process-trips)
     C->>RQ: reasonFor(trip)
     C->>W: cancel(trip, reason)
     W->>W: state.canBecome(CANCELLED)
@@ -477,7 +477,7 @@ sequenceDiagram
     participant T as DocumentType
     participant D as TripDocument
     U->>R: GET trips/id/export?fileType=n
-    R->>R: role traveller or admin, policy view
+    R->>R: login, policy view
     Note over R: no access gives 403 from the policy
     R->>C: show(trip, request)
     C->>C: requestedType

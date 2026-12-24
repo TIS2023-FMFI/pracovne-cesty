@@ -35,6 +35,6 @@ class InstructionsTest extends DatabaseTestCase
     public function test_the_secretariat_part_is_shown_to_the_secretariat_only(): void
     {
         $this->actingAs(User::factory()->employee()->create())->get(route('instructions'))->assertDontSee('Návod pre sekretariát');
-        $this->actingAs(User::factory()->admin()->create())->get(route('instructions'))->assertSee('Návod pre sekretariát');
+        $this->actingAs(User::factory()->secretariat()->create())->get(route('instructions'))->assertSee('Návod pre sekretariát');
     }
 }

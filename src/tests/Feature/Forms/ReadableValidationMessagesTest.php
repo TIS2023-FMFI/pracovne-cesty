@@ -33,7 +33,7 @@ class ReadableValidationMessagesTest extends DatabaseTestCase
 
     public function test_a_missing_sofia_identifier_is_named_in_slovak(): void
     {
-        $response = $this->actingAs(User::factory()->admin()->create())
+        $response = $this->actingAs(User::factory()->secretariat()->create())
             ->put(route('trip.confirm', BusinessTrip::factory()->create()), ['sofia_id' => '']);
 
         $this->assertMessage($response, 'sofia_id', 'Pole identifikátor SOFIA je povinné.');

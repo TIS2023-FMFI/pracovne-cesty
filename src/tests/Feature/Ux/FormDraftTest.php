@@ -31,18 +31,18 @@ class FormDraftTest extends DatabaseTestCase
 
         $this->actingAs($traveller)->get(route('trip.create'))
             ->assertOk()
-            ->assertSee('data-form-draft="trip-new-' . $traveller->id . '-' . $traveller->id . '"', false)
+            ->assertSee('data-form-draft="trip-new-'.$traveller->id.'-'.$traveller->id.'"', false)
             ->assertSee(self::SCRIPT, false);
     }
 
     public function test_secretariat_keeps_a_separate_new_trip_draft_for_each_traveller(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $traveller = User::factory()->employee()->create();
 
         $this->actingAs($secretariat)->get(route('trip.create', ['user' => $traveller->id]))
             ->assertOk()
-            ->assertSee('data-form-draft="trip-new-' . $secretariat->id . '-' . $traveller->id . '"', false);
+            ->assertSee('data-form-draft="trip-new-'.$secretariat->id.'-'.$traveller->id.'"', false);
     }
 
     public function test_trip_form_is_remembered_per_trip_and_user_but_side_forms_are_not(): void
@@ -51,7 +51,7 @@ class FormDraftTest extends DatabaseTestCase
 
         $page = $this->actingAs($trip->user)->get(route('trip.edit', $trip))->assertOk();
 
-        $page->assertSee('data-form-draft="trip-' . $trip->id . '-' . $trip->user->id . '"', false);
+        $page->assertSee('data-form-draft="trip-'.$trip->id.'-'.$trip->user->id.'"', false);
         $this->assertSame(1, substr_count($page->getContent(), 'data-form-draft="'));
     }
 

@@ -18,7 +18,7 @@ export function messageOf(answer, { forbidden, failed }) {
     if (errors) return Object.values(errors).flat()[0];
     if (answer.status === 413) return 'Súbor je príliš veľký.';
     if (answer.status === 403) return forbidden;
-    if (answer.status === 419) return 'Platnosť prihlásenia vypršala. Obnovte stránku a skúste to znova.';
+    if ([401, 419].includes(answer.status)) return 'Platnosť prihlásenia vypršala. Obnovte stránku a skúste to znova.';
     return failed;
 }
 

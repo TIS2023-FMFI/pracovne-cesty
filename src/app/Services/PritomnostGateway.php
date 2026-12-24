@@ -164,8 +164,6 @@ class PritomnostGateway
         ]);
 
         $newUser->user_type = UserType::EMPLOYEE;
-        $newUser->assignRole('traveller');
-
         $newUser->save();
     }
 

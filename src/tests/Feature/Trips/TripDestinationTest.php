@@ -151,7 +151,7 @@ class TripDestinationTest extends DatabaseTestCase
 
     public function test_the_trip_page_names_companions_and_links_a_trip_the_viewer_may_open(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $colleague = User::factory()->employee()->create(['first_name' => 'Eva', 'last_name' => 'Kolegová']);
         $trip = BusinessTrip::factory()->create(['user_id' => $this->traveller->id]);
         $colleaguesTrip = BusinessTrip::factory()->between($trip->datetime_start, $trip->datetime_end)
@@ -168,7 +168,7 @@ class TripDestinationTest extends DatabaseTestCase
 
     public function test_a_cancelled_trip_of_a_companion_is_not_linked(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $colleague = User::factory()->employee()->create();
         $trip = BusinessTrip::factory()->create(['user_id' => $this->traveller->id]);
         $cancelled = BusinessTrip::factory()->cancelled()->between($trip->datetime_start->copy()->subDay(), $trip->datetime_end)
@@ -188,7 +188,7 @@ class TripDestinationTest extends DatabaseTestCase
         $trip = BusinessTrip::factory()->confirmed()->create(['user_id' => $this->traveller->id]);
 
         $this->actingAs($this->traveller)->get(route('homepage', ['year' => 'all']))
-            ->assertSee('Správu podať do: ' . SlovakDate::date($trip->datetime_end->copy()->addDays(10)));
+            ->assertSee('Správu podať do: '.SlovakDate::date($trip->datetime_end->copy()->addDays(10)));
     }
 
     // --------------------------------------------------------------------------------------------------

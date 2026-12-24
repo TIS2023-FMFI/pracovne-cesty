@@ -2,18 +2,17 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Role as AccessRole;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 class RoleAndPermissionSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
+    /** The migrations create the roles already; seeding again changes nothing. */
     public function run(): void
     {
-        Role::create(['name' => 'admin']);
-        Role::create(['name' => 'traveller']);
+        foreach (AccessRole::cases() as $role) {
+            Role::findOrCreate($role->value);
+        }
     }
 }

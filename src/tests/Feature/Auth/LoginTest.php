@@ -37,7 +37,7 @@ class LoginTest extends DatabaseTestCase
         $user = User::where('personal_id', $pritomnostUser->personal_id)->sole();
         $this->assertAuthenticatedAs($user);
         $this->assertSame(UserType::EMPLOYEE, $user->user_type);
-        $this->assertTrue($user->hasRole('traveller'));
+        $this->assertEmpty($user->getRoleNames(), 'A new account only travels, it has no role.');
     }
 
     public function test_first_login_of_a_pritomnost_user_whose_e_mail_has_an_invited_account_asks_for_linking(): void

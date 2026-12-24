@@ -154,7 +154,7 @@ class ExpenseReceiptsTest extends DatabaseTestCase
         $url = route('trip.receipt', [$this->trip, ExpenseReceipt::sole()]);
 
         $this->actingAs($this->trip->user)->get($url)->assertOk()->assertDownload('poistka.pdf');
-        $this->actingAs(User::factory()->admin()->create())->get($url)->assertOk();
+        $this->actingAs(User::factory()->secretariat()->create())->get($url)->assertOk();
         $this->actingAs(User::factory()->employee()->create())->get($url)->assertForbidden();
     }
 
@@ -172,7 +172,7 @@ class ExpenseReceiptsTest extends DatabaseTestCase
         $this->upload(ReceiptKind::TRAVELLING, [$this->pdf('listok.pdf'), $this->pdf('listok.pdf')]);
         $this->upload(ReceiptKind::PARTICIPATION, [$this->pdf('faktura.pdf')]);
 
-        $response = $this->actingAs(User::factory()->admin()->create())->get(route('trip.receipts', $this->trip))->assertOk();
+        $response = $this->actingAs(User::factory()->secretariat()->create())->get(route('trip.receipts', $this->trip))->assertOk();
 
         $this->assertSame(['Cestovné/listok (2).pdf', 'Cestovné/listok.pdf', 'Vložné/faktura.pdf'], $this->zipEntries($response));
     }
@@ -220,7 +220,7 @@ class ExpenseReceiptsTest extends DatabaseTestCase
         $this->upload(ReceiptKind::OTHER, [$this->pdf('neskoro.pdf')])->assertForbidden();
         $this->actingAs($this->trip->user)->deleteJson(route('trip.receipt.delete', [$this->trip, $receipt]))->assertForbidden();
 
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $this->actingAs($secretariat)->deleteJson(route('trip.receipt.delete', [$this->trip, $receipt]))->assertNoContent();
         $this->actingAs($secretariat)
             ->postJson(route('trip.receipts.store', $this->trip), ['kind' => 'other', 'files' => [$this->pdf('doplnene.pdf')]])

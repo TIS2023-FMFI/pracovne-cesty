@@ -35,7 +35,7 @@ class TripFormOptionsSnapshotTest extends DatabaseTestCase
         fake()->seed(20261215);
         fake('sk_SK')->seed(20261215);
 
-        $this->traveller = User::factory()->employee()->create(['first_name' => 'Ján', 'last_name' => 'Novák']);
+        $this->traveller = User::factory()->employee()->create(['first_name' => 'Ján', 'last_name' => 'Novák', 'academic_degrees' => 'Dr., MSDr.']);
         $grantee = User::factory()->employee()->create(['first_name' => 'Eva', 'last_name' => 'Grantová', 'academic_degrees' => 'doc. RNDr.']);
         User::factory()->employee()->create(['first_name' => 'Adam', 'last_name' => 'Kolega']);
         User::factory()->extern()->create(['first_name' => 'Zora', 'last_name' => 'Externá']);
@@ -44,7 +44,7 @@ class TripFormOptionsSnapshotTest extends DatabaseTestCase
         SppSymbol::factory()->active()->create(['spp_symbol' => 'A-AKTIVNY', 'agency' => 'APVV', 'acronym' => 'GRAF', 'grantee' => $grantee->id]);
         SppSymbol::factory()->active()->create(['spp_symbol' => 'B-BEZ-SKRATIEK', 'agency' => null, 'acronym' => null, 'grantee' => $this->traveller->id]);
         $inactive = SppSymbol::factory()->create(['spp_symbol' => 'C-NEAKTIVNY', 'agency' => 'VEGA', 'acronym' => null, 'grantee' => $grantee->id, 'status' => SppStatus::DEACTIVATED]);
-        $inactiveForReimbursement = SppSymbol::factory()->create(['spp_symbol' => 'D-NEAKTIVNY-NAHRADY', 'status' => SppStatus::DEACTIVATED, 'grantee' => $grantee->id]);
+        $inactiveForReimbursement = SppSymbol::factory()->create(['spp_symbol' => 'D-NEAKTIVNY-NAHRADY', 'agency' => 'Bartell-Gottlieb', 'acronym' => 'Y-8397', 'status' => SppStatus::DEACTIVATED, 'grantee' => $grantee->id]);
 
         $hiddenTransport = Transport::query()->where('user_visible', 0)->orderBy('id')->value('id');
         $this->trip = BusinessTrip::factory()->for($this->traveller)->create([
@@ -68,7 +68,7 @@ class TripFormOptionsSnapshotTest extends DatabaseTestCase
     #[DataProvider('pages')]
     public function test_a_form_offers_the_same_choices_as_before(string $page): void
     {
-        $secretariat = User::factory()->admin()->create(['first_name' => 'Sára', 'last_name' => 'Sekretárka']);
+        $secretariat = User::factory()->secretariat()->create(['first_name' => 'Sára', 'last_name' => 'Sekretárka']);
         $response = match ($page) {
             'nova_cesta_cestujuci' => $this->actingAs($this->traveller)->get(route('trip.create')),
             'nova_cesta_sekretariat' => $this->actingAs($secretariat)->get(route('trip.create', ['user' => $this->traveller->id])),

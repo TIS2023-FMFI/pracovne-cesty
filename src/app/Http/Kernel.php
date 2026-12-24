@@ -31,9 +31,6 @@ use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
-use Spatie\Permission\Middleware\PermissionMiddleware;
-use Spatie\Permission\Middleware\RoleMiddleware;
-use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 
 class Kernel extends HttpKernel
 {
@@ -93,9 +90,6 @@ class Kernel extends HttpKernel
         'signed' => ValidateSignature::class,
         'throttle' => ThrottleRequests::class,
         'verified' => EnsureEmailIsVerified::class,
-        'role' => RoleMiddleware::class,
-        'permission' => PermissionMiddleware::class,
-        'role_or_permission' => RoleOrPermissionMiddleware::class,
     ];
 
     /**
@@ -115,9 +109,6 @@ class Kernel extends HttpKernel
         ThrottleRequests::class,
         ThrottleRequestsWithRedis::class,
         AuthenticatesSessions::class,
-        RoleMiddleware::class,
-        PermissionMiddleware::class,
-        RoleOrPermissionMiddleware::class,
         SubstituteBindings::class,
         Authorize::class,
     ];

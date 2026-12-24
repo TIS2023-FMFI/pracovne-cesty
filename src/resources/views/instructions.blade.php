@@ -4,7 +4,7 @@
     use App\Enums\TripState;
 
     // The guide is also open to a guest, who has no role (14. 12.)
-    $isAdmin = Auth::user()?->hasRole('admin') ?? false;
+    $processesTrips = Auth::user()?->can(App\Enums\Permission::PROCESS_TRIPS) ?? false;
 @endphp
 <x-layout>
     <x-content-box title="Životný cyklus pracovnej cesty">
@@ -40,7 +40,7 @@
           </x-content-section>
     </x-content-box>
 
-    @if($isAdmin)
+    @if($processesTrips)
     <x-content-box title="Návod pre sekretariát">
         <x-content-section title="Práca s ŠPP prvkami">
             <il>

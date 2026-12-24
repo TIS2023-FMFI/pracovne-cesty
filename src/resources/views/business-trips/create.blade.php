@@ -16,6 +16,19 @@
         @error('duplicate')
         <p><span style="color: red;">{{ $message }}</span></p>
         @enderror
+        @if($travellers !== null)
+        {{-- Reloads the page: the form below is filled in with the data of the chosen person --}}
+        <form method="GET" action="{{ route('trip.create') }}" class="mb-4">
+            <label for="user">Pre koho</label>
+            <select class="custom-select" name="user" id="user" onchange="this.form.submit();">
+                <option value="{{ Auth::id() }}" @selected($user->is(Auth::user()))>pre mňa</option>
+                @foreach($travellers->except(Auth::id()) as $id => $name)
+                    <option value="{{ $id }}" @selected($user->id === $id)>{{ $name }}</option>
+                @endforeach
+            </select>
+            <small class="form-text text-muted">Vyberte skôr, než začnete vypĺňať; formulár sa načíta s údajmi vybraného človeka.</small>
+        </form>
+        @endif
         <form method="POST" action="{{ route('trip.store') }}" enctype="multipart/form-data"
               data-form-draft="{{ FormDraft::newTripKey(Auth::user(), $user) }}"
               x-data="{ withoutReimbursement: {{ old('without_reimbursement') ? 'true' : 'false' }} }">
@@ -146,7 +159,7 @@
                 </div>
             </x-content-section>
 
-            @if($userType->isExternal())
+            @if($userType->statesContribution())
                 <x-content-section title="Prínos pre fakultu">
                     <x-slot:description>
                         Označte prínosy pre fakultu, ktoré sa týkajú Vašej pracovnej cesty. Môžete ich aj špecifikovať.

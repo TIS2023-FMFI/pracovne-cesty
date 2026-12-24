@@ -49,7 +49,7 @@ class DeadlinesTest extends DatabaseTestCase
         config(['cesty.deadlines.invitation_valid_days' => 2]);
         $this->freezeTime();
 
-        $this->actingAs(User::factory()->admin()->create())->post(route('user.invite'), ['email' => 'jana@example.com']);
+        $this->actingAs(User::factory()->secretariat()->create())->post(route('user.invite'), ['email' => 'jana@example.com']);
 
         $this->assertSame(now()->addDays(2)->toDateTimeString(), InvitationLink::sole()->expires_at->toDateTimeString());
     }

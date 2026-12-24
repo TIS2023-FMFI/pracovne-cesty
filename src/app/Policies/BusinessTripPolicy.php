@@ -2,48 +2,36 @@
 
 namespace App\Policies;
 
+use App\Enums\Permission;
 use App\Enums\TripState;
 use App\Models\BusinessTrip;
 use App\Models\User;
-use Illuminate\Auth\Access\HandlesAuthorization;
-use Illuminate\Auth\Access\Response;
 
+/**
+ * Who may do what with one trip: its traveller by owning it, anybody else by a permission.
+ */
 class BusinessTripPolicy
 {
-    use HandlesAuthorization;
-
-    /**
-     * Determine whether the user can view any models.
-     */
-    public function viewAny(User $user): bool
-    {
-        return $user->hasRole('admin');
-    }
-
-    /**
-     * Determine whether the user can view the model.
-     */
     public function view(User $user, BusinessTrip $businessTrip): bool
     {
-        return $user->hasRole('admin')
-            || ($user->hasRole('traveller') && $businessTrip->user->is($user));
+        return $this->isTraveller($user, $businessTrip) || $user->can(Permission::VIEW_ALL_TRIPS);
     }
 
-    /**
-     * Determine whether the user can create models.
-     */
-    public function create(User $user): bool
+    public function update(User $user, BusinessTrip $businessTrip): bool
     {
-        return $user->hasRole('admin|traveller');
+        return $this->isTraveller($user, $businessTrip) || $user->can(Permission::PROCESS_TRIPS);
     }
 
-    /**
-     * Determine whether the user can create a trip that the given traveller will take.
-     * Everybody plans their own trips; only the secretariat may do it on behalf of somebody else.
-     */
+    /** Everybody plans their own trips; only who processes trips may plan one for somebody else. */
     public function createFor(User $user, User $traveller): bool
     {
-        return $traveller->is($user) || $user->hasRole('admin');
+        return $traveller->is($user) || $user->can(Permission::PROCESS_TRIPS);
+    }
+
+    /** Only the traveller asks; who processes trips cancels the trip directly. */
+    public function requestCancellation(User $user, BusinessTrip $businessTrip): bool
+    {
+        return $this->isTraveller($user, $businessTrip);
     }
 
     /**
@@ -55,8 +43,8 @@ class BusinessTripPolicy
             return false;
         }
 
-        return $user->hasRole('admin')
-            || ($this->view($user, $businessTrip) && in_array($businessTrip->state, [TripState::NEW, TripState::CONFIRMED], true));
+        return $user->can(Permission::PROCESS_TRIPS)
+            || ($this->isTraveller($user, $businessTrip) && in_array($businessTrip->state, [TripState::NEW, TripState::CONFIRMED], true));
     }
 
     /**
@@ -69,8 +57,8 @@ class BusinessTripPolicy
             return false;
         }
 
-        return $user->hasRole('admin')
-            || ($this->view($user, $businessTrip) && $businessTrip->state === TripState::CONFIRMED);
+        return $user->can(Permission::PROCESS_TRIPS)
+            || ($this->isTraveller($user, $businessTrip) && $businessTrip->state === TripState::CONFIRMED);
     }
 
     /**
@@ -81,37 +69,11 @@ class BusinessTripPolicy
     {
         return $businessTrip->conference_fee_id !== null
             && ! $businessTrip->state->isFinal()
-            && $this->view($user, $businessTrip);
+            && $this->update($user, $businessTrip);
     }
 
-    /**
-     * Determine whether the user can update the model.
-    public function update(User $user, BusinessTrip $businessTrip): bool
+    private function isTraveller(User $user, BusinessTrip $businessTrip): bool
     {
-        return $this->view($user, $businessTrip);
-    }
-
-    /**
-     * Determine whether the user can delete the model.
-     */
-    public function delete(User $user, BusinessTrip $businessTrip): bool
-    {
-        //
-    }
-
-    /**
-     * Determine whether the user can restore the model.
-     */
-    public function restore(User $user, BusinessTrip $businessTrip): bool
-    {
-        //
-    }
-
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
-    public function forceDelete(User $user, BusinessTrip $businessTrip): bool
-    {
-        //
+        return $businessTrip->user->is($user);
     }
 }

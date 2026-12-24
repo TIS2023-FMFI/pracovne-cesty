@@ -13,7 +13,7 @@ class NavigationTest extends DatabaseTestCase
 {
     public function test_the_top_bar_stays_visible_while_scrolling(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
 
         $html = $this->actingAs($secretariat)->get(route('homepage'))->getContent();
 
@@ -22,7 +22,7 @@ class NavigationTest extends DatabaseTestCase
 
     public function test_back_link_returns_to_the_remembered_filter_and_sort(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $trip = BusinessTrip::factory()->create();
 
         $this->actingAs($secretariat)->get(route('homepage', ['filter' => 'unconfirmed', 'sort' => 'place']));
@@ -37,7 +37,7 @@ class NavigationTest extends DatabaseTestCase
 
     public function test_back_link_is_the_plain_list_when_no_list_was_visited(): void
     {
-        $secretariat = User::factory()->admin()->create();
+        $secretariat = User::factory()->secretariat()->create();
         $trip = BusinessTrip::factory()->create();
 
         $html = $this->actingAs($secretariat)->get(route('trip.edit', $trip))->getContent();
@@ -57,7 +57,7 @@ class NavigationTest extends DatabaseTestCase
 
     public function test_the_top_bar_carries_the_main_links_of_the_secretariat(): void
     {
-        $html = $this->actingAs(User::factory()->admin()->create())->get(route('instructions'))->getContent();
+        $html = $this->actingAs(User::factory()->secretariat()->create())->get(route('instructions'))->getContent();
         $bar = substr($html, strpos($html, 'header-top-panel'), 4000);
 
         $this->assertStringContainsString('href="'.route('homepage').'"', $bar);

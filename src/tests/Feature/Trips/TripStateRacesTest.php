@@ -45,9 +45,9 @@ class TripStateRacesTest extends DatabaseTestCase
             'reported after it was cancelled' => [TripState::CONFIRMED, TripState::CANCELLED,
                 static fn (TripWorkflow $workflow, BusinessTrip $trip) => $workflow->fileReport($trip, self::changedPlace())],
             'corrected with the report after it was cancelled' => [TripState::CONFIRMED, TripState::CANCELLED,
-                static fn (TripWorkflow $workflow, BusinessTrip $trip) => $workflow->correctAndFileReport($trip, self::changedPlace(), User::factory()->admin()->create())],
+                static fn (TripWorkflow $workflow, BusinessTrip $trip) => $workflow->correctAndFileReport($trip, self::changedPlace(), User::factory()->secretariat()->create())],
             'corrected after it was cancelled' => [TripState::CONFIRMED, TripState::CANCELLED,
-                static fn (TripWorkflow $workflow, BusinessTrip $trip) => $workflow->correct($trip, self::changedPlace(), User::factory()->admin()->create())],
+                static fn (TripWorkflow $workflow, BusinessTrip $trip) => $workflow->correct($trip, self::changedPlace(), User::factory()->secretariat()->create())],
         ];
     }
 

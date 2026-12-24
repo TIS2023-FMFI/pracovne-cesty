@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Permission;
 use App\Http\Controllers\BusinessTripController;
 use App\Http\Controllers\DocumentSettingsController;
 use App\Http\Controllers\ExpenseReceiptController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Trips\TripDocumentController;
 use App\Http\Controllers\Trips\TripNoteController;
 use App\Http\Controllers\Trips\TripStateController;
 use App\Http\Controllers\UserController;
+use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -51,7 +53,8 @@ Route::controller(BusinessTripController::class)
     ->prefix('trips')
     ->name('trip.')
     ->group(static function () {
-        Route::middleware('role:traveller|admin')
+        // Everybody with an account travels; whose trip it is decides the trip policy
+        Route::middleware('auth')
             ->group(static function () {
                 // Show the create form
                 Route::get('/create', 'create')
@@ -70,12 +73,17 @@ Route::controller(BusinessTripController::class)
                 // Update an existing business trip
                 // Intended for the submit button in the edit form
                 Route::put('/{trip}', [TripController::class, 'update'])
-                    ->can('view', 'trip')
+                    ->can('update', 'trip')
                     ->name('update');
 
-                // Add report for the trip
+                // The traveller asks to cancel the trip
+                Route::put('/{trip}/request-cancel', [TripStateController::class, 'requestCancellation'])
+                    ->can('requestCancellation', 'trip')
+                    ->name('request-cancel');
+
+                // Add a note for the secretariat
                 Route::put('/{trip}/add-comment', [TripNoteController::class, 'store'])
-                    ->can('view', 'trip')
+                    ->can('update', 'trip')
                     ->name('add-comment');
 
                 // Export the trip details as the selected document
@@ -97,7 +105,7 @@ Route::controller(BusinessTripController::class)
                 Route::controller(ExpenseReceiptController::class)->scopeBindings()->group(static function () {
                     // Who may add or remove depends on the kind of receipt: the controller decides
                     Route::post('/{trip}/receipts', 'store')
-                        ->can('view', 'trip')
+                        ->can('update', 'trip')
                         ->name('receipts.store');
                     Route::get('/{trip}/receipts', 'downloadAll')
                         ->can('view', 'trip')
@@ -106,7 +114,7 @@ Route::controller(BusinessTripController::class)
                         ->can('view', 'trip')
                         ->name('receipt');
                     Route::delete('/{trip}/receipts/{receipt}', 'destroy')
-                        ->can('view', 'trip')
+                        ->can('update', 'trip')
                         ->name('receipt.delete');
                 });
 
@@ -115,14 +123,7 @@ Route::controller(BusinessTripController::class)
                     ->name('index');
             });
 
-        Route::middleware('role:traveller')
-            ->group(static function () {
-                Route::put('/{trip}/request-cancel', [TripStateController::class, 'requestCancellation'])
-                    ->can('view', 'trip')
-                    ->name('request-cancel');
-            });
-
-        Route::middleware('role:admin')
+        Route::middleware(['auth', Authorize::using(Permission::PROCESS_TRIPS)])
             ->group(static function () {
                 // Trip modifiers
                 Route::put('/{trip}/cancel', [TripStateController::class, 'cancel'])
@@ -146,24 +147,24 @@ Route::controller(UserController::class)
                 // Invite a new user
                 // Intended for the invitation submit button
                 Route::post('/invite', 'invite')
-                    ->middleware('role:admin')
+                    ->middleware(['auth', Authorize::using(Permission::MANAGE_PEOPLE)])
                     ->name('invite');
 
                 // Activate an inactive user
                 // Intended for the activate submit button
                 Route::post('/activateUser', 'activateUser')
-                    ->middleware('role:admin')
+                    ->middleware(['auth', Authorize::using(Permission::MANAGE_PEOPLE)])
                     ->name('activate');
 
                 // Deactivate an active user
                 // Intended for the deactivate submit button
                 Route::post('/deactivateUser', 'deactivateUser')
-                    ->middleware('role:admin')
+                    ->middleware(['auth', Authorize::using(Permission::MANAGE_PEOPLE)])
                     ->name('deactivate');
 
                 // Log user out
                 Route::post('/logout', 'logout')
-                    ->middleware('role:traveller|admin')
+                    ->middleware('auth')
                     ->name('logout');
 
                 Route::middleware('guest')
@@ -212,7 +213,7 @@ Route::controller(UserController::class)
 Route::controller(DocumentSettingsController::class)
     ->prefix('document-settings')
     ->name('document-settings.')
-    ->middleware('role:admin')
+    ->middleware(['auth', Authorize::using(Permission::MANAGE_SETTINGS)])
     ->group(static function () {
         Route::get('/', 'edit')->name('edit');
         Route::put('/', 'update')->name('update');
@@ -221,7 +222,7 @@ Route::controller(DocumentSettingsController::class)
 Route::controller(SPPController::class)
     ->prefix('spp')
     ->name('spp.')
-    ->middleware('role:admin')
+    ->middleware(['auth', Authorize::using(Permission::MANAGE_SETTINGS)])
     ->group(static function () {
         // Save a newly created SPP symbol
         // Intended for the submit button in the SPP form

@@ -8,30 +8,36 @@ enum UserType: int
     case PHD_STUDENT = 1;
     case STUDENT = 2;
     case EXTERN = 3;
-    case ADMIN = 4;
 
-    /**
-     * Returns internal access role associated with the user type
-     *
-     * @return string
-     */
-    public function role(): string
+    /** The traveller fills in their address, which the Compensation Agreement prints. */
+    public function givesAddress(): bool
     {
-        return match ($this) {
-            self::EMPLOYEE, self::PHD_STUDENT, self::STUDENT, self::EXTERN => 'traveller',
-            self::ADMIN => 'admin',
-        };
+        return $this->isFromOutside();
     }
 
-    /**
-     * Decides if user type is external to the faculty
-     *
-     * @return bool
-     */
-    public function isExternal(): bool
+    /** The trip is covered by the Compensation Agreement. */
+    public function hasCompensationAgreement(): bool
+    {
+        return $this->isFromOutside();
+    }
+
+    /** The traveller states what the trip brings to the faculty. */
+    public function statesContribution(): bool
+    {
+        return $this->isFromOutside();
+    }
+
+    /** The password is kept here; everybody else changes it in Pritomnost. */
+    public function resetsPasswordHere(): bool
+    {
+        return $this->isFromOutside();
+    }
+
+    /** People from outside the staff. The questions above share the answer for now, not the reason. */
+    private function isFromOutside(): bool
     {
         return match ($this) {
-            self::EMPLOYEE, self::PHD_STUDENT, self::ADMIN => false,
+            self::EMPLOYEE, self::PHD_STUDENT => false,
             self::STUDENT, self::EXTERN => true,
         };
     }
