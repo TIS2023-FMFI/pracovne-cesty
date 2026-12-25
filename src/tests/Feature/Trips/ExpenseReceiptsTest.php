@@ -59,6 +59,19 @@ class ExpenseReceiptsTest extends DatabaseTestCase
             ->assertJsonCount(2, 'receipts');
     }
 
+    /** The nightly backup runs as another user of the web server's group (26. 12.: it could not open the folders). */
+    public function test_the_folders_of_receipts_can_be_read_by_the_group_but_not_by_others(): void
+    {
+        Storage::fake('uploads', config('filesystems.disks.uploads'));
+
+        $this->upload(ReceiptKind::TRAVELLING, [$this->pdf('listok.pdf')])->assertCreated();
+
+        foreach (['receipts', 'receipts/'.$this->trip->id] as $folder) {
+            $permissions = fileperms(Storage::disk('uploads')->path($folder));
+            $this->assertSame(0050, $permissions & 0057, sprintf('%s has %o', $folder, $permissions & 0777));
+        }
+    }
+
     public function test_the_advance_takes_no_receipts(): void
     {
         $this->actingAs($this->trip->user)

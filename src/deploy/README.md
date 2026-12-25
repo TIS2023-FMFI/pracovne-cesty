@@ -14,6 +14,7 @@ Zálohy sa ukladajú do `~/backups`. Priečinok má práva `700`, takže ho mô�
 ~/backups/daily/2026-11-15/   cesty.sql.gz  dochadzka.sql.gz  uploads/
 ~/backups/weekly/…            (nedeľné zálohy; 8 posledných)
 ~/backups/monthly/…           (zálohy z 1. dňa v mesiaci; 12 posledných)
+~/backups/databases-only/…    (noci, keď sa nepodarilo skopírovať prílohy; 14 posledných)
 ~/backups/deploy/2026-11-20-101500-1a2b3c4/   cesty.sql.gz  commit  git-status  local-changes.diff
                                               untracked.tar.gz  env  composer.lock   (10 posledných)
 ```
@@ -21,6 +22,12 @@ Zálohy sa ukladajú do `~/backups`. Priečinok má práva `700`, takže ho mô�
 Denných záloh sa drží 14. Prílohy, ktoré sa medzi dvoma dňami nezmenili, sú pevné odkazy
 na súbor z predošlej zálohy, takže nezaberajú miesto znova. Každý výpis databázy sa po vytvorení
 skontroluje. Ak je neúplný, skript skončí chybou.
+
+Ak sa nepodarí skopírovať prílohy, skript skončí chybou, ale hotové výpisy databáz nechá
+v `~/backups/databases-only/<dátum>/`. Medzi úplné zálohy sa taká noc nepočíta.
+
+Priečinky príloh vytvára web (na Kempeleni `webcesty`), zálohu spúšťa `cesty`. Zálohu preto umožňuje právo
+skupiny na čítanie, ktoré novým priečinkom dáva `config/filesystems.php` (disk `uploads`).
 
 **Zálohy ležia na tom istom serveri.** Chránia pred chybou aplikácie alebo nasadenia, nie pred stratou
 servera. Kópiu mimo servera musia zabezpečiť správcovia servera, napríklad tak, že zahrnú `~/backups`

@@ -51,6 +51,8 @@ return [
         'uploads' => [
             'driver' => 'local',
             'root' => storage_path('app/user_uploads'),
+            // The nightly backup reads the folders as another user of the web server's group
+            'permissions' => ['dir' => ['private' => 0770]],
             'throw' => false,
         ],
 

@@ -98,6 +98,24 @@ mv "$WORK/uploads-away" "$WORK/app/src/storage/app/user_uploads"
 check "fails loudly when the attachments are missing" test "$status" -ne 0 -a -n "$output"
 check "and leaves no half-made backup" test ! -e "$WORK/backups/daily/2027-04-20"
 
+receipts="$WORK/app/src/storage/app/user_uploads/receipts"
+mkdir "$receipts" && chmod 000 "$receipts"
+daily_before="$(ls "$WORK/backups/daily")"
+output="$(TODAY=2027-04-21 nightly 2>&1)"; status=$?
+check "fails loudly when a folder of attachments cannot be read" test "$status" -ne 0 -a -n "$output"
+check "but keeps the databases of that night, complete" is_complete_dump "$WORK/backups/databases-only/2027-04-21/cesty.sql.gz"
+check "and tells where they are" test "${output/databases-only\/2027-04-21/}" != "$output"
+check "without the attachments copied in part" test ! -e "$WORK/backups/databases-only/2027-04-21/uploads"
+check "such a night pushes no complete backup out" test "$(ls "$WORK/backups/daily")" = "$daily_before"
+
+for d in $(seq -w 1 16); do TODAY="2027-05-$d" nightly >/dev/null 2>&1; done
+check "keeps the 14 newest nights with databases only" test "$(ls "$WORK/backups/databases-only" 2>/dev/null | wc -l)" -eq 14
+
+chmod 700 "$receipts"
+TODAY=2027-05-16 nightly >/dev/null 2>&1
+check "a complete backup later that day replaces the databases alone" \
+    test -d "$WORK/backups/daily/2027-05-16/uploads/receipts" -a ! -e "$WORK/backups/databases-only/2027-05-16"
+
 # --- before a deployment ----------------------------------------------------------------------
 
 echo "backup before a deployment"
